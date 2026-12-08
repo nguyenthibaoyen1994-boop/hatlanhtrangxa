@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-cream: #FFFDF7;
+  --color-cream-soft: #F7F4EA;
+  --color-sage-light: #E8F5E9;
+  --color-forest: #2E7D32;
+  --color-forest-dark: #1E5622;
+  --color-amber-warm: #D97706;
+  --color-amber-dark: #B45309;
+  --color-ink: #1C2A1E;
+  --color-ink-muted: #526355;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #FFFDF7;
+    color: #1C2A1E;
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  img, svg, video, canvas, iframe {
+    max-width: 100%;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+
+  @media (max-width: 640px) {
+    input, select, textarea {
+      font-size: 16px;
+    }
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Custom subtle scrollbars for tables and drawers */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(46, 125, 50, 0.22);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(46, 125, 50, 0.4);
+}
+
+/* Hiệu ứng gợi ý phóng to khi rê chuột vào các thẻ thông tin mở rộng */
+[data-hl-expandable="true"] {
+  cursor: zoom-in;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+[data-hl-expandable="true"]:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px rgba(22, 101, 52, 0.14);
+}
+
+/* Gợi ý kính lúp khi rê chuột vào ảnh trong các thẻ Người gieo hạt & thông tin */
+[data-hl-zoom-photo="true"] {
+  cursor: zoom-in;
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+
+[data-hl-zoom-photo="true"]:hover {
+  transform: scale(1.03);
+  filter: brightness(1.03);
+}
+
+

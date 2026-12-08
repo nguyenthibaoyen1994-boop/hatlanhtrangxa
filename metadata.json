@@ -1,0 +1,6 @@
+{
+  "name": "Hạt Lành Tràng Xá — Gieo Giá Trị Vàng",
+  "description": "Gian hàng nông sản sạch và hệ thống quản lý khởi nghiệp Hạt Lành Tràng Xá (Thái Nguyên): Muối vừng ngũ cốc, Kẹo lạc truyền thống, Bột ngũ cốc dinh dưỡng 3 KHÔNG và truy xuất mẻ rang QR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

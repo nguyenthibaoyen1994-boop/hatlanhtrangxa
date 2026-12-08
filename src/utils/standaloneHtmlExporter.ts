@@ -1,0 +1,5403 @@
+import { OFFICIAL_BRAND_LOGO_DATA_URL } from '../data/brandLogoBase64';
+import {
+  BRAND_IMAGES,
+  CONTACT_PHONE,
+  SCHOOL_ORIGIN,
+} from '../data/seedData';
+import {
+  DEFAULT_SUPABASE_ANON_KEY,
+  DEFAULT_SUPABASE_URL,
+  normalizeSupabaseProjectUrl,
+} from '../services/supabaseClient';
+import { Product, ProductionBatch } from '../types';
+
+export interface StandaloneExportInput {
+  products: Product[];
+  batches: ProductionBatch[];
+}
+
+interface BakedDataPayload {
+  exportedAt: string;
+  contactPhone: string;
+  schoolOrigin: string;
+  brandLogo: string;
+  roastingImage: string;
+  pageBackgroundImage: string;
+  products: Product[];
+  batches: ProductionBatch[];
+  seedStories: unknown[];
+  startupJourney: unknown[];
+  members: unknown[];
+  evidences: unknown[];
+  linkQrEvidences: unknown[];
+  videos: unknown[];
+  circularItems: unknown[];
+  impactItems: unknown[];
+  messages: unknown[];
+  orders: unknown[];
+  supabaseConfig: {
+    url: string;
+    anonKey: string;
+  };
+}
+
+function readJsonLocalStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(fallback) && Array.isArray(parsed)) {
+      return (parsed.length > 0 ? parsed : fallback) as T;
+    }
+    return (parsed ?? fallback) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+async function imageUrlToDataUrl(url: string, maxWidth = 900): Promise<string> {
+  if (!url) return '';
+  if (url.startsWith('data:')) return url;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return url;
+    const blob = await response.blob();
+    const rawDataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+
+    return await new Promise<string>((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / Math.max(img.width, 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    });
+  } catch {
+    return url;
+  }
+}
+
+const DEFAULT_STANDALONE_MEMBERS = [
+  {
+    id: 'bao-yen',
+    group: 'Giáo viên hướng dẫn',
+    badge: 'Giáo viên hướng dẫn & Chuyển đổi số',
+    name: 'Nguyễn Thị Bảo Yến',
+    role: 'Giáo viên môn Toán – Trường THCS Tràng Xá (Phân hiệu Đông Bo)',
+    classOrUnit: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, Thái Nguyên',
+    quote:
+      'Mỗi hạt lạc đỏ quê hương đều mang trong mình câu chuyện về sự bền bỉ. Công nghệ số sẽ giúp câu chuyện ấy vươn xa hơn.',
+    tasks: [
+      'Định hướng ý tưởng khởi nghiệp gắn với thế mạnh nông sản bản địa xã Tràng Xá.',
+      'Trực tiếp hướng dẫn học sinh ứng dụng công nghệ số: xây dựng website thương mại điện tử, hệ thống truy xuất nguồn gốc QR (Hạt Passport), bản đồ vùng nguyên liệu (Hạt Map).',
+      'Đồng hành cùng học sinh trong việc tính toán bài toán kinh tế, chi phí sản xuất và chiến lược truyền thông số.',
+    ].join('\n'),
+    photoUrl: '',
+  },
+  {
+    id: 'tuong-vi',
+    group: 'Chuyên gia cố vấn',
+    badge: 'Cố vấn chiến lược & Kết nối cộng đồng',
+    name: 'Lê Thị Tường Vi',
+    role: 'Phó Hiệu trưởng – Trường THCS Tràng Xá',
+    classOrUnit: 'Ban Giám hiệu Trường THCS Tràng Xá, Thái Nguyên',
+    quote:
+      'Khởi nghiệp học đường không chỉ tạo ra sản phẩm, mà còn gieo vào lòng các em tình yêu quê hương và tư duy làm chủ.',
+    tasks: [
+      'Cố vấn định hướng phát triển dự án, kết nối nguồn lực giữa nhà trường, phụ huynh và địa phương.',
+      'Hỗ trợ kiểm định chất lượng, đảm bảo quy trình chế biến nông sản sạch, an toàn vệ sinh thực phẩm.',
+      'Định hướng lan tỏa mô hình giáo dục STEM và khởi nghiệp sáng tạo tới học sinh toàn trường.',
+    ].join('\n'),
+    photoUrl: '',
+  },
+  {
+    id: 'nhom-hoc-sinh',
+    group: 'Nhóm dự án',
+    badge: 'Đội ngũ sáng tạo & Chế biến trực tiếp',
+    name: 'Nhóm Học Sinh Khởi Nghiệp Trẻ',
+    role: 'Học sinh Trường THCS Tràng Xá – Phân hiệu Đông Bo',
+    classOrUnit: 'Đội thi SV_STARTUP – Trường THCS Tràng Xá',
+    quote:
+      'Từ những hạt lạc đỏ trên nương rẫy Tràng Xá, chúng em tự tay rang, giã và gói ghém tâm huyết vào từng hộp quà.',
+    tasks: [
+      'Khảo sát vùng nguyên liệu lạc đỏ, vừng, đỗ xanh, đỗ đen tại các hộ nông dân xã Tràng Xá.',
+      'Trực tiếp tham gia chế biến thử nghiệm và hoàn thiện 4 dòng sản phẩm: Muối vừng lạc đỏ, Kẹo lạc truyền thống, Bột ngũ cốc dinh dưỡng và Sữa hạt.',
+      'Thiết kế bao bì, dán tem QR truy xuất và giới thiệu sản phẩm tại phiên chợ đêm Tràng Xá cùng các hội thi.',
+    ].join('\n'),
+    photoUrl: '',
+  },
+];
+
+const DEFAULT_STANDALONE_LINK_QR = [
+  {
+    id: 'qr-1',
+    badge: 'Video quy trình',
+    title: 'Video quá trình làm các sản phẩm của dự án Hạt Lành Tràng Xá',
+    description:
+      'Quá trình tạo nên thương hiệu Hạt Lành Tràng Xá – Gieo Giá Trị Vàng',
+    date: '2026-12-03',
+    url: 'https://www.youtube.com/watch?v=wWI2mv77Azg',
+    actionLabel: 'Xem video',
+  },
+];
+
+const DEFAULT_STANDALONE_VIDEOS = [
+  {
+    id: 'vid-default-1',
+    badge: 'Video quy trình',
+    title: 'Video quá trình làm các sản phẩm của dự án Hạt Lành Tràng Xá',
+    description:
+      'Ghi lại quá trình tuyển hạt lạc đỏ, rang thủ công trên chảo gang, đóng hũ và dán tem QR Hạt Passport tại Trường THCS Tràng Xá – Phân hiệu Đông Bo.',
+    date: '2026-12-03',
+    url: 'https://www.youtube.com/watch?v=wWI2mv77Azg',
+    thumbnail: '',
+  },
+];
+
+const DEFAULT_STANDALONE_CIRCULAR = [
+  {
+    id: 'cir-1',
+    title: 'Thu hồi',
+    description:
+      'Khuyến khích khách hàng đưa chai thủy tinh và bao bì quay lại hệ thống khi dự án triển khai thực tế.',
+  },
+  {
+    id: 'cir-2',
+    title: 'Tái sử dụng',
+    description:
+      'Ưu tiên giảm lãng phí, vệ sinh tiệt trùng đạt chuẩn và kéo dài vòng đời bao bì phù hợp.',
+  },
+  {
+    id: 'cir-3',
+    title: 'Tận dụng phụ phẩm',
+    description:
+      'Tận dụng vỏ lạc, bã đậu và phụ phẩm rang xay làm phân bón hữu cơ hoặc thức ăn chăn nuôi tại địa phương.',
+  },
+];
+
+const DEFAULT_STANDALONE_IMPACT = [
+  {
+    id: 'imp-1',
+    title: 'Kinh tế',
+    description: 'Nâng giá trị nguyên liệu nông sản bản địa xã Tràng Xá.',
+  },
+  {
+    id: 'imp-2',
+    title: 'Xã hội',
+    description:
+      'Kết nối người trẻ với hộ nông dân sản xuất, trích quỹ hỗ trợ học sinh khó khăn.',
+  },
+  {
+    id: 'imp-3',
+    title: 'Văn hóa',
+    description:
+      'Kể câu chuyện nông sản sạch và nét đẹp quê hương Tràng Xá – Thái Nguyên.',
+  },
+  {
+    id: 'imp-4',
+    title: 'Môi trường',
+    description:
+      'Thu hồi, tái sử dụng chai lọ bao bì, giảm rác thải nhựa và lãng phí.',
+  },
+  {
+    id: 'imp-5',
+    title: 'Giáo dục',
+    description:
+      'Học sinh học khởi nghiệp, công nghệ số, nghiên cứu thị trường và kỹ năng quản lý dự án.',
+  },
+];
+
+const DEFAULT_STANDALONE_MESSAGES = [
+  {
+    id: 'msg-seed-1',
+    sender_name: 'Cô Lê Thị Tường Vi',
+    sender_role: 'Ban Giám hiệu · Cố vấn dự án',
+    phone: '',
+    content:
+      'Chúc dự án Hạt Lành Tràng Xá – Gieo Giá Trị Vàng của các em học sinh Phân hiệu Đông Bo luôn giữ vững ngọn lửa sáng tạo và lan tỏa hương vị nông sản sạch quê hương!',
+    created_at: '2026-12-04T08:00:00.000Z',
+  },
+];
+
+function escapeJsonForScriptTag(obj: unknown): string {
+  return JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+}
+
+function getStandaloneAppBabelSource(): string {
+  return `
+const { useState, useEffect, useMemo, useRef } = React;
+
+// --- Icon helper sử dụng Lucide CDN (fallback an toàn nếu offline hoặc đổi phiên bản) ---
+function Icon({ name, className = 'w-4 h-4' }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    try {
+      if (!ref.current || !window.lucide || !window.lucide.icons) return;
+      const def = window.lucide.icons[name];
+      if (!def || typeof window.lucide.createElement !== 'function') return;
+      const svgEl = window.lucide.createElement(def);
+      if (!svgEl) return;
+      svgEl.setAttribute('class', className);
+      ref.current.innerHTML = '';
+      ref.current.appendChild(svgEl);
+    } catch (e) {
+      // Bỏ qua lỗi icon để không bao giờ gây trắng trang
+    }
+  }, [name, className]);
+  return <span ref={ref} className="inline-flex items-center justify-center shrink-0" aria-hidden="true" />;
+}
+
+const BAKED = (() => {
+  try {
+    const el = document.getElementById('hltx-baked-data');
+    return el ? JSON.parse(el.textContent || '{}') : {};
+  } catch (e) {
+    return {};
+  }
+})();
+
+const DEFAULT_SUPABASE_URL_EMBED = '${DEFAULT_SUPABASE_URL}';
+const DEFAULT_SUPABASE_ANON_KEY_EMBED = '${DEFAULT_SUPABASE_ANON_KEY}';
+const CLOUD_SAVED_TOAST = '✅ Đã lưu vĩnh viễn lên đám mây!';
+const SITE_CONTENT_TABLE = 'site_content';
+const SITE_CONTENT_ROW_ID = 'main_config';
+
+function normalizeSupabaseUrlStandalone(rawUrl) {
+  const cleaned = String(rawUrl || '').trim();
+  if (!cleaned) return DEFAULT_SUPABASE_URL_EMBED;
+  return cleaned
+    .replace(/\\/rest\\/v1\\/?$/i, '')
+    .replace(/\\/realtime\\/v1\\/?$/i, '')
+    .replace(/\\/+$/, '');
+}
+
+const LS_KEYS = {
+  PRODUCTS: 'hltx_standalone_products_v4',
+  STORIES: 'hltx_seed_stories_v1',
+  JOURNEY: 'hltx_startup_journey_v1',
+  HOTLINE: 'hltx_hotline_v1',
+  MEMBERS: 'hltx_seed_sower_members_v1',
+  VIDEOS: 'hatlanh_videos_metadata_v1',
+  EVIDENCES: 'hltx_admin_evidence_photos_v1',
+  LINK_QR: 'hatlanh_link_qr_evidences_v1',
+  CIRCULAR: 'hatlanh_circular_items_v1',
+  IMPACT: 'hatlanh_impact_items_v1',
+  MESSAGES: 'hltx_project_messages_v1',
+  ORDERS: 'hltx_orders_backup_v1',
+  LOGO: 'hl_trang_xa_official_logo_v3',
+  SUPABASE: 'hltx_supabase_sync_cfg_v1',
+  ADMIN: 'hltx_standalone_admin_auth_v1',
+};
+
+const CATEGORY_LABELS = {
+  all: 'Tất cả sản phẩm',
+  'muoi-vung': 'Muối vừng',
+  'keo-lac': 'Kẹo lạc',
+  'bot-ngu-coc': 'Ngũ cốc',
+  'sua-hat': 'Sữa hạt',
+  combo: 'Combo quà',
+};
+
+const NAV_ITEMS = [
+  ['dau-trang', 'Trang chủ'],
+  ['gian-hang', 'Sản phẩm'],
+  ['nguoi-gieo-hat', 'Người gieo hạt'],
+  ['minh-chung-du-an', 'Minh chứng'],
+  ['truy-xuat', 'Passport'],
+  ['link-qr-minh-chung', 'Quét QR'],
+  ['hat-map', 'Hạt Map'],
+  ['hat-story', 'Hạt Story'],
+  ['pitch-brand-hub', 'Pitch'],
+  ['brand-hub-card', 'Brand Hub'],
+];
+
+const STORY_DOORS = [
+  {
+    target: 'gian-hang',
+    badge: 'SẢN PHẨM 500G',
+    title: 'Muối vừng, kẹo lạc & ngũ cốc',
+    subtitle: 'Hương vị rang xay thủ công quy cách 500g từ hạt sạch Tràng Xá',
+    icon: 'ShoppingBag',
+  },
+  {
+    target: 'nguoi-gieo-hat',
+    badge: 'NGƯỜI GIEO HẠT',
+    title: 'Sản phẩm nối với con người',
+    subtitle: 'Nhóm dự án, giáo viên hướng dẫn, chuyên gia & người làm nguyên liệu',
+    icon: 'Users',
+  },
+  {
+    target: 'hat-map',
+    badge: 'VÙNG NGUYÊN LIỆU',
+    title: 'Đất & người Tràng Xá',
+    subtitle: 'Lạc đỏ, vừng vàng, đỗ quê từ vùng đất Thái Nguyên',
+    icon: 'MapPin',
+  },
+  {
+    target: 'su-tich-hat',
+    badge: 'SỰ TÍCH CÁC HẠT',
+    title: 'Câu chuyện sau mỗi hạt',
+    subtitle: 'Sự tích, truyền kể dân gian và tâm huyết giữ nghề',
+    icon: 'BookOpen',
+  },
+  {
+    target: 'truy-xuat',
+    badge: 'TRUY XUẤT QR',
+    title: 'Hộ chiếu số từng mẻ',
+    subtitle: 'Minh bạch mã mẻ, ngày rang và nguồn gốc nguyên liệu',
+    icon: 'QrCode',
+  },
+  {
+    target: 'tuan-hoan-tac-dong',
+    badge: 'GIÁ TRỊ XANH',
+    title: 'Khởi nghiệp bền vững',
+    subtitle: '3 không, bao bì gọn nhẹ và lan tỏa giá trị địa phương',
+    icon: 'Leaf',
+  },
+];
+
+const SEED_STORIES = [
+  {
+    id: 'story-lac',
+    seedName: 'Lạc Đỏ Quê Nhà',
+    tag: 'Sự tích & Hồn cốt hạt đất',
+    title: 'Câu chuyện củ lạc đỏ vùi mình trong đất ấm',
+    legendOrigin:
+      'Dân gian vẫn nhắc đến nét đặc biệt của cây lạc: sau khi hoa nở vàng tươi trên giàn lá xanh, cuống hoa lại khéo léo cúi gập xuống, chui sâu vào lòng đất tơi xốp để kết trái. Người xưa ví đức tính ấy như sự khiêm nhường, âm thầm vun đắp ngọt bùi cho đời.',
+    meaning:
+      'Trên triền đồi và bãi đất ven chân núi Tràng Xá, hạt lạc đỏ có lớp vỏ lụa tím hồng mỏng, nhân chắc và đậm vị. Khi rang chín tới rồi giã cùng vừng hoặc nấu kẹo mạch nha, hương lạc lan tỏa ấm áp như tình người vùng cao.',
+    linkedCategory: 'muoi-vung',
+    linkedCategoryLabel: 'Muối vừng',
+  },
+  {
+    id: 'story-vung',
+    seedName: 'Hạt Vừng (Mè Vàng & Mè Đen)',
+    tag: 'Truyền thuyết hạt nhỏ sức lớn',
+    title: 'Hạt vừng nhỏ bé và lời nhắc về sự chắt chiu',
+    legendOrigin:
+      'Trong kho tàng truyện kể dân gian, hạt vừng vốn nhỏ xíu, nằm gọn trong những quả nang mảnh mai nhưng lại chứa nguồn dầu thơm ngát. Người xưa dùng hình ảnh "hạt vừng" để nói về những điều tưởng nhỏ bé mà lại mở ra kho báu của sự kiên nhẫn và tỉ mỉ.',
+    meaning:
+      'Làm nên mẻ muối vừng ngon phải qua nhiều công đoạn: đãi sạch sạn cát, phơi nắng giòn rồi đảo đều tay trên lửa nhỏ cho hạt nổ lách tách, dậy mùi thơm thanh tao mà không bị cháy đắng.',
+    linkedCategory: 'muoi-vung',
+    linkedCategoryLabel: 'Muối vừng',
+  },
+  {
+    id: 'story-do-den',
+    seedName: 'Đỗ Đen Xanh Lòng',
+    tag: 'Văn hóa ẩm thực & Sức khỏe',
+    title: 'Hạt đỗ đen mang "lòng ngọc xanh" mát lành',
+    legendOrigin:
+      'Theo quan niệm dân gian, sắc đen bên ngoài tượng trưng cho sự vững chãi của đất mẹ, còn lõi xanh ngọc bích bên trong gợi lên sức sống tươi mát, thanh khiết. Từ bao đời, hạt đỗ đen xanh lòng hiện diện trong những thức quà giải nhiệt, bồi bổ cho gia đình.',
+    meaning:
+      'Khi rang chín, hạ thổ và phối trộn cùng các loại hạt ngũ cốc, đỗ đen xanh lòng tạo nên vị bùi sâu, thanh mát, góp phần làm phong phú thêm giá trị dinh dưỡng của từng thìa bột ngũ cốc.',
+    linkedCategory: 'bot-ngu-coc',
+    linkedCategoryLabel: 'Ngũ cốc',
+  },
+  {
+    id: 'story-gao-nep',
+    seedName: 'Gạo Lứt & Nếp Quê',
+    tag: 'Hạt ngọc của đất trời',
+    title: 'Hạt lúa nếp dẻo thơm và mạch nha ngọt lành',
+    legendOrigin:
+      'Hạt lúa từ ngàn đời là "hạt ngọc" nuôi lớn bao thế hệ. Khi hạt nếp cái hòa quyện cùng mầm lúa mạch lên men tự nhiên tạo thành giọt mạch nha vàng óng, trong trẻo, người làm kẹo lạc có thêm chất kết dính thanh dịu mà không cần đường hóa học.',
+    meaning:
+      'Sự kết hợp giữa hạt lạc giòn rụm, vừng thơm và mạch nha dẻo quánh gợi nhắc những phiên chợ quê, những món quà vặt tuổi thơ mộc mạc mà khó quên.',
+    linkedCategory: 'keo-lac',
+    linkedCategoryLabel: 'Kẹo lạc',
+  },
+  {
+    id: 'story-hat-sen',
+    seedName: 'Hạt Sen & Đỗ Tương',
+    tag: 'Tinh hoa ngũ cốc',
+    title: 'Hạt sen thanh tịnh và đỗ tương đậm đà',
+    legendOrigin:
+      'Nếu đỗ tương (đậu nành) mang vẻ mộc mạc, giàu đạm nuôi dưỡng sức bền bỉ thì hạt sen lại gắn với sự an yên, thanh nhã của đầm quê. Hai nguồn hạt tưởng khác biệt khi hòa quyện trong ngũ cốc lại bổ trợ nhau trọn vẹn.',
+    meaning:
+      'Mỗi hũ bột ngũ cốc Hạt Lành Tràng Xá là sự giao thoa của nhiều loại hạt quê, hướng tới bữa sáng nhanh gọn, lành mạnh cho người bận rộn, học sinh và người lớn tuổi.',
+    linkedCategory: 'bot-ngu-coc',
+    linkedCategoryLabel: 'Ngũ cốc',
+  },
+];
+
+const PROCESS_STEPS = [
+  {
+    num: '01',
+    title: 'Tuyển hạt đất đồi Tràng Xá',
+    desc: 'Thu mua trực tiếp lạc nhân đỏ, vừng vàng và đậu bản địa từ các hộ nông dân xã Tràng Xá, tỉnh Thái Nguyên; loại bỏ toàn bộ hạt lép, hạt ẩm mốc bằng tay.',
+  },
+  {
+    num: '02',
+    title: 'Rửa sạch & Phơi nắng tự nhiên',
+    desc: 'Hạt được đãi sạch bụi đất qua nước giếng trong, để ráo và phơi đều dưới nắng gió trung du để giữ trọn độ giòn bùi nguyên bản.',
+  },
+  {
+    num: '03',
+    title: 'Rang thủ công lửa nhỏ từng mẻ',
+    desc: 'Rang từng loại hạt riêng biệt trên chảo gang dày, đảo đều tay đến khi chín vàng thấu nhân, tuyệt đối không dùng dầu công nghiệp hay hương liệu.',
+  },
+  {
+    num: '04',
+    title: 'Đóng hũ kín khí & Dán mã QR mẻ rang',
+    desc: 'Thành phẩm để nguội tự nhiên, đóng hũ thủy tinh hoặc túi kraft zip hút ẩm ngay trong ngày và dán tem QR truy xuất ngày rang cụ thể.',
+  },
+];
+
+const BRAND_SWATCHES = [
+  { name: 'Xanh Lá Mạ Chủ Đạo', hex: '#16A34A', role: 'Màu nhận diện nổi trội · Sức sống mầm xanh Tràng Xá' },
+  { name: 'Xanh Mầm Non Tươi Sáng', hex: '#22C55E', role: 'Hành động chính, lá mầm nảy chồi & viền nổi khối 6D' },
+  { name: 'Nền Xanh Mạ Non', hex: '#ECFDF5', role: 'Bề mặt trang chủ nhẹ dịu, tươi mát & thoáng mắt' },
+  { name: 'Sắc Xanh Rừng Sâu', hex: '#14532D', role: 'Chữ tiêu đề đậm độ tương phản cao, vững chãi' },
+  { name: 'Vàng Giá Trị Nông Sản', hex: '#D97706', role: 'Điểm nhấn sắc lạc rang & mật mạch nha' },
+];
+
+const JOURNEY_STEPS = [
+  { step: 1, title: 'Ý tưởng', description: 'Xác định giá trị nông sản bản địa Tràng Xá (lạc đỏ, vừng, các loại đỗ) có thể phát triển thành sản phẩm.' },
+  { step: 2, title: 'Khảo sát vấn đề', description: 'Tìm hiểu khó khăn trong kể câu chuyện, truy xuất nguồn gốc và nâng cao giá trị nông sản địa phương.' },
+  { step: 3, title: 'Khảo sát khách hàng', description: 'Tìm hiểu nhu cầu tiêu dùng sản phẩm sạch, dinh dưỡng và hành vi mua sắm thực tế.' },
+  { step: 4, title: 'Nghiên cứu nguyên liệu', description: 'Tập trung vào đặc sản lạc đỏ Tràng Xá kết hợp vừng, hạt sen, đỗ xanh, đỗ đen giàu dinh dưỡng.' },
+  { step: 5, title: 'Thử nghiệm', description: 'Chế biến thử các dòng sản phẩm (muối vừng, kẹo lạc, ngũ cốc, sữa hạt), ghi chép phản hồi và cải tiến công thức.' },
+  { step: 6, title: 'Xây dựng thương hiệu', description: 'Phát triển định vị Local × Modern × Natural × Technology × Storytelling cho Hạt Lành Tràng Xá.' },
+  { step: 7, title: 'Chuyển đổi số', description: 'Xây dựng Hạt Passport, Hạt Map, Hạt Story và hệ thống truy xuất nguồn gốc QR số.' },
+  { step: 8, title: 'Thử nghiệm thị trường', description: 'Đưa sản phẩm tiếp cận người tiêu dùng, đo lường phản ứng thị trường và tối ưu hóa quy trình.' },
+];
+
+const MAP_ZONES = [
+  {
+    id: 'dong-bo',
+    code: 'VÙNG 01 · XÓM ĐÔNG BO',
+    title: 'Vùng lạc đỏ & vừng vàng',
+    address: 'Xóm Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    mapQuery: 'Trường THCS Tràng Xá, Thái Nguyên',
+    coords: '21.682°N · 106.038°E',
+    altitude: 'Đồi đất pha cát · 180m',
+    harvest: 'Vụ Xuân (Tháng 5–6) & Vụ Thu (Tháng 10–11)',
+    summary: 'Canh tác theo hướng an toàn tại Trường THCS Tràng Xá - Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên, cho hạt lạc đỏ chắc mẩy, giàu dầu bùi và vừng vàng thơm đậm.',
+    products: 'Muối vừng truyền thống Tràng Xá, Kẹo Lạc Giòn Tan Truyền Thống',
+    cx: 135,
+    cy: 118,
+  },
+  {
+    id: 'dau-que',
+    code: 'VÙNG 02 · NƯƠNG ĐẬU TRÀNG XÁ',
+    title: 'Vùng đậu quê & ngũ cốc',
+    address: 'Xã Tràng Xá, tỉnh Thái Nguyên',
+    mapQuery: 'Xã Tràng Xá, tỉnh Thái Nguyên',
+    coords: '21.694°N · 106.056°E',
+    altitude: 'Triền đồi trung du · 215m',
+    harvest: 'Thu hoạch luân canh quanh năm',
+    summary: 'Đậu đen xanh lòng, đậu đỏ, đậu xanh và gạo lứt bản địa được tuyển chọn kỹ lưỡng trước khi rang hạ thổ và xay mịn từng mẻ nhỏ.',
+    products: 'Bột ngũ cốc dinh dưỡng Tràng Xá',
+    cx: 285,
+    cy: 86,
+  },
+  {
+    id: 'xuong-rang',
+    code: 'TRUNG TÂM · XƯỞNG BẾP HẠT LÀNH',
+    title: 'Xưởng rang thủ công & đóng gói QR',
+    address: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    mapQuery: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    coords: '21.675°N · 106.049°E',
+    altitude: 'Phân hiệu Đông Bo · Xã Tràng Xá',
+    harvest: 'Rang mới hàng tuần theo đơn',
+    summary: 'Kiểm soát nhiệt độ rang từng mẻ nhỏ trên chảo gang, đóng hũ/túi kín khí ngay trong ngày và dán mã Hạt Passport QR truy xuất minh bạch.',
+    products: 'Toàn bộ dòng sản phẩm & Combo Quà Quê',
+    cx: 215,
+    cy: 185,
+  },
+];
+
+function formatVND(n) {
+  return new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + '₫';
+}
+
+function formatDateVN(iso) {
+  if (!iso) return '';
+  const parts = String(iso).slice(0, 10).split('-');
+  if (parts.length === 3) return parts[2] + '/' + parts[1] + '/' + parts[0];
+  return iso;
+}
+
+function sanitizeExternalUrl(url) {
+  const trimmed = String(url || '').trim();
+  if (/^https?:\\/\\//i.test(trimmed)) return trimmed;
+  return 'https://hatlanhtrangxa.vn';
+}
+
+function getQrImgUrl(data, size = 160) {
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&margin=6&data=' + encodeURIComponent(data);
+}
+
+function getEmbedVideoInfo(url) {
+  if (!url) return null;
+  const trimmed = url.trim();
+  const yt = trimmed.match(/(?:youtube\\.com\\/(?:watch\\?v=|shorts\\/|embed\\/)|youtu\\.be\\/)([a-zA-Z0-9_-]{11})/);
+  if (yt && yt[1]) return { type: 'iframe', src: 'https://www.youtube.com/embed/' + yt[1] + '?autoplay=1' };
+  const drive = trimmed.match(/drive\\.google\\.com\\/file\\/d\\/([a-zA-Z0-9_-]+)/);
+  if (drive && drive[1]) return { type: 'iframe', src: 'https://drive.google.com/file/d/' + drive[1] + '/preview' };
+  if (/\\.(mp4|webm|ogg)(\\?.*)?$/i.test(trimmed)) return { type: 'video', src: trimmed };
+  return null;
+}
+
+function readLocalOrBaked(lsKey, bakedFallback) {
+  try {
+    const raw = localStorage.getItem(lsKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (!Array.isArray(parsed) && parsed) return parsed;
+    }
+  } catch (e) {}
+  return bakedFallback;
+}
+
+function compressFileToDataUrl(file, maxWidth = 800, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(String(ev.target.result || '')); return; }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = String(ev.target.result || '');
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function copyTextSafe(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    });
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  return Promise.resolve();
+}
+
+function DefaultLogoSvg() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" className="w-full h-full rounded-full block">
+      <defs>
+        <linearGradient id="hlLogoGoldStandalone" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#F59E0B" />
+          <stop offset="50%" stopColor="#FDE047" />
+          <stop offset="100%" stopColor="#B45309" />
+        </linearGradient>
+      </defs>
+      <circle cx="100" cy="100" r="98" fill="url(#hlLogoGoldStandalone)" />
+      <circle cx="100" cy="100" r="91" fill="#166534" />
+      <circle cx="100" cy="100" r="85" fill="#FEFCE8" />
+      <path d="M52 122 Q100 100 148 122 Q132 146 100 148 Q68 146 52 122 Z" fill="#15803D" />
+      <ellipse cx="86" cy="116" rx="13" ry="8.5" transform="rotate(-18 86 116)" fill="#B91C1C" />
+      <ellipse cx="114" cy="116" rx="13" ry="8.5" transform="rotate(18 114 116)" fill="#D97706" />
+      <path d="M100 112 V72" stroke="#15803D" strokeWidth="5" strokeLinecap="round" />
+      <path d="M100 88 C74 88, 60 70, 68 54 C85 52, 100 68, 100 88 Z" fill="#16A34A" />
+      <path d="M100 80 C126 80, 140 62, 132 46 C115 44, 100 60, 100 80 Z" fill="#4ADE80" />
+    </svg>
+  );
+}
+
+function parseLines(text) {
+  const lines = String(text || '').split(/\\n+/).map((s) => s.replace(/^[-•*]\\s*/, '').trim()).filter(Boolean);
+  if (lines.length > 1) return lines;
+  const single = lines[0] || '';
+  if (!single) return [];
+  return single.split(/(?<=[.!?])\\s+/).map((s) => s.trim()).filter(Boolean);
+}
+
+// --- ĐỒNG BỘ ĐƠN HÀNG ĐÁM MÂY TỰ ĐỘNG 100% (TEXTDB + NTFY + JSONBLOB + LOCALSTORAGE BACKUP + SUPABASE TÙY CHỌN) ---
+const CLOUD_CHANNEL_ID = 'hltx_trangxa_orders_cloud_2026';
+const CLOUD_CHANNEL_API = 'https://jsonblob.com/api/jsonBlob/019af8e2-7c41-7b90-8e3a-9f4d2c1b8a10';
+const CLOUD_TEXTDB_API = 'https://textdb.dev/api/data/' + CLOUD_CHANNEL_ID;
+const CLOUD_NTFY_API = 'https://ntfy.sh/' + CLOUD_CHANNEL_ID;
+const LOCAL_ORDERS_KEY = 'hltx_orders_backup_v1';
+const LEGACY_ORDERS_KEY = 'hltx_orders_v1';
+const LOCAL_DELETED_KEY = 'hltx_orders_deleted_ids_v1';
+const CLOUD_POLL_INTERVAL_MS = 5000;
+
+const LOCAL_ORDER_MUTATIONS_KEY = 'hltx_admin_order_mutations_v1';
+
+function canonicalizeRealtimeStatusStandalone(rawStatus) {
+  const s = String(rawStatus || '').trim().toLowerCase();
+  if (s === 'đang giao hàng' || s === 'shipping' || s === 'đang giao' || s.indexOf('giao hàng') >= 0) {
+    return 'Đang giao hàng';
+  }
+  if (
+    s === 'đã hoàn thành' ||
+    s === 'đã giao / đã nhận' ||
+    s === 'đã giao' ||
+    s === 'delivered' ||
+    s === 'completed' ||
+    s === 'hoàn thành' ||
+    s.indexOf('hoàn thành') >= 0 ||
+    s.indexOf('đã nhận') >= 0
+  ) {
+    return 'Đã hoàn thành';
+  }
+  if (s === 'đã hủy' || s === 'cancelled' || s === 'canceled' || s === 'hủy đơn' || s.indexOf('hủy') >= 0) {
+    return 'Đã hủy';
+  }
+  return 'Chờ xác nhận';
+}
+
+function getOrderTimeMsStandalone(iso) {
+  if (!iso) return 0;
+  const ms = new Date(iso).getTime();
+  return isNaN(ms) ? 0 : ms;
+}
+
+const UUID_V4_RE_STANDALONE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function generateOrderUuidStandalone() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch (e) {}
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function toValidOrderUuidStandalone(rawId) {
+  const s = String(rawId || '').trim();
+  if (UUID_V4_RE_STANDALONE.test(s)) return s.toLowerCase();
+  if (!s) return generateOrderUuidStandalone();
+  let h1 = 0xdeadbeef ^ s.length;
+  let h2 = 0x41c6ce57 ^ s.length;
+  let h3 = 0x9e3779b9;
+  let h4 = 0x85ebca6b;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+    h3 = Math.imul(h3 ^ ch, 2246822519);
+    h4 = Math.imul(h4 ^ ch, 3266489917);
+  }
+  const hex =
+    ((h1 >>> 0).toString(16).padStart(8, '0')) +
+    ((h2 >>> 0).toString(16).padStart(8, '0')) +
+    ((h3 >>> 0).toString(16).padStart(8, '0')) +
+    ((h4 >>> 0).toString(16).padStart(8, '0'));
+  const variant = ((parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80).toString(16).padStart(2, '0');
+  return (
+    hex.slice(0, 8) + '-' +
+    hex.slice(8, 12) + '-4' +
+    hex.slice(13, 16) + '-' +
+    variant + hex.slice(18, 20) + '-' +
+    hex.slice(20, 32)
+  );
+}
+
+function readAdminOrderMutationsStandalone() {
+  try {
+    const raw = localStorage.getItem(LOCAL_ORDER_MUTATIONS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeAdminOrderMutationsStandalone(map) {
+  try {
+    localStorage.setItem(LOCAL_ORDER_MUTATIONS_KEY, JSON.stringify(map || {}));
+  } catch (e) {}
+}
+
+function mergeMutationMapsStandalone() {
+  const out = {};
+  for (let i = 0; i < arguments.length; i++) {
+    const m = arguments[i];
+    if (!m || typeof m !== 'object') continue;
+    Object.keys(m).forEach((rawKey) => {
+      const entry = m[rawKey];
+      if (!entry || typeof entry !== 'object') return;
+      const key = toValidOrderUuidStandalone(entry.orderId || rawKey);
+      const prev = out[key];
+      const nextTime = getOrderTimeMsStandalone(entry.updated_at);
+      const prevTime = prev ? getOrderTimeMsStandalone(prev.updated_at) : -1;
+      if (!prev || nextTime >= prevTime) {
+        out[key] = {
+          ...(prev || {}),
+          ...entry,
+          orderId: key,
+          status: canonicalizeRealtimeStatusStandalone(entry.status || (prev && prev.status)),
+          tracking_code: entry.tracking_code !== undefined ? entry.tracking_code : ((prev && prev.tracking_code) || null),
+          shipping_carrier: entry.shipping_carrier !== undefined ? entry.shipping_carrier : ((prev && prev.shipping_carrier) || null),
+        };
+      }
+    });
+  }
+  return out;
+}
+
+function recordAdminOrderMutationStandalone(orderId, patch) {
+  const validId = toValidOrderUuidStandalone(orderId);
+  const current = readAdminOrderMutationsStandalone();
+  const prev = current[validId];
+  const merged = {
+    orderId: validId,
+    orderCode: (patch && patch.orderCode) || (prev && prev.orderCode),
+    status: canonicalizeRealtimeStatusStandalone((patch && patch.status) || (prev && prev.status) || 'Chờ xác nhận'),
+    tracking_code: patch && patch.tracking_code !== undefined ? patch.tracking_code : ((prev && prev.tracking_code) || null),
+    shipping_carrier: patch && patch.shipping_carrier !== undefined ? patch.shipping_carrier : ((prev && prev.shipping_carrier) || null),
+    deleted: patch && patch.deleted !== undefined ? Boolean(patch.deleted) : Boolean(prev && prev.deleted),
+    updated_at: (patch && patch.updated_at) || new Date().toISOString(),
+  };
+  current[validId] = merged;
+  writeAdminOrderMutationsStandalone(current);
+  return merged;
+}
+
+function applyOrderMutationsStandalone(list, mutations) {
+  const muts = mutations || readAdminOrderMutationsStandalone();
+  const byCode = new Map();
+  Object.keys(muts).forEach((k) => {
+    const m = muts[k];
+    if (m && m.orderCode) byCode.set(String(m.orderCode).trim().toUpperCase(), m);
+  });
+  return (list || [])
+    .map((o) => {
+      if (!o) return null;
+      const validId = toValidOrderUuidStandalone(o.id || o.order_code || '');
+      const byIdMut = muts[validId];
+      const byCodeMut = o.order_code ? byCode.get(String(o.order_code).trim().toUpperCase()) : null;
+      const mut =
+        byIdMut && byCodeMut
+          ? (getOrderTimeMsStandalone(byIdMut.updated_at) >= getOrderTimeMsStandalone(byCodeMut.updated_at) ? byIdMut : byCodeMut)
+          : (byIdMut || byCodeMut);
+      const canonicalCurrent = canonicalizeRealtimeStatusStandalone(o.status);
+      if (!mut) return { ...o, id: validId, status: canonicalCurrent };
+      if (mut.deleted) return null;
+      const orderTime = getOrderTimeMsStandalone(o.updated_at || o.created_at);
+      const mutTime = getOrderTimeMsStandalone(mut.updated_at);
+      if (mutTime >= orderTime || canonicalCurrent === 'Chờ xác nhận') {
+        return {
+          ...o,
+          id: validId,
+          status: canonicalizeRealtimeStatusStandalone(mut.status),
+          tracking_code: mut.tracking_code != null ? mut.tracking_code : (o.tracking_code || null),
+          shipping_carrier: mut.shipping_carrier != null ? mut.shipping_carrier : (o.shipping_carrier || null),
+          updated_at: mutTime >= orderTime ? mut.updated_at : o.updated_at,
+        };
+      }
+      return {
+        ...o,
+        id: validId,
+        status: canonicalCurrent,
+        tracking_code: o.tracking_code || mut.tracking_code || null,
+        shipping_carrier: o.shipping_carrier || mut.shipping_carrier || null,
+      };
+    })
+    .filter(Boolean);
+}
+
+function readLocalOrdersBackupStandalone() {
+  try {
+    const primary = JSON.parse(localStorage.getItem(LOCAL_ORDERS_KEY) || 'null');
+    if (Array.isArray(primary) && primary.length > 0) return applyOrderMutationsStandalone(primary);
+    const legacy = JSON.parse(localStorage.getItem(LEGACY_ORDERS_KEY) || 'null');
+    if (Array.isArray(legacy) && legacy.length > 0) return applyOrderMutationsStandalone(legacy);
+  } catch (e) {}
+  return applyOrderMutationsStandalone(Array.isArray(BAKED.orders) ? BAKED.orders : []);
+}
+
+function readLocalDeletedIdsStandalone() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LOCAL_DELETED_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function writeLocalOrdersBackupStandalone(list, deletedIds) {
+  try {
+    const serialized = JSON.stringify(list);
+    localStorage.setItem(LOCAL_ORDERS_KEY, serialized);
+    localStorage.setItem(LEGACY_ORDERS_KEY, serialized);
+    if (Array.isArray(deletedIds)) {
+      localStorage.setItem(LOCAL_DELETED_KEY, JSON.stringify(deletedIds.slice(-300)));
+    }
+  } catch (e) {}
+}
+
+function mergeStandaloneOrderLists(primaryList, secondaryList, deletedSet, mutations) {
+  const muts = mutations || readAdminOrderMutationsStandalone();
+  const byKey = new Map();
+  const add = (arr) => {
+    (arr || []).forEach((o) => {
+      if (!o || (!o.id && !o.order_code)) return;
+      const rawKey = String(o.id || o.order_code);
+      const key = toValidOrderUuidStandalone(rawKey);
+      if (deletedSet && (deletedSet.has(rawKey) || deletedSet.has(key) || (o.order_code && deletedSet.has(o.order_code)))) return;
+      if (muts[key] && muts[key].deleted) return;
+      const incomingStatus = canonicalizeRealtimeStatusStandalone(o.status);
+      const existing = byKey.get(key);
+      if (!existing) {
+        byKey.set(key, { ...o, id: key, status: incomingStatus });
+        return;
+      }
+      const existingStatus = canonicalizeRealtimeStatusStandalone(existing.status);
+      const incomingTime = getOrderTimeMsStandalone(o.updated_at || o.created_at);
+      const existingTime = getOrderTimeMsStandalone(existing.updated_at || existing.created_at);
+      const preferIncoming =
+        incomingTime > existingTime ||
+        (incomingTime === existingTime && existingStatus === 'Chờ xác nhận' && incomingStatus !== 'Chờ xác nhận');
+      byKey.set(key, {
+        ...existing,
+        ...o,
+        id: key,
+        order_code: existing.order_code || o.order_code,
+        items: Array.isArray(existing.items) && existing.items.length > 0 ? existing.items : (o.items || []),
+        status: preferIncoming ? incomingStatus : existingStatus,
+        tracking_code: o.tracking_code || existing.tracking_code || null,
+        shipping_carrier: o.shipping_carrier || existing.shipping_carrier || null,
+        updated_at: preferIncoming ? (o.updated_at || o.created_at) : (existing.updated_at || existing.created_at),
+      });
+    });
+  };
+  add(primaryList);
+  add(secondaryList);
+  return applyOrderMutationsStandalone(Array.from(byKey.values()), muts).sort(
+    (a, b) => getOrderTimeMsStandalone(b.created_at) - getOrderTimeMsStandalone(a.created_at)
+  );
+}
+
+function playOrderChimeStandalone() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [880, 1174.66].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.14);
+      osc.stop(ctx.currentTime + idx * 0.14 + 0.25);
+    });
+  } catch (e) {}
+}
+
+function publishNtfyOrderEventStandalone(payload) {
+  return fetch(CLOUD_NTFY_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: JSON.stringify({ channel: CLOUD_CHANNEL_ID, ...payload }),
+  }).catch(() => null);
+}
+
+async function fetchRemoteOrderStatusesStandalone(supabase) {
+  const localMuts = readAdminOrderMutationsStandalone();
+  if (!supabase) return localMuts;
+  try {
+    const res = await supabase
+      .from(SITE_CONTENT_TABLE)
+      .select('content_data')
+      .eq('id', SITE_CONTENT_ROW_ID)
+      .maybeSingle();
+    if (!res.error && res.data && res.data.content_data && res.data.content_data.orderStatuses) {
+      const merged = mergeMutationMapsStandalone(localMuts, res.data.content_data.orderStatuses);
+      writeAdminOrderMutationsStandalone(merged);
+      return merged;
+    }
+  } catch (e) {}
+  return localMuts;
+}
+
+async function upsertRemoteOrderStatusMutationStandalone(supabase, orderId, mutation) {
+  if (!supabase) return false;
+  try {
+    const now = new Date().toISOString();
+    const res = await supabase
+      .from(SITE_CONTENT_TABLE)
+      .select('content_data')
+      .eq('id', SITE_CONTENT_ROW_ID)
+      .maybeSingle();
+    const existingContent = (!res.error && res.data && res.data.content_data && typeof res.data.content_data === 'object') ? res.data.content_data : {};
+    const nextOrderStatuses = mergeMutationMapsStandalone(
+      existingContent.orderStatuses || {},
+      readAdminOrderMutationsStandalone(),
+      { [orderId]: mutation }
+    );
+    const { error } = await supabase
+      .from(SITE_CONTENT_TABLE)
+      .upsert(
+        {
+          id: SITE_CONTENT_ROW_ID,
+          content_data: { ...existingContent, orderStatuses: nextOrderStatuses, updatedAt: now },
+          updated_at: now,
+        },
+        { onConflict: 'id' }
+      );
+    return !error;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function fetchCloudSnapshotStandalone(supabase) {
+  const [textDb, ntfy, jsonBlob, remoteSiteStatuses] = await Promise.all([
+    fetch(CLOUD_TEXTDB_API, { method: 'GET', cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return { ok: false, orders: [], deletedIds: [] };
+        const txt = (await res.text()).trim();
+        if (!txt) return { ok: false, orders: [], deletedIds: [] };
+        const parsed = JSON.parse(txt);
+        return {
+          ok: true,
+          orders: Array.isArray(parsed) ? parsed : Array.isArray(parsed && parsed.orders) ? parsed.orders : [],
+          deletedIds: Array.isArray(parsed && parsed.deletedIds) ? parsed.deletedIds.map(String) : [],
+        };
+      })
+      .catch(() => ({ ok: false, orders: [], deletedIds: [] })),
+    fetch(CLOUD_NTFY_API + '/json?poll=1&since=all', { method: 'GET', cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return { ok: false, orders: [], mutations: {}, deletedIds: [] };
+        const txt = await res.text();
+        const found = [];
+        const mutations = {};
+        const deletedIds = [];
+        txt.split('\\n').map((l) => l.trim()).filter(Boolean).forEach((line) => {
+          try {
+            const env = JSON.parse(line);
+            if (env && env.event === 'message' && typeof env.message === 'string') {
+              const p = JSON.parse(env.message);
+              const fallbackIso = env.time ? new Date(Number(env.time) * 1000).toISOString() : new Date().toISOString();
+              if (p && p.type === 'new_order' && p.order) {
+                found.push(p.order);
+              } else if (p && p.type === 'status_update' && p.orderId) {
+                const vid = toValidOrderUuidStandalone(p.orderId);
+                const updatedAt = String(p.updated_at || fallbackIso);
+                const prev = mutations[vid];
+                if (!prev || getOrderTimeMsStandalone(updatedAt) >= getOrderTimeMsStandalone(prev.updated_at)) {
+                  mutations[vid] = {
+                    ...(prev || {}),
+                    orderId: vid,
+                    orderCode: p.orderCode || (prev && prev.orderCode),
+                    status: canonicalizeRealtimeStatusStandalone(p.status),
+                    updated_at: updatedAt,
+                  };
+                }
+              } else if (p && p.type === 'tracking_update' && p.orderId) {
+                const vid = toValidOrderUuidStandalone(p.orderId);
+                const updatedAt = String(p.updated_at || fallbackIso);
+                const prev = mutations[vid];
+                if (!prev || getOrderTimeMsStandalone(updatedAt) >= getOrderTimeMsStandalone(prev.updated_at)) {
+                  mutations[vid] = {
+                    ...(prev || {}),
+                    orderId: vid,
+                    orderCode: p.orderCode || (prev && prev.orderCode),
+                    status: canonicalizeRealtimeStatusStandalone(p.status || 'Đang giao hàng'),
+                    tracking_code: p.tracking_code || null,
+                    shipping_carrier: p.shipping_carrier || VTP_CARRIER,
+                    updated_at: updatedAt,
+                  };
+                }
+              } else if (p && p.type === 'delete_order' && p.orderId) {
+                const vid = toValidOrderUuidStandalone(p.orderId);
+                deletedIds.push(String(p.orderId), vid);
+                if (p.orderCode) deletedIds.push(String(p.orderCode));
+                mutations[vid] = {
+                  orderId: vid,
+                  orderCode: p.orderCode,
+                  status: 'Đã hủy',
+                  deleted: true,
+                  updated_at: String(p.updated_at || fallbackIso),
+                };
+              }
+            }
+          } catch (e) {}
+        });
+        return { ok: true, orders: found, mutations, deletedIds };
+      })
+      .catch(() => ({ ok: false, orders: [], mutations: {}, deletedIds: [] })),
+    fetch(CLOUD_CHANNEL_API, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return { ok: false, orders: [] };
+        const data = await res.json();
+        return { ok: true, orders: Array.isArray(data && data.orders) ? data.orders : [] };
+      })
+      .catch(() => ({ ok: false, orders: [] })),
+    fetchRemoteOrderStatusesStandalone(supabase),
+  ]);
+
+  const localOrders = readLocalOrdersBackupStandalone();
+  const combinedMutations = mergeMutationMapsStandalone(
+    ntfy.mutations,
+    remoteSiteStatuses,
+    readAdminOrderMutationsStandalone()
+  );
+  writeAdminOrderMutationsStandalone(combinedMutations);
+
+  const deletedIds = Array.from(
+    new Set([
+      ...readLocalDeletedIdsStandalone(),
+      ...textDb.deletedIds,
+      ...ntfy.deletedIds,
+      ...Object.keys(combinedMutations).filter((k) => combinedMutations[k] && combinedMutations[k].deleted),
+    ])
+  );
+  const deletedSet = new Set(deletedIds);
+
+  const primary = mergeStandaloneOrderLists(textDb.orders, jsonBlob.orders, deletedSet, combinedMutations);
+  const withNtfy = mergeStandaloneOrderLists(primary, ntfy.orders, deletedSet, combinedMutations);
+  const merged = mergeStandaloneOrderLists(withNtfy, localOrders, deletedSet, combinedMutations);
+  writeLocalOrdersBackupStandalone(merged, deletedIds);
+  return { orders: merged, deletedIds };
+}
+
+async function fetchCloudOrdersStandalone(supabase) {
+  const snap = await fetchCloudSnapshotStandalone(supabase);
+  return snap.orders;
+}
+
+async function saveCloudOrdersStandalone(updatedList, deletedIds) {
+  const nextDeleted = Array.isArray(deletedIds) ? deletedIds : readLocalDeletedIdsStandalone();
+  writeLocalOrdersBackupStandalone(updatedList, nextDeleted);
+  const payload = JSON.stringify({
+    channel: CLOUD_CHANNEL_ID,
+    updatedAt: new Date().toISOString(),
+    orders: updatedList,
+    deletedIds: nextDeleted.slice(-300),
+  });
+  const [textDbOk, jsonBlobOk] = await Promise.all([
+    fetch(CLOUD_TEXTDB_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: payload,
+    }).then((r) => r.ok).catch(() => false),
+    fetch(CLOUD_CHANNEL_API, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: payload,
+    }).then((r) => r.ok).catch(() => false),
+  ]);
+  return textDbOk || jsonBlobOk;
+}
+
+async function submitRemoteCustomerOrderStandalone(newOrder, supabase) {
+  const ntfyPush = publishNtfyOrderEventStandalone({ type: 'new_order', order: newOrder });
+  const snap = await fetchCloudSnapshotStandalone(supabase);
+  const deduped = snap.orders.filter(
+    (o) => toValidOrderUuidStandalone(o.id) !== toValidOrderUuidStandalone(newOrder.id) && o.order_code !== newOrder.order_code
+  );
+  const nextOrders = [newOrder, ...deduped];
+  await Promise.all([ntfyPush, saveCloudOrdersStandalone(nextOrders, snap.deletedIds)]);
+  return nextOrders;
+}
+
+function formatOrderDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+const VTP_CREATE_URL = 'https://viettelpost.vn/tao-don-le';
+const VTP_TRACK_URL = 'https://viettelpost.com.vn/tra-cuu-hanh-trinh-don/';
+const VTP_HOTLINE = '19008095';
+const VTP_CARRIER = 'Viettel Post';
+
+function summarizeOrderItemsStandalone(order) {
+  if (order && typeof order.items_summary === 'string' && order.items_summary.trim()) {
+    return order.items_summary.trim();
+  }
+  const items = Array.isArray(order && order.items) ? order.items : [];
+  if (items.length > 0) {
+    return items.map((it) => it.name + ' × ' + (it.qty || 1)).join(', ');
+  }
+  return 'Sản phẩm nông sản sạch';
+}
+
+function formatViettelPostClipboardStandalone(order) {
+  const cod = new Intl.NumberFormat('vi-VN').format(Math.round(Number(order && order.total_amount) || 0));
+  return [
+    'Người nhận: ' + String((order && order.customer_name) || '').trim() + ' - ' + String((order && order.customer_phone) || '').trim(),
+    'Địa chỉ: ' + (String((order && order.customer_address) || '').trim() || 'Nhận tại quầy'),
+    'Hàng hóa: ' + summarizeOrderItemsStandalone(order) + ' (Hạt Lành Tràng Xá)',
+    'Thu hộ (COD): ' + cod + 'đ',
+  ].join('\\n');
+}
+
+function formatShippingSlipStandalone(order, hotline) {
+  const items = Array.isArray(order.items) ? order.items : [];
+  const lines = items.map((it, idx) => (idx + 1) + '. ' + it.name + (it.packaging ? ' (' + it.packaging + ')' : '') + ' × ' + it.qty + ' = ' + formatVND(it.subtotal || (it.price * it.qty)));
+  return [
+    '📦 PHIẾU GỬI HÀNG — HẠT LÀNH TRÀNG XÁ',
+    'Mã đơn: #' + order.order_code,
+    'Thời gian đặt: ' + formatOrderDateTime(order.created_at),
+    'Trạng thái: ' + canonicalizeRealtimeStatusStandalone(order.status),
+    order.tracking_code ? '📮 Mã vận đơn (' + (order.shipping_carrier || VTP_CARRIER) + '): ' + order.tracking_code : null,
+    '------------------------------',
+    '👤 Khách hàng: ' + order.customer_name,
+    '📞 SĐT: ' + order.customer_phone,
+    '📍 Địa chỉ: ' + order.customer_address,
+    order.customer_note ? '📝 Ghi chú: ' + order.customer_note : null,
+    '------------------------------',
+    '🛒 CHI TIẾT SẢN PHẨM:',
+    lines.join('\\n'),
+    '------------------------------',
+    '💰 TỔNG THANH TOÁN (COD): ' + formatVND(order.total_amount),
+    '☎️ Hotline Hạt Lành Tràng Xá: ' + (hotline || '0817822301'),
+  ].filter(Boolean).join('\\n');
+}
+
+function exportOrdersCsvStandalone(orderList) {
+  const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const headers = ['Mã đơn', 'Thời gian đặt', 'Trạng thái', 'Họ tên khách hàng', 'Số điện thoại', 'Địa chỉ giao hàng', 'Ghi chú', 'Chi tiết sản phẩm & Số lượng', 'Tổng tiền (VND)'];
+  const rows = orderList.map((o) => {
+    const items = Array.isArray(o.items) ? o.items : [];
+    const detail = items.map((it) => it.name + (it.packaging ? ' (' + it.packaging + ')' : '') + ' x' + it.qty + ' (' + formatVND(it.subtotal || (it.price * it.qty)) + ')').join(' | ');
+    return [o.order_code, formatOrderDateTime(o.created_at), canonicalizeRealtimeStatusStandalone(o.status), o.customer_name, o.customer_phone, o.customer_address, o.customer_note || '', detail, Number(o.total_amount) || 0].map(esc).join(',');
+  });
+  const csv = '\\uFEFF' + [headers.map(esc).join(','), ...rows].join('\\r\\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'don-hang-hat-lanh-trang-xa-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function useRealtimeOrders(supabase, enableAdminPolling) {
+  const [orders, setOrders] = useState(() =>
+    readLocalOrdersBackupStandalone().map((o) => ({
+      ...o,
+      id: toValidOrderUuidStandalone(o.id || o.order_code),
+      status: canonicalizeRealtimeStatusStandalone(o.status),
+    }))
+  );
+  const [newOrderAlert, setNewOrderAlert] = useState(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const knownIdsRef = useRef(
+    new Set(readLocalOrdersBackupStandalone().map((o) => toValidOrderUuidStandalone(o.id || o.order_code)))
+  );
+  const hasHydratedRef = useRef(false);
+
+  useEffect(() => {
+    writeLocalOrdersBackupStandalone(orders);
+  }, [orders]);
+
+  const fetchOrders = async (silent) => {
+    if (!silent) setIsSyncing(true);
+    try {
+      let merged = await fetchCloudOrdersStandalone(supabase);
+      if (supabase) {
+        const ordersRes = await supabase.from('orders').select('*').order('created_at', { ascending: false });
+        const supaOrders = !ordersRes.error && Array.isArray(ordersRes.data) ? ordersRes.data : [];
+
+        const byId = new Map();
+        const mergeRow = (row) => {
+          if (!row) return;
+          const id = toValidOrderUuidStandalone(row.id || row.order_code || '');
+          const incomingStatus = canonicalizeRealtimeStatusStandalone(row.status);
+          const prev = byId.get(id);
+          if (!prev) {
+            byId.set(id, {
+              ...row,
+              id,
+              order_code: row.order_code || ('DH-' + id.slice(0, 8).toUpperCase()),
+              customer_note: row.customer_note != null ? row.customer_note : (row.note != null ? row.note : ''),
+              items: Array.isArray(row.items) ? row.items : [],
+              items_summary: row.items_summary || '',
+              status: incomingStatus,
+              tracking_code: row.tracking_code || null,
+              shipping_carrier: row.shipping_carrier || null,
+              updated_at: row.updated_at || row.created_at || new Date().toISOString(),
+            });
+            return;
+          }
+          const prevStatus = canonicalizeRealtimeStatusStandalone(prev.status);
+          const incomingTime = getOrderTimeMsStandalone(row.updated_at || row.created_at);
+          const prevTime = getOrderTimeMsStandalone(prev.updated_at || prev.created_at);
+          const preferIncoming =
+            incomingTime > prevTime ||
+            (incomingTime === prevTime && prevStatus === 'Chờ xác nhận' && incomingStatus !== 'Chờ xác nhận');
+          byId.set(id, {
+            ...prev,
+            ...row,
+            id,
+            order_code: prev.order_code || row.order_code || ('DH-' + id.slice(0, 8).toUpperCase()),
+            customer_note: row.customer_note != null ? row.customer_note : (row.note != null ? row.note : (prev.customer_note || '')),
+            items: Array.isArray(row.items) && row.items.length > 0 ? row.items : (prev.items || []),
+            items_summary: row.items_summary || prev.items_summary || '',
+            status: preferIncoming ? incomingStatus : prevStatus,
+            tracking_code: row.tracking_code || prev.tracking_code || null,
+            shipping_carrier: row.shipping_carrier || prev.shipping_carrier || null,
+            updated_at: preferIncoming ? (row.updated_at || row.created_at) : (prev.updated_at || prev.created_at),
+          });
+        };
+        merged.forEach(mergeRow);
+        supaOrders.forEach(mergeRow);
+        merged = Array.from(byId.values()).sort(
+          (a, b) => getOrderTimeMsStandalone(b.created_at) - getOrderTimeMsStandalone(a.created_at)
+        );
+      } else {
+        merged = merged.map((o) => ({
+          ...o,
+          id: toValidOrderUuidStandalone(o.id || o.order_code),
+          status: canonicalizeRealtimeStatusStandalone(o.status),
+        }));
+      }
+      const protectedList = applyOrderMutationsStandalone(merged, readAdminOrderMutationsStandalone());
+      if (hasHydratedRef.current && enableAdminPolling) {
+        const incoming = protectedList.find((o) => {
+          const key = toValidOrderUuidStandalone(o.id || o.order_code);
+          return key && !knownIdsRef.current.has(key);
+        });
+        if (incoming) {
+          setNewOrderAlert(incoming);
+          playOrderChimeStandalone();
+        }
+      }
+      knownIdsRef.current = new Set(protectedList.map((o) => toValidOrderUuidStandalone(o.id || o.order_code)).filter(Boolean));
+      hasHydratedRef.current = true;
+      setOrders(protectedList);
+    } finally {
+      if (!silent) setIsSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders(false);
+    if (!enableAdminPolling) return undefined;
+    const timer = window.setInterval(() => {
+      fetchOrders(true);
+    }, CLOUD_POLL_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [supabase, enableAdminPolling]);
+
+  useEffect(() => {
+    const onSiteOrderMuts = () => {
+      setOrders((prev) => applyOrderMutationsStandalone(prev, readAdminOrderMutationsStandalone()));
+    };
+    window.addEventListener('hltx-standalone-order-mutations', onSiteOrderMuts);
+    return () => window.removeEventListener('hltx-standalone-order-mutations', onSiteOrderMuts);
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+    const channel = supabase
+      .channel('hltx-orders-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
+        if (payload.eventType === 'DELETE') {
+          const delId = payload.old && payload.old.id ? toValidOrderUuidStandalone(payload.old.id) : '';
+          if (delId) setOrders((prev) => prev.filter((o) => toValidOrderUuidStandalone(o.id) !== delId));
+          return;
+        }
+        const raw = payload.new;
+        if (!raw || !raw.id) return;
+        const incomingId = toValidOrderUuidStandalone(raw.id);
+        const incoming = {
+          ...raw,
+          id: incomingId,
+          order_code: raw.order_code || ('DH-' + incomingId.slice(0, 8).toUpperCase()),
+          customer_note: raw.customer_note != null ? raw.customer_note : (raw.note || ''),
+          items: Array.isArray(raw.items) ? raw.items : [],
+          items_summary: raw.items_summary || '',
+          status: canonicalizeRealtimeStatusStandalone(raw.status),
+          tracking_code: raw.tracking_code || null,
+          shipping_carrier: raw.shipping_carrier || null,
+          updated_at: raw.updated_at || raw.created_at || new Date().toISOString(),
+        };
+        if (payload.eventType === 'INSERT') {
+          const isNew = !knownIdsRef.current.has(incomingId);
+          knownIdsRef.current.add(incomingId);
+          setOrders((prev) => {
+            const exists = prev.some((o) => toValidOrderUuidStandalone(o.id) === incomingId);
+            const next = !exists
+              ? [incoming, ...prev]
+              : prev.map((o) =>
+                  toValidOrderUuidStandalone(o.id) === incomingId
+                    ? {
+                        ...o,
+                        status: canonicalizeRealtimeStatusStandalone(incoming.status || o.status),
+                        tracking_code: incoming.tracking_code != null ? incoming.tracking_code : o.tracking_code,
+                        shipping_carrier: incoming.shipping_carrier != null ? incoming.shipping_carrier : o.shipping_carrier,
+                        updated_at: incoming.updated_at || o.updated_at,
+                      }
+                    : o
+                );
+            return applyOrderMutationsStandalone(next, readAdminOrderMutationsStandalone());
+          });
+          if (isNew && enableAdminPolling) {
+            setNewOrderAlert(incoming);
+            playOrderChimeStandalone();
+          }
+          return;
+        }
+        setOrders((prev) => {
+          const exists = prev.some((o) => toValidOrderUuidStandalone(o.id) === incomingId);
+          const next = !exists
+            ? [incoming, ...prev]
+            : prev.map((o) =>
+                toValidOrderUuidStandalone(o.id) === incomingId
+                  ? {
+                      ...o,
+                      status: canonicalizeRealtimeStatusStandalone(incoming.status || o.status),
+                      tracking_code: incoming.tracking_code != null ? incoming.tracking_code : o.tracking_code,
+                      shipping_carrier: incoming.shipping_carrier != null ? incoming.shipping_carrier : o.shipping_carrier,
+                      updated_at: incoming.updated_at || o.updated_at,
+                    }
+                  : o
+              );
+          return applyOrderMutationsStandalone(next, readAdminOrderMutationsStandalone());
+        });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [supabase, enableAdminPolling]);
+
+  const submitOrder = async ({ customerName, customerPhone, customerAddress, customerNote, cartItems, totalAmount }) => {
+    const orderCode = 'DH-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-4);
+    const items = cartItems.map((c) => ({
+      id: c.product.id,
+      name: c.product.name,
+      packaging: c.product.packaging || '',
+      price: Number(c.product.price) || 0,
+      qty: Number(c.qty) || 1,
+      subtotal: (Number(c.product.price) || 0) * (Number(c.qty) || 1),
+    }));
+    const itemsSummary = items.map((it) => it.name + ' x' + it.qty).join(', ');
+    const now = new Date().toISOString();
+    const validId = generateOrderUuidStandalone();
+    const localRecord = {
+      id: validId,
+      order_code: orderCode,
+      customer_name: customerName.trim(),
+      customer_phone: customerPhone.trim(),
+      customer_address: customerAddress.trim(),
+      customer_note: (customerNote || '').trim(),
+      items,
+      items_summary: itemsSummary,
+      total_amount: totalAmount,
+      status: 'Chờ xác nhận',
+      tracking_code: null,
+      shipping_carrier: null,
+      created_at: now,
+      updated_at: now,
+    };
+    knownIdsRef.current.add(validId);
+    setOrders((prev) => [localRecord, ...prev]);
+
+    const syncedList = await submitRemoteCustomerOrderStandalone(localRecord, supabase);
+    const normalizedSynced = applyOrderMutationsStandalone(
+      syncedList.map((o) => ({
+        ...o,
+        id: toValidOrderUuidStandalone(o.id || o.order_code),
+        status: canonicalizeRealtimeStatusStandalone(o.status),
+      })),
+      readAdminOrderMutationsStandalone()
+    );
+    knownIdsRef.current = new Set(normalizedSynced.map((o) => o.id).filter(Boolean));
+    setOrders(normalizedSynced);
+
+    if (supabase) {
+      await supabase.from('orders').upsert([{
+        id: validId,
+        customer_name: localRecord.customer_name,
+        customer_phone: localRecord.customer_phone,
+        customer_address: localRecord.customer_address,
+        items_summary: itemsSummary,
+        total_amount: localRecord.total_amount,
+        note: localRecord.customer_note || null,
+        status: 'pending',
+        created_at: now,
+        updated_at: now,
+      }], { onConflict: 'id' });
+    }
+    return orderCode;
+  };
+
+  const changeStatus = async (id, status) => {
+    const validId = toValidOrderUuidStandalone(id);
+    const canonicalStatus = canonicalizeRealtimeStatusStandalone(status);
+    const now = new Date().toISOString();
+    const target = orders.find((o) => o.id === id || toValidOrderUuidStandalone(o.id) === validId);
+
+    // 1. Khóa vĩnh viễn trạng thái mới trong localStorage
+    const mutation = recordAdminOrderMutationStandalone(validId, {
+      orderCode: target && target.order_code,
+      status: canonicalStatus,
+      tracking_code: target && target.tracking_code,
+      shipping_carrier: target && target.shipping_carrier,
+      deleted: false,
+      updated_at: now,
+    });
+
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === id || toValidOrderUuidStandalone(o.id) === validId
+          ? { ...o, id: validId, status: canonicalStatus, updated_at: now }
+          : o
+      )
+    );
+
+    // 2. Phát sự kiện status_update lên ntfy.sh + lưu vĩnh viễn vào Supabase site_content (orderStatuses)
+    await Promise.all([
+      publishNtfyOrderEventStandalone({
+        type: 'status_update',
+        orderId: validId,
+        orderCode: target && target.order_code,
+        status: canonicalStatus,
+        updated_at: now,
+      }),
+      upsertRemoteOrderStatusMutationStandalone(supabase, validId, mutation),
+    ]);
+
+    const snap = await fetchCloudSnapshotStandalone(supabase);
+    const base = mergeStandaloneOrderLists(snap.orders, orders, new Set(snap.deletedIds), readAdminOrderMutationsStandalone());
+    const updated = base.map((o) =>
+      o.id === id || toValidOrderUuidStandalone(o.id) === validId
+        ? { ...o, id: validId, status: canonicalStatus, updated_at: now }
+        : { ...o, id: toValidOrderUuidStandalone(o.id || o.order_code) }
+    );
+    await saveCloudOrdersStandalone(updated, snap.deletedIds);
+    setOrders(applyOrderMutationsStandalone(updated, readAdminOrderMutationsStandalone()));
+
+    if (supabase) {
+      const supaStatus =
+        canonicalStatus === 'Đang giao hàng'
+          ? 'shipping'
+          : canonicalStatus === 'Đã hoàn thành'
+            ? 'delivered'
+            : canonicalStatus === 'Đã hủy'
+              ? 'cancelled'
+              : 'pending';
+      const { data: updatedRows, error: updateErr } = await supabase
+        .from('orders')
+        .update({ status: supaStatus, updated_at: now })
+        .eq('id', validId)
+        .select('id');
+      if (!updateErr && (!updatedRows || updatedRows.length === 0) && target) {
+        await supabase.from('orders').upsert([{
+          id: validId,
+          customer_name: target.customer_name,
+          customer_phone: target.customer_phone,
+          customer_address: target.customer_address,
+          items_summary: summarizeOrderItemsStandalone(target),
+          total_amount: target.total_amount,
+          note: target.customer_note || null,
+          status: supaStatus,
+          tracking_code: target.tracking_code || null,
+          shipping_carrier: target.shipping_carrier || null,
+          created_at: target.created_at || now,
+          updated_at: now,
+        }], { onConflict: 'id' });
+      }
+    }
+  };
+
+  const saveTrackingCode = async (id, trackingCode, shippingCarrier = VTP_CARRIER) => {
+    const cleanCode = String(trackingCode || '').trim();
+    if (!cleanCode) return false;
+    const validId = toValidOrderUuidStandalone(id);
+    const now = new Date().toISOString();
+    const target = orders.find((o) => o.id === id || toValidOrderUuidStandalone(o.id) === validId);
+
+    const mutation = recordAdminOrderMutationStandalone(validId, {
+      orderCode: target && target.order_code,
+      status: 'Đang giao hàng',
+      tracking_code: cleanCode,
+      shipping_carrier: shippingCarrier,
+      deleted: false,
+      updated_at: now,
+    });
+
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === id || toValidOrderUuidStandalone(o.id) === validId
+          ? { ...o, id: validId, tracking_code: cleanCode, shipping_carrier: shippingCarrier, status: 'Đang giao hàng', updated_at: now }
+          : o
+      )
+    );
+
+    await Promise.all([
+      publishNtfyOrderEventStandalone({
+        type: 'tracking_update',
+        orderId: validId,
+        orderCode: target && target.order_code,
+        tracking_code: cleanCode,
+        shipping_carrier: shippingCarrier,
+        status: 'Đang giao hàng',
+        updated_at: now,
+      }),
+      upsertRemoteOrderStatusMutationStandalone(supabase, validId, mutation),
+    ]);
+
+    const snap = await fetchCloudSnapshotStandalone(supabase);
+    const base = mergeStandaloneOrderLists(snap.orders, orders, new Set(snap.deletedIds), readAdminOrderMutationsStandalone());
+    const updated = base.map((o) =>
+      o.id === id || toValidOrderUuidStandalone(o.id) === validId
+        ? { ...o, id: validId, tracking_code: cleanCode, shipping_carrier: shippingCarrier, status: 'Đang giao hàng', updated_at: now }
+        : { ...o, id: toValidOrderUuidStandalone(o.id || o.order_code) }
+    );
+    await saveCloudOrdersStandalone(updated, snap.deletedIds);
+    setOrders(applyOrderMutationsStandalone(updated, readAdminOrderMutationsStandalone()));
+
+    if (supabase) {
+      const { data: updatedRows, error: updateErr } = await supabase
+        .from('orders')
+        .update({ tracking_code: cleanCode, shipping_carrier: shippingCarrier, status: 'shipping', updated_at: now })
+        .eq('id', validId)
+        .select('id');
+      if (!updateErr && (!updatedRows || updatedRows.length === 0) && target) {
+        await supabase.from('orders').upsert([{
+          id: validId,
+          customer_name: target.customer_name,
+          customer_phone: target.customer_phone,
+          customer_address: target.customer_address,
+          items_summary: summarizeOrderItemsStandalone(target),
+          total_amount: target.total_amount,
+          note: target.customer_note || null,
+          status: 'shipping',
+          tracking_code: cleanCode,
+          shipping_carrier: shippingCarrier,
+          created_at: target.created_at || now,
+          updated_at: now,
+        }], { onConflict: 'id' });
+      }
+    }
+    return true;
+  };
+
+  const removeOrder = async (id) => {
+    const validId = toValidOrderUuidStandalone(id);
+    const now = new Date().toISOString();
+    const targetLocal = orders.find((o) => o.id === id || toValidOrderUuidStandalone(o.id) === validId);
+
+    const mutation = recordAdminOrderMutationStandalone(validId, {
+      orderCode: targetLocal && targetLocal.order_code,
+      status: 'Đã hủy',
+      deleted: true,
+      updated_at: now,
+    });
+
+    setOrders((prev) => prev.filter((o) => o.id !== id && toValidOrderUuidStandalone(o.id) !== validId));
+
+    await Promise.all([
+      publishNtfyOrderEventStandalone({
+        type: 'delete_order',
+        orderId: validId,
+        orderCode: targetLocal && targetLocal.order_code,
+        updated_at: now,
+      }),
+      upsertRemoteOrderStatusMutationStandalone(supabase, validId, mutation),
+    ]);
+
+    const snap = await fetchCloudSnapshotStandalone(supabase);
+    const target = snap.orders.find((o) => o.id === id || toValidOrderUuidStandalone(o.id) === validId) || targetLocal;
+    const nextDeleted = Array.from(
+      new Set([
+        ...snap.deletedIds,
+        id,
+        validId,
+        ...(target && target.order_code ? [target.order_code] : []),
+      ])
+    );
+    const updated = mergeStandaloneOrderLists(snap.orders, orders, new Set(nextDeleted), readAdminOrderMutationsStandalone()).filter(
+      (o) => o.id !== id && toValidOrderUuidStandalone(o.id) !== validId
+    );
+    await saveCloudOrdersStandalone(updated, nextDeleted);
+    setOrders(updated);
+    if (supabase) {
+      await supabase.from('orders').delete().eq('id', validId);
+    }
+  };
+
+  return { orders, isSyncing, newOrderAlert, setNewOrderAlert, fetchOrders, submitOrder, changeStatus, saveTrackingCode, removeOrder };
+}
+
+function App() {
+  const params = new URLSearchParams(window.location.search);
+  const urlHasEdit = params.get('edit') === '1' || params.get('admin') === '1';
+
+  const [isAdmin, setIsAdmin] = useState(() => {
+    if (urlHasEdit) return true;
+    try { return localStorage.getItem(LS_KEYS.ADMIN) === '1'; } catch (e) { return false; }
+  });
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginUser, setLoginUser] = useState('Hạt Lành Tràng Xá');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginError, setLoginError] = useState('');
+
+  const [products, setProducts] = useState(() => readLocalOrBaked(LS_KEYS.PRODUCTS, BAKED.products || []));
+  const [seedStories, setSeedStories] = useState(() => readLocalOrBaked(LS_KEYS.STORIES, (Array.isArray(BAKED.seedStories) && BAKED.seedStories.length > 0 ? BAKED.seedStories : SEED_STORIES)));
+  const [startupJourney, setStartupJourney] = useState(() => readLocalOrBaked(LS_KEYS.JOURNEY, (Array.isArray(BAKED.startupJourney) && BAKED.startupJourney.length > 0 ? BAKED.startupJourney : JOURNEY_STEPS)));
+  const [hotline, setHotline] = useState(() => {
+    try { return localStorage.getItem(LS_KEYS.HOTLINE) || BAKED.contactPhone || '0817822301'; } catch (e) { return BAKED.contactPhone || '0817822301'; }
+  });
+  const [members, setMembers] = useState(() => readLocalOrBaked(LS_KEYS.MEMBERS, BAKED.members || []));
+  const [videos, setVideos] = useState(() => readLocalOrBaked(LS_KEYS.VIDEOS, BAKED.videos || []));
+  const [evidences, setEvidences] = useState(() => readLocalOrBaked(LS_KEYS.EVIDENCES, BAKED.evidences || []));
+  const [linkQrEvidences, setLinkQrEvidences] = useState(() => readLocalOrBaked(LS_KEYS.LINK_QR, BAKED.linkQrEvidences || []));
+  const [circularItems, setCircularItems] = useState(() => readLocalOrBaked(LS_KEYS.CIRCULAR, BAKED.circularItems || []));
+  const [impactItems, setImpactItems] = useState(() => readLocalOrBaked(LS_KEYS.IMPACT, BAKED.impactItems || []));
+  const [messages, setMessages] = useState(() => readLocalOrBaked(LS_KEYS.MESSAGES, BAKED.messages || []));
+  const [brandLogo, setBrandLogo] = useState(() => {
+    try { return localStorage.getItem(LS_KEYS.LOGO) || BAKED.brandLogo || ''; } catch (e) { return BAKED.brandLogo || ''; }
+  });
+  const [supabaseConfig, setSupabaseConfig] = useState(() => {
+    const saved = readLocalOrBaked(
+      LS_KEYS.SUPABASE,
+      BAKED.supabaseConfig || { url: DEFAULT_SUPABASE_URL_EMBED, anonKey: DEFAULT_SUPABASE_ANON_KEY_EMBED }
+    );
+    return {
+      url: normalizeSupabaseUrlStandalone((saved && saved.url) || DEFAULT_SUPABASE_URL_EMBED),
+      anonKey: ((saved && saved.anonKey) || '').trim() || DEFAULT_SUPABASE_ANON_KEY_EMBED,
+    };
+  });
+
+  const supabaseClient = useMemo(() => {
+    const cleanUrl = normalizeSupabaseUrlStandalone(supabaseConfig.url);
+    const cleanKey = String(supabaseConfig.anonKey || '').trim() || DEFAULT_SUPABASE_ANON_KEY_EMBED;
+    if (!cleanUrl || !cleanKey || !window.supabase || !window.supabase.createClient) return null;
+    try {
+      return window.supabase.createClient(cleanUrl, cleanKey);
+    } catch (e) {
+      return null;
+    }
+  }, [supabaseConfig.url, supabaseConfig.anonKey]);
+
+  const {
+    orders,
+    isSyncing: isSyncingOrders,
+    newOrderAlert,
+    setNewOrderAlert,
+    fetchOrders,
+    submitOrder,
+    changeStatus,
+    saveTrackingCode,
+    removeOrder,
+  } = useRealtimeOrders(supabaseClient, isAdmin);
+
+  const [ordersModalOpen, setOrdersModalOpen] = useState(false);
+  const [orderLookupOpen, setOrderLookupOpen] = useState(false);
+  const [lookupQuery, setLookupQuery] = useState(() => {
+    try { return localStorage.getItem('hatlanh_customer_phone') || localStorage.getItem('hlt_customer_phone') || ''; } catch (e) { return ''; }
+  });
+  const [lookupSearched, setLookupSearched] = useState(false);
+  const [customerNotice, setCustomerNotice] = useState(null);
+  const customerOrderSnapRef = useRef({});
+  const [ordersFilter, setOrdersFilter] = useState('Tất cả');
+  const [copiedOrderId, setCopiedOrderId] = useState('');
+  const [trackingDrafts, setTrackingDrafts] = useState({});
+  const [savingTrackingId, setSavingTrackingId] = useState('');
+  const [copiedTrackingId, setCopiedTrackingId] = useState('');
+  const [trackFilter, setTrackFilter] = useState('all');
+  const [trackPhone, setTrackPhone] = useState(() => {
+    try { return localStorage.getItem('hatlanh_customer_phone') || localStorage.getItem('hlt_customer_phone') || ''; } catch (e) { return ''; }
+  });
+  const [trackSearched, setTrackSearched] = useState(() => {
+    try { return Boolean((localStorage.getItem('hatlanh_customer_phone') || localStorage.getItem('hlt_customer_phone') || '').trim()); } catch (e) { return false; }
+  });
+  const [updatingTrackId, setUpdatingTrackId] = useState('');
+
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const [catFilter, setCatFilter] = useState('all');
+  const [cart, setCart] = useState([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [showAddMoreInCheckout, setShowAddMoreInCheckout] = useState(false);
+  const [confirmedOrderSlip, setConfirmedOrderSlip] = useState(null);
+  const [orderFormError, setOrderFormError] = useState('');
+  const [orderSubmitting, setOrderSubmitting] = useState(false);
+  const [orderForm, setOrderForm] = useState({ name: '', phone: '', address: '', note: '' });
+  const [activeProduct, setActiveProduct] = useState(null);
+  const [editProductModal, setEditProductModal] = useState(null);
+
+  const [memberGroup, setMemberGroup] = useState('Tất cả');
+  const [selectedPerson, setSelectedPerson] = useState(null);
+  const [editMemberModal, setEditMemberModal] = useState(null);
+
+  const [lightboxPhoto, setLightboxPhoto] = useState(null);
+  const [evidenceUploadModal, setEvidenceUploadModal] = useState(null);
+
+  const [copiedQrId, setCopiedQrId] = useState('');
+  const [editLinkQrModal, setEditLinkQrModal] = useState(null);
+
+  const [playingVideo, setPlayingVideo] = useState(null);
+  const [editVideoModal, setEditVideoModal] = useState(null);
+
+  const [selectedSeedStory, setSelectedSeedStory] = useState('Tất cả');
+  const [editStoryModal, setEditStoryModal] = useState(null);
+  const [editJourneyModal, setEditJourneyModal] = useState(null);
+
+  const [selectedZoneId, setSelectedZoneId] = useState(MAP_ZONES[0].id);
+  const [mapMode, setMapMode] = useState('live');
+  const [batchCode, setBatchCode] = useState((BAKED.batches && BAKED.batches[0] && BAKED.batches[0].batchCode) || 'TX-MV-021226');
+
+  const [copiedHex, setCopiedHex] = useState('');
+  const [editImpactModal, setEditImpactModal] = useState(null);
+
+  const [msgForm, setMsgForm] = useState({ sender_name: '', sender_role: 'Khách hàng yêu nông sản sạch', phone: '', content: '' });
+  const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast((curr) => (curr === msg ? '' : curr)), 3800);
+  };
+
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(products)); } catch (e) {} }, [products]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.STORIES, JSON.stringify(seedStories)); } catch (e) {} }, [seedStories]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.JOURNEY, JSON.stringify(startupJourney)); } catch (e) {} }, [startupJourney]);
+  useEffect(() => { try { if (hotline) localStorage.setItem(LS_KEYS.HOTLINE, hotline); } catch (e) {} }, [hotline]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.MEMBERS, JSON.stringify(members)); } catch (e) {} }, [members]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.VIDEOS, JSON.stringify(videos)); } catch (e) {} }, [videos]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.EVIDENCES, JSON.stringify(evidences)); } catch (e) {} }, [evidences]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.LINK_QR, JSON.stringify(linkQrEvidences)); } catch (e) {} }, [linkQrEvidences]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.CIRCULAR, JSON.stringify(circularItems)); } catch (e) {} }, [circularItems]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.IMPACT, JSON.stringify(impactItems)); } catch (e) {} }, [impactItems]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.MESSAGES, JSON.stringify(messages)); } catch (e) {} }, [messages]);
+  useEffect(() => { try { if (brandLogo) localStorage.setItem(LS_KEYS.LOGO, brandLogo); } catch (e) {} }, [brandLogo]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.SUPABASE, JSON.stringify(supabaseConfig)); } catch (e) {} }, [supabaseConfig]);
+
+  // Hỗ trợ giải mã token ảnh gốc nếu bản ghi cloud đang dùng token tiết kiệm dung lượng
+  const hydrateRemoteProducts = (list) => {
+    if (!Array.isArray(list)) return [];
+    const bakedList = Array.isArray(BAKED.products) ? BAKED.products : [];
+    const bakedKeoLac = bakedList.find((x) => x.id === 'sp-2' || x.category === 'keo-lac');
+    const bakedNguCoc = bakedList.find((x) => x.id === 'sp-3' || x.category === 'bot-ngu-coc');
+    return list.map((p) => {
+      if (p && p.imageUrl === '__HLTX_EMBEDDED_KEO_LAC__' && bakedKeoLac && bakedKeoLac.imageUrl) {
+        return { ...p, imageUrl: bakedKeoLac.imageUrl };
+      }
+      if (p && p.imageUrl === '__HLTX_EMBEDDED_BOT_NGU_COC__' && bakedNguCoc && bakedNguCoc.imageUrl) {
+        return { ...p, imageUrl: bakedNguCoc.imageUrl };
+      }
+      return p;
+    });
+  };
+
+  const applySiteContentFromCloud = (content) => {
+    if (!content || typeof content !== 'object') return;
+    if (Array.isArray(content.products) && content.products.length > 0) {
+      setProducts(hydrateRemoteProducts(content.products));
+    }
+    if (Array.isArray(content.seedStories) && content.seedStories.length > 0) {
+      setSeedStories(content.seedStories);
+    }
+    if (Array.isArray(content.seedSowerMembers) && content.seedSowerMembers.length > 0) {
+      setMembers(content.seedSowerMembers);
+    }
+    if (Array.isArray(content.evidencePhotos)) {
+      setEvidences(content.evidencePhotos);
+    }
+    if (Array.isArray(content.startupJourney) && content.startupJourney.length > 0) {
+      setStartupJourney(content.startupJourney);
+    }
+    if (Array.isArray(content.linkQrItems) && content.linkQrItems.length > 0) {
+      setLinkQrEvidences(content.linkQrItems);
+    }
+    if (Array.isArray(content.videos) && content.videos.length > 0) {
+      setVideos(content.videos);
+    }
+    if (Array.isArray(content.circularItems) && content.circularItems.length > 0) {
+      setCircularItems(content.circularItems);
+    }
+    if (Array.isArray(content.impactItems) && content.impactItems.length > 0) {
+      setImpactItems(content.impactItems);
+    }
+    if (Array.isArray(content.projectMessages) && content.projectMessages.length > 0) {
+      setMessages(content.projectMessages);
+    }
+    if (typeof content.hotline === 'string' && content.hotline.trim()) {
+      setHotline(content.hotline.trim());
+    }
+    if (content.orderStatuses && typeof content.orderStatuses === 'object') {
+      const mergedMuts = mergeMutationMapsStandalone(
+        readAdminOrderMutationsStandalone(),
+        content.orderStatuses
+      );
+      writeAdminOrderMutationsStandalone(mergedMuts);
+      window.dispatchEvent(new CustomEvent('hltx-standalone-order-mutations'));
+    }
+  };
+
+  // Lưu vĩnh viễn toàn bộ nội dung lên bảng Supabase site_content (id = 'main_config')
+  const persistSiteContentToCloud = async (overrides, showSuccessToast = true) => {
+    if (!supabaseClient) return false;
+    const now = new Date().toISOString();
+    let existingOrderStatuses = readAdminOrderMutationsStandalone();
+    try {
+      const existingRes = await supabaseClient
+        .from(SITE_CONTENT_TABLE)
+        .select('content_data')
+        .eq('id', SITE_CONTENT_ROW_ID)
+        .maybeSingle();
+      if (!existingRes.error && existingRes.data && existingRes.data.content_data && existingRes.data.content_data.orderStatuses) {
+        existingOrderStatuses = mergeMutationMapsStandalone(
+          existingRes.data.content_data.orderStatuses,
+          existingOrderStatuses
+        );
+      }
+    } catch (e) {}
+    const payload = {
+      hotline: (overrides && overrides.hotline !== undefined) ? overrides.hotline : hotline,
+      products: (overrides && overrides.products !== undefined) ? overrides.products : products,
+      batches: BAKED.batches || [],
+      seedStories: (overrides && overrides.seedStories !== undefined) ? overrides.seedStories : seedStories,
+      seedSowerMembers: (overrides && overrides.seedSowerMembers !== undefined) ? overrides.seedSowerMembers : members,
+      evidencePhotos: (overrides && overrides.evidencePhotos !== undefined) ? overrides.evidencePhotos : evidences,
+      startupJourney: (overrides && overrides.startupJourney !== undefined) ? overrides.startupJourney : startupJourney,
+      linkQrItems: (overrides && overrides.linkQrItems !== undefined) ? overrides.linkQrItems : linkQrEvidences,
+      videos: (overrides && overrides.videos !== undefined) ? overrides.videos : videos,
+      circularItems: (overrides && overrides.circularItems !== undefined) ? overrides.circularItems : circularItems,
+      impactItems: (overrides && overrides.impactItems !== undefined) ? overrides.impactItems : impactItems,
+      projectMessages: (overrides && overrides.projectMessages !== undefined) ? overrides.projectMessages : messages,
+      orderStatuses: existingOrderStatuses,
+      updatedAt: now,
+    };
+    try {
+      const { error } = await supabaseClient
+        .from(SITE_CONTENT_TABLE)
+        .upsert(
+          { id: SITE_CONTENT_ROW_ID, content_data: payload, updated_at: now },
+          { onConflict: 'id' }
+        );
+      if (!error) {
+        if (showSuccessToast) showToast(CLOUD_SAVED_TOAST);
+        return true;
+      }
+      if (showSuccessToast) showToast('Đã lưu cục bộ — kiểm tra quyền bảng site_content trên Supabase.');
+      return false;
+    } catch (err) {
+      if (showSuccessToast) showToast('Đã lưu cục bộ — chưa kết nối được đám mây.');
+      return false;
+    }
+  };
+
+  // Tải & lắng nghe Realtime bảng site_content (id = 'main_config') ngay khi mở web
+  useEffect(() => {
+    if (!supabaseClient) return undefined;
+    let active = true;
+
+    (async () => {
+      try {
+        const { data, error } = await supabaseClient
+          .from(SITE_CONTENT_TABLE)
+          .select('id, content_data, updated_at')
+          .eq('id', SITE_CONTENT_ROW_ID)
+          .maybeSingle();
+
+        if (!active) return;
+
+        const hasRemoteContent =
+          !error &&
+          data &&
+          data.content_data &&
+          typeof data.content_data === 'object' &&
+          !Array.isArray(data.content_data) &&
+          Object.keys(data.content_data).length > 0;
+
+        if (hasRemoteContent) {
+          applySiteContentFromCloud(data.content_data);
+        } else {
+          // Lần đầu chạy khi bảng còn trống ({}) -> tự động lưu bản gốc lên Supabase
+          await persistSiteContentToCloud({}, false);
+        }
+      } catch (err) {}
+    })();
+
+    const channel = supabaseClient
+      .channel('hltx-site-content-realtime-standalone')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: SITE_CONTENT_TABLE, filter: 'id=eq.' + SITE_CONTENT_ROW_ID },
+        (payload) => {
+          if (!active) return;
+          const nextRow = payload && payload.new;
+          if (nextRow && nextRow.content_data && Object.keys(nextRow.content_data).length > 0) {
+            applySiteContentFromCloud(nextRow.content_data);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabaseClient.removeChannel(channel);
+    };
+  }, [supabaseClient]);
+
+  const scrollTo = (id) => {
+    if (id === 'dau-trang') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  // --- XUẤT FILE index.html HOÀN CHỈNH (LƯU CỨNG TOÀN BỘ THAY ĐỔI) ---
+  const handleDownloadLatestHtml = () => {
+    const updatedBaked = {
+      ...BAKED,
+      exportedAt: new Date().toISOString(),
+      contactPhone: hotline,
+      brandLogo,
+      products,
+      seedStories,
+      startupJourney,
+      members,
+      videos,
+      evidences,
+      linkQrEvidences,
+      circularItems,
+      impactItems,
+      messages,
+      orders,
+      supabaseConfig,
+    };
+    const safeJson = JSON.stringify(updatedBaked)
+      .replace(/</g, '\\\\u003c')
+      .replace(/>/g, '\\\\u003e')
+      .replace(/&/g, '\\\\u0026');
+
+    const headClone = document.head.cloneNode(true);
+    headClone.querySelectorAll('style').forEach((st) => {
+      if (!st.id || st.id !== 'hltx-core-style') st.remove();
+    });
+    headClone.querySelectorAll('script').forEach((sc) => {
+      const sSrc = sc.getAttribute('src') || '';
+      const sTxt = sc.textContent || '';
+      if (sSrc.includes('@vite') || sSrc.includes('@react-refresh') || sTxt.includes('@react-refresh')) {
+        sc.remove();
+      }
+    });
+    const sourceEl = document.getElementById('hltx-app-source');
+    const appSource = sourceEl ? sourceEl.textContent : '';
+
+    const htmlDoc =
+      '<!doctype html>\\n<html lang="vi">\\n<head>\\n' +
+      headClone.innerHTML +
+      '\\n</head>\\n<body class="bg-[#ECFDF5] text-[#14532D] antialiased">\\n' +
+      '  <div id="root"><div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:sans-serif;color:#14532D;padding:24px;text-align:center;"><div><div style="font-size:20px;font-weight:800;">HẠT LÀNH TRÀNG XÁ</div><div style="font-size:13px;opacity:0.75;margin-top:6px;">Đang khởi tạo gian hàng...</div></div></div></div>\\n' +
+      '  <script id="hltx-baked-data" type="application/json">' + safeJson + '</scr' + 'ipt>\\n' +
+      '  <script id="hltx-app-source" type="text/babel" data-presets="react">' + appSource + '</scr' + 'ipt>\\n' +
+      '</body>\\n</html>';
+
+    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'index.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast('Đã xuất file index.html hoàn chỉnh đầy đủ tất cả các phần!');
+  };
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    const u = loginUser.trim().toLowerCase();
+    const validUsers = ['hạt lành tràng xá', 'hat lanh trang xa', 'admin', 'baoyen'];
+    if (validUsers.includes(u) && loginPass.trim() === 'giatrivang') {
+      setIsAdmin(true);
+      try { localStorage.setItem(LS_KEYS.ADMIN, '1'); } catch (err) {}
+      setLoginOpen(false);
+      setLoginError('');
+      setLoginPass('');
+      showToast('Đã đăng nhập chế độ Quản trị viên (Admin)!');
+    } else {
+      setLoginError('Sai tên đăng nhập hoặc mật khẩu Admin.');
+    }
+  };
+
+  const handleLogout = () => {
+    setIsAdmin(false);
+    try { localStorage.removeItem(LS_KEYS.ADMIN); } catch (err) {}
+    const url = new URL(window.location.href);
+    url.searchParams.delete('edit');
+    url.searchParams.delete('admin');
+    window.history.replaceState({}, '', url.toString());
+    showToast('Đã thoát chế độ Quản trị viên.');
+  };
+
+  const handleQuickOrder = (prod) => {
+    setCart([{ product: prod, qty: 1 }]);
+    setConfirmedOrderSlip(null);
+    setOrderFormError('');
+    setShowAddMoreInCheckout(false);
+    setCartOpen(true);
+  };
+
+  const handleAddExtraProduct = (prod) => {
+    setCart((prev) => {
+      const ex = prev.find((i) => i.product.id === prod.id);
+      if (ex) return prev.map((i) => (i.product.id === prod.id ? { ...i, qty: i.qty + 1 } : i));
+      return [...prev, { product: prod, qty: 1 }];
+    });
+  };
+
+  const handleCloseCheckoutModal = () => {
+    setCartOpen(false);
+    setConfirmedOrderSlip(null);
+    setOrderFormError('');
+    setShowAddMoreInCheckout(false);
+  };
+
+  const handleSubmitOrder = async (e) => {
+    e.preventDefault();
+    setOrderFormError('');
+    if (cart.length === 0) {
+      setOrderFormError('Vui lòng chọn ít nhất 1 sản phẩm trước khi đặt hàng.');
+      setShowAddMoreInCheckout(true);
+      return;
+    }
+    if (!orderForm.name.trim()) {
+      setOrderFormError('Vui lòng nhập họ và tên người nhận.');
+      return;
+    }
+    const cleanPhone = orderForm.phone.replace(/[\\s.-]+/g, '');
+    if (!/^0\\d{8,10}$/.test(cleanPhone)) {
+      setOrderFormError('Vui lòng nhập số điện thoại hợp lệ (bắt đầu bằng số 0, gồm 9–11 số).');
+      return;
+    }
+    if (orderForm.address.trim().length < 6) {
+      setOrderFormError('Vui lòng nhập địa chỉ nhận hàng cụ thể.');
+      return;
+    }
+    setOrderSubmitting(true);
+    try {
+      const snapItems = cart.map((c) => ({
+        id: c.product.id,
+        name: c.product.name,
+        packaging: c.product.packaging || '',
+        price: Number(c.product.price) || 0,
+        qty: c.qty,
+      }));
+      const snapSubtotal = snapItems.reduce((s, i) => s + i.price * i.qty, 0);
+      const snapShipping = snapSubtotal >= 250000 ? 0 : 25000;
+      const snapTotal = snapSubtotal + snapShipping;
+      const code = await submitOrder({
+        customerName: orderForm.name.trim(),
+        customerPhone: orderForm.phone.trim(),
+        customerAddress: orderForm.address.trim(),
+        customerNote: orderForm.note.trim(),
+        cartItems: cart,
+        totalAmount: snapTotal,
+      });
+      setConfirmedOrderSlip({
+        orderCode: code,
+        createdAt: new Date().toISOString(),
+        customerName: orderForm.name.trim(),
+        customerPhone: orderForm.phone.trim(),
+        customerAddress: orderForm.address.trim(),
+        note: orderForm.note.trim(),
+        items: snapItems,
+        subtotal: snapSubtotal,
+        shippingFee: snapShipping,
+        totalAmount: snapTotal,
+      });
+      setCart([]);
+      try {
+        const cleanPh = orderForm.phone.trim();
+        localStorage.setItem('hlt_customer_phone', cleanPh);
+        localStorage.setItem('hatlanh_customer_phone', cleanPh);
+        const prevCodes = JSON.parse(localStorage.getItem('hatlanh_customer_orders') || '[]');
+        const nextCodes = Array.from(new Set([code, ...(Array.isArray(prevCodes) ? prevCodes : [])])).slice(0, 30);
+        localStorage.setItem('hatlanh_customer_orders', JSON.stringify(nextCodes));
+      } catch (err) {}
+      setTrackPhone(orderForm.phone.trim());
+      setLookupQuery(orderForm.phone.trim());
+      setTrackSearched(true);
+      setOrderForm({ name: '', phone: '', address: '', note: '' });
+      setShowAddMoreInCheckout(false);
+      showToast('Đặt hàng thành công! Mã đơn #' + code + ' — Shop sẽ gọi xác nhận qua ' + (BAKED.contactPhone || '0817822301'));
+    } catch (err) {
+      setOrderFormError('Không thể gửi đơn lúc này. Vui lòng thử lại hoặc gọi ' + (BAKED.contactPhone || '0817822301'));
+    } finally {
+      setOrderSubmitting(false);
+    }
+  };
+
+  const handleCopyOrderSlip = async (order) => {
+    const text = formatShippingSlipStandalone(order, phoneDisplay);
+    await copyTextSafe(text);
+    setCopiedOrderId(order.id);
+    showToast('Đã copy phiếu gửi hàng #' + order.order_code + ' — dán gửi Zalo/Shipper ngay!');
+    setTimeout(() => setCopiedOrderId((curr) => (curr === order.id ? '' : curr)), 2400);
+  };
+
+  const handlePushViettelPostStandalone = async (order) => {
+    const text = formatViettelPostClipboardStandalone(order);
+    await copyTextSafe(text);
+    showToast('Đã copy thông tin đơn hàng! Đang mở trang tạo đơn Viettel Post...');
+  };
+
+  const handleSaveTrackingStandalone = async (order) => {
+    const code = String((trackingDrafts[order.id] != null ? trackingDrafts[order.id] : order.tracking_code) || '').trim();
+    if (!code) {
+      showToast('Vui lòng nhập mã vận đơn Viettel Post trước khi lưu.');
+      return;
+    }
+    setSavingTrackingId(order.id);
+    try {
+      await saveTrackingCode(order.id, code, VTP_CARRIER);
+      setTrackingDrafts((prev) => ({ ...prev, [order.id]: code }));
+      showToast('🚚 Đã lưu mã VTP "' + code + '" & báo cho khách hàng #' + order.order_code);
+    } finally {
+      setSavingTrackingId('');
+    }
+  };
+
+  // Lắng nghe thay đổi trạng thái/mã vận đơn Realtime cho khách hàng
+  useEffect(() => {
+    const normalizePhLocal = (p) => String(p || '').replace(/[\\s.-]+/g, '').trim();
+    const mapStLabel = (raw) => {
+      const s = String(raw || '').toLowerCase().trim();
+      if (s === 'đang giao hàng' || s === 'shipping') return 'Đang giao hàng';
+      if (s === 'đã hoàn thành' || s === 'đã giao / đã nhận' || s === 'delivered' || s === 'completed') return 'Đã hoàn thành';
+      if (s === 'đã hủy' || s === 'cancelled') return 'Đã hủy';
+      return 'Chờ xác nhận';
+    };
+    const isMine = (ord) => {
+      let savedPh = '';
+      let savedCodes = [];
+      try {
+        savedPh = normalizePhLocal(localStorage.getItem('hatlanh_customer_phone') || localStorage.getItem('hlt_customer_phone') || '');
+        const parsed = JSON.parse(localStorage.getItem('hatlanh_customer_orders') || '[]');
+        if (Array.isArray(parsed)) savedCodes = parsed.map((c) => String(c).toUpperCase());
+      } catch (err) {}
+      const ordPh = normalizePhLocal(ord.customer_phone || ord.phone || '');
+      const ordCode = String(ord.order_code || ord.id || '').toUpperCase();
+      return (savedPh && ordPh && (ordPh === savedPh || ordPh.includes(savedPh) || savedPh.includes(ordPh))) || savedCodes.includes(ordCode);
+    };
+
+    const prevMap = customerOrderSnapRef.current;
+    const isInitial = Object.keys(prevMap).length === 0;
+    orders.forEach((o) => {
+      if (!o || !o.id) return;
+      const stLbl = mapStLabel(o.status);
+      const trk = String(o.tracking_code || '').trim();
+      const prev = prevMap[o.id];
+      if (!isInitial && prev && isMine(o) && (prev.status !== stLbl || prev.tracking !== trk)) {
+        setCustomerNotice({
+          orderCode: o.order_code || String(o.id).slice(-8).toUpperCase(),
+          statusLabel: stLbl,
+          trackingCode: trk || '',
+        });
+      }
+      prevMap[o.id] = { status: stLbl, tracking: trk };
+    });
+  }, [orders]);
+
+  const handleCopyCustomerTrackingStandalone = async (orderId, code) => {
+    await copyTextSafe(code);
+    setCopiedTrackingId(orderId);
+    showToast('Đã copy mã vận đơn ' + code + '!');
+    setTimeout(() => setCopiedTrackingId((curr) => (curr === orderId ? '' : curr)), 2200);
+  };
+
+  const handleSaveProduct = async (e) => {
+    e.preventDefault();
+    if (!editProductModal) return;
+    const { isNew, ...item } = editProductModal;
+    item.price = Number(item.price) || 0;
+    item.stock = Number(item.stock) || 0;
+    const next = isNew ? [...products, item] : products.map((p) => (p.id === item.id ? item : p));
+    setProducts(next);
+    setEditProductModal(null);
+    await persistSiteContentToCloud({ products: next }, true);
+  };
+
+  const handleSaveMember = async (e) => {
+    e.preventDefault();
+    if (!editMemberModal) return;
+    const { isNew, ...item } = editMemberModal;
+    const next = isNew ? [...members, item] : members.map((m) => (m.id === item.id ? item : m));
+    setMembers(next);
+    setEditMemberModal(null);
+    await persistSiteContentToCloud({ seedSowerMembers: next }, true);
+  };
+
+  const handleSaveEvidencePhotos = async (e) => {
+    e.preventDefault();
+    if (!evidenceUploadModal || !evidenceUploadModal.previews || evidenceUploadModal.previews.length === 0) return;
+    const baseTitle = (evidenceUploadModal.title || '').trim() || 'Minh chứng thực tế Hạt Lành Tràng Xá';
+    const newItems = evidenceUploadModal.previews.map((imgUrl, idx) => ({
+      id: 'ev-' + Date.now() + '-' + idx,
+      title: evidenceUploadModal.previews.length > 1 ? baseTitle + ' (' + (idx + 1) + ')' : baseTitle,
+      note: (evidenceUploadModal.note || '').trim(),
+      date: evidenceUploadModal.date || new Date().toLocaleDateString('vi-VN'),
+      imageUrl: imgUrl,
+    }));
+    const next = [...newItems, ...evidences];
+    setEvidences(next);
+    setEvidenceUploadModal(null);
+    await persistSiteContentToCloud({ evidencePhotos: next }, true);
+  };
+
+  const handleSaveLinkQr = async (e) => {
+    e.preventDefault();
+    if (!editLinkQrModal || !editLinkQrModal.title.trim() || !editLinkQrModal.url.trim()) return;
+    const { isNew, ...item } = editLinkQrModal;
+    item.url = sanitizeExternalUrl(item.url);
+    const next = isNew ? [...linkQrEvidences, item] : linkQrEvidences.map((x) => (x.id === item.id ? item : x));
+    setLinkQrEvidences(next);
+    setEditLinkQrModal(null);
+    await persistSiteContentToCloud({ linkQrItems: next }, true);
+  };
+
+  const handleSaveVideo = async (e) => {
+    e.preventDefault();
+    if (!editVideoModal) return;
+    const { isNew, ...item } = editVideoModal;
+    const next = isNew ? [item, ...videos] : videos.map((v) => (v.id === item.id ? item : v));
+    setVideos(next);
+    setEditVideoModal(null);
+    await persistSiteContentToCloud({ videos: next }, true);
+  };
+
+  const handleSaveStory = async (e) => {
+    e.preventDefault();
+    if (!editStoryModal || !editStoryModal.seedName.trim() || !editStoryModal.title.trim()) return;
+    const { isNew, ...item } = editStoryModal;
+    const catLabelMap = { 'muoi-vung': 'Muối vừng', 'keo-lac': 'Kẹo lạc', 'bot-ngu-coc': 'Ngũ cốc', combo: 'Combo' };
+    const record = {
+      ...item,
+      id: item.id || ('story-' + Date.now()),
+      linkedCategoryLabel: catLabelMap[item.linkedCategory] || 'Muối vừng',
+    };
+    const next = isNew ? [...seedStories, record] : seedStories.map((s) => (s.id === record.id ? record : s));
+    setSeedStories(next);
+    setEditStoryModal(null);
+    await persistSiteContentToCloud({ seedStories: next }, true);
+  };
+
+  const handleSaveJourneyStep = async (e) => {
+    e.preventDefault();
+    if (!editJourneyModal || !editJourneyModal.title.trim()) return;
+    const { isNew, stepIndex, title, description } = editJourneyModal;
+    const rawNext = isNew
+      ? [...startupJourney, { step: startupJourney.length + 1, title: title.trim(), description: description.trim() }]
+      : startupJourney.map((st, idx) => (idx === stepIndex ? { ...st, title: title.trim(), description: description.trim() } : st));
+    const next = rawNext.map((st, idx) => ({ ...st, step: idx + 1 }));
+    setStartupJourney(next);
+    setEditJourneyModal(null);
+    await persistSiteContentToCloud({ startupJourney: next }, true);
+  };
+
+  const handleSaveImpactItem = async (e) => {
+    e.preventDefault();
+    if (!editImpactModal || !editImpactModal.title.trim() || !editImpactModal.description.trim()) return;
+    const { section, isNew, id, title, description } = editImpactModal;
+    const payload = { id: id || (section + '-' + Date.now()), title: title.trim(), description: description.trim() };
+    setEditImpactModal(null);
+    if (section === 'circular') {
+      const next = isNew ? [...circularItems, payload] : circularItems.map((x) => (x.id === payload.id ? payload : x));
+      setCircularItems(next);
+      await persistSiteContentToCloud({ circularItems: next }, true);
+    } else {
+      const next = isNew ? [...impactItems, payload] : impactItems.map((x) => (x.id === payload.id ? payload : x));
+      setImpactItems(next);
+      await persistSiteContentToCloud({ impactItems: next }, true);
+    }
+  };
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    if (!msgForm.sender_name.trim() || !msgForm.content.trim()) return;
+    const newMsg = {
+      id: 'msg-' + Date.now(),
+      sender_name: msgForm.sender_name.trim(),
+      sender_role: msgForm.sender_role.trim() || 'Khách hàng yêu nông sản sạch',
+      phone: msgForm.phone.trim(),
+      content: msgForm.content.trim(),
+      created_at: new Date().toISOString(),
+    };
+    const next = [newMsg, ...messages];
+    setMessages(next);
+    setMsgForm({ sender_name: '', sender_role: 'Khách hàng yêu nông sản sạch', phone: '', content: '' });
+    await persistSiteContentToCloud({ projectMessages: next }, false);
+    showToast('Cảm ơn bạn đã gửi lời nhắn đồng hành cùng Hạt Lành Tràng Xá!');
+  };
+
+  const handleDeleteMessage = async (id) => {
+    const next = messages.filter((m) => m.id !== id);
+    setMessages(next);
+    await persistSiteContentToCloud({ projectMessages: next }, true);
+  };
+
+  const activeProductsAll = useMemo(() => products.filter((p) => p.isActive !== false), [products]);
+  const visibleProducts = useMemo(() => {
+    return catFilter === 'all' ? activeProductsAll : activeProductsAll.filter((p) => p.category === catFilter);
+  }, [activeProductsAll, catFilter]);
+
+  const filteredMembers = useMemo(
+    () => (memberGroup === 'Tất cả' ? members : members.filter((m) => m.group === memberGroup)),
+    [members, memberGroup]
+  );
+
+  const filteredStories = useMemo(
+    () => (selectedSeedStory === 'Tất cả' ? seedStories : seedStories.filter((s) => s.seedName === selectedSeedStory)),
+    [selectedSeedStory, seedStories]
+  );
+
+  const activeZone = MAP_ZONES.find((z) => z.id === selectedZoneId) || MAP_ZONES[0];
+
+  const activePassport = useMemo(() => {
+    const q = batchCode.trim().toUpperCase();
+    const list = BAKED.batches || [];
+    const matchedBatch = q
+      ? list.find((b) => (b.batchCode || '').toUpperCase() === q) ||
+        list.find((b) => (b.batchCode || '').toUpperCase().includes(q) || (b.productName || '').toUpperCase().includes(q))
+      : list[0];
+    const matchedProd = q
+      ? products.find((p) => (p.latestBatchCode || '').toUpperCase() === q) ||
+        products.find((p) => (p.latestBatchCode || '').toUpperCase().includes(q) || (p.name || '').toUpperCase().includes(q))
+      : products[0];
+
+    if (matchedBatch) {
+      const linked = products.find((p) => p.id === matchedBatch.productId);
+      return {
+        batchCode: matchedBatch.batchCode,
+        productName: matchedBatch.productName,
+        packaging: matchedBatch.packaging,
+        roastedDate: matchedBatch.roastedDate,
+        expiryDate: matchedBatch.expiryDate,
+        quantityProduced: matchedBatch.quantityProduced,
+        originNote: matchedBatch.originNote,
+        roasterName: matchedBatch.roasterName || 'Xưởng rang thủ công Hạt Lành Tràng Xá',
+        farmerHousehold: (linked && linked.farmerHousehold) || BAKED.schoolOrigin,
+        ingredients: (linked && linked.ingredients) || '',
+        materialsUsed: matchedBatch.materialsUsed || [],
+      };
+    }
+    if (matchedProd) {
+      return {
+        batchCode: matchedProd.latestBatchCode || 'TX-HL-2026',
+        productName: matchedProd.name,
+        packaging: matchedProd.packaging,
+        roastedDate: matchedProd.latestRoastDate,
+        expiryDate: '',
+        quantityProduced: matchedProd.stock,
+        originNote: BAKED.schoolOrigin,
+        roasterName: 'Xưởng rang thủ công Hạt Lành Tràng Xá',
+        farmerHousehold: matchedProd.farmerHousehold || 'Hộ sản xuất & vùng hạt sạch Tràng Xá',
+        ingredients: matchedProd.ingredients || '',
+        materialsUsed: [],
+      };
+    }
+    return null;
+  }, [batchCode, products]);
+
+  const FREE_SHIP_THRESHOLD = 250000;
+  const DEFAULT_SHIP_FEE = 25000;
+  const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+  const cartSubtotal = cart.reduce((s, i) => s + i.qty * (Number(i.product.price) || 0), 0);
+  const cartShippingFee = cart.length === 0 || cartSubtotal >= FREE_SHIP_THRESHOLD ? 0 : DEFAULT_SHIP_FEE;
+  const cartTotalAmount = cartSubtotal + cartShippingFee;
+  const remainingForFreeShip = Math.max(0, FREE_SHIP_THRESHOLD - cartSubtotal);
+  const phoneDisplay = hotline || BAKED.contactPhone || '0817822301';
+  const schoolOriginDisplay = BAKED.schoolOrigin || 'Trường THCS Tràng Xá - Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên';
+  const pendingOrdersCount = orders.filter((o) => !o.status || o.status === 'Chờ xác nhận').length;
+
+  return (
+    <div id="dau-trang" className="relative min-h-screen text-[#14532D] font-sans overflow-x-clip">
+      {/* Lớp ảnh nền ẩn toàn trang */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
+      >
+        <div
+          className="w-full h-full bg-cover bg-center bg-no-repeat opacity-50 scale-105 transition-opacity duration-500"
+          style={
+            BAKED.pageBackgroundImage
+              ? { backgroundImage: 'url("' + BAKED.pageBackgroundImage + '")' }
+              : undefined
+          }
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-lime-50/30 via-white/25 to-emerald-50/35" />
+      </div>
+
+      <div className="relative z-10">
+      {/* KHỐI STICKY: THANH CÔNG CỤ ADMIN + HEADER ĐIỀU HƯỚNG */}
+      <div className="sticky top-0 z-40">
+        {isAdmin && (
+          <div className="bg-[#14532D] text-white border-b-2 border-[#D4A853] px-3 sm:px-6 py-2.5 shadow-md">
+            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#FEF08A] text-[#14532D] text-[11px] font-black uppercase">
+                  CHẾ ĐỘ QUẢN TRỊ (ADMIN)
+                </span>
+                <span className="hidden md:inline text-emerald-100 text-xs">
+                  Mọi thay đổi tự động lưu vĩnh viễn lên Supabase &amp; đồng bộ Realtime toàn quốc.
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOrdersModalOpen(true)}
+                  className="relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-400 text-xs font-extrabold shadow-sm cursor-pointer"
+                >
+                  {pendingOrdersCount > 0 && (
+                    <span className="relative flex h-2.5 w-2.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-85" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
+                    </span>
+                  )}
+                  <span>📦 Quản lý Đơn hàng ({pendingOrdersCount})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Icon name="LogOut" className="w-3.5 h-3.5" />
+                  <span>Thoát</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* HEADER ĐIỀU HƯỚNG ĐẦY ĐỦ 10 MỤC + NÚT XUẤT FILE HTML */}
+        <header className="bg-[#F0FDF4]/95 backdrop-blur-md border-b border-emerald-300/80 shadow-sm">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => scrollTo('dau-trang')}
+              className="flex items-center gap-2.5 text-left cursor-pointer shrink-0"
+            >
+              <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-white p-[2.5px] flex items-center justify-center border border-amber-400/90 shadow-xs shrink-0">
+                {brandLogo ? <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá" className="w-full h-full object-contain block" /> : 'HL'}
+              </span>
+              <span>
+                <span className="block font-display text-sm sm:text-base font-bold text-[#14532D] leading-tight">
+                  HẠT LÀNH TRÀNG XÁ
+                </span>
+                <span className="block text-[10px] font-bold uppercase text-[#16A34A]">
+                  GIEO GIÁ TRỊ VÀNG · SĐT: {phoneDisplay}
+                </span>
+              </span>
+            </button>
+
+            <nav className="hidden xl:flex items-center gap-0.5">
+              {NAV_ITEMS.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => scrollTo(id)}
+                  className="px-2 py-1.5 rounded-lg text-[11.5px] font-bold text-[#14532D] hover:bg-emerald-200/70 cursor-pointer whitespace-nowrap"
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => { setOrderLookupOpen(true); if (lookupQuery.trim()) { setLookupSearched(true); fetchOrders(false); } }}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-extrabold bg-white hover:bg-[#DCFCE7] text-[#14532D] border border-emerald-400 cursor-pointer whitespace-nowrap"
+                title="Tra cứu hành trình đơn hàng & mã vận đơn Viettel Post"
+              >
+                <span>🔍 Tra cứu đơn</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setConfirmedOrderSlip(null); setOrderFormError(''); setShowAddMoreInCheckout(cart.length === 0); setCartOpen(true); }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#22C55E] hover:bg-[#16A34A] text-white cursor-pointer whitespace-nowrap"
+              >
+                <Icon name="ShoppingBag" className="w-3.5 h-3.5" />
+                <span>Đặt nhanh{cartCount > 0 ? ' (' + cartCount + ')' : ''}</span>
+              </button>
+              {/* Chỉ hiển thị nút Tải HTML và Supabase khi là Admin hoặc có ?edit=1 */}
+              {(isAdmin || new URLSearchParams(window.location.search).get('edit') === '1') && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSupabaseModalOpen(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-medium hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
+                    title="Cấu hình Supabase"
+                  >
+                    <span>⚡ Supabase</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadLatestHtml}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs sm:text-sm font-medium hover:bg-amber-700 cursor-pointer whitespace-nowrap"
+                    title="Tải file HTML"
+                  >
+                    <span>📥 Tải HTML</span>
+                  </button>
+                </div>
+              )}
+              {!isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setLoginOpen(true)}
+                  className="px-3 py-2 rounded-lg text-xs font-bold bg-white text-[#14532D] border border-emerald-400 hover:bg-[#DCFCE7] cursor-pointer whitespace-nowrap"
+                >
+                  Đăng nhập Admin
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="xl:hidden border-t border-emerald-200 px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
+            {NAV_ITEMS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => scrollTo(id)}
+                className="px-2.5 py-1 rounded-full text-[11.5px] font-bold bg-white text-[#14532D] border border-emerald-200 hover:bg-[#DCFCE7] cursor-pointer"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </header>
+      </div>
+
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-14 space-y-9 sm:space-y-10">
+        {/* SECTION 1: BANNER 6D ĐỒI NÚI HẠT LÀNH TRÀNG XÁ */}
+        <section
+          aria-label="Trang bìa đồi núi Hạt Lành Tràng Xá"
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+            const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+            setParallax({ x: nx, y: ny });
+          }}
+          onMouseLeave={() => setParallax({ x: 0, y: 0 })}
+          className="relative overflow-hidden rounded-[22px] sm:rounded-[32px] border-2 border-[#22C55E]/40 shadow-2xl min-h-[310px] sm:min-h-[380px] flex flex-col justify-between p-4 sm:p-10 select-none"
+          style={{ background: 'linear-gradient(180deg, #DCFCE7 0%, #BBF7D0 32%, #86EFAC 62%, #4ADE80 100%)' }}
+        >
+          {/* NỀN ĐỒI NÚI ĐA TẦNG 6D */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <div
+              style={{ transform: 'translate3d(' + (parallax.x * -6) + 'px,' + (parallax.y * -4) + 'px,0)' }}
+              className="absolute -top-20 right-10 w-80 h-80 rounded-full bg-lime-200/75 blur-2xl transition-transform duration-200"
+            />
+            <svg
+              viewBox="0 0 1440 520"
+              preserveAspectRatio="none"
+              style={{ transform: 'translate3d(' + (parallax.x * -10) + 'px,' + (parallax.y * -6) + 'px,0)' }}
+              className="absolute inset-x-0 bottom-14 w-full h-[72%] transition-transform duration-200"
+            >
+              <path d="M0,250 Q210,110 430,220 T880,185 T1220,145 L1440,210 L1440,520 L0,520 Z" fill="#34D399" opacity="0.55" />
+            </svg>
+            <svg
+              viewBox="0 0 1440 520"
+              preserveAspectRatio="none"
+              style={{ transform: 'translate3d(' + (parallax.x * -16) + 'px,' + (parallax.y * -10) + 'px,0)' }}
+              className="absolute inset-x-0 bottom-6 w-full h-[62%] transition-transform duration-200"
+            >
+              <path d="M0,290 Q280,165 560,275 T1120,210 Q1290,180 1440,250 L1440,520 L0,520 Z" fill="#22C55E" opacity="0.72" />
+            </svg>
+            <svg
+              viewBox="0 0 1440 520"
+              preserveAspectRatio="none"
+              style={{ transform: 'translate3d(' + (parallax.x * -24) + 'px,' + (parallax.y * -14) + 'px,0)' }}
+              className="absolute inset-x-0 bottom-0 w-full h-[52%] transition-transform duration-200"
+            >
+              <defs>
+                <linearGradient id="hill6DGradStandalone" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#16A34A" />
+                  <stop offset="55%" stopColor="#15803D" />
+                  <stop offset="100%" stopColor="#166534" />
+                </linearGradient>
+              </defs>
+              <path d="M0,260 C240,180 420,310 720,220 C1010,135 1230,255 1440,195 L1440,520 L0,520 Z" fill="url(#hill6DGradStandalone)" />
+              <path d="M0,315 C260,245 470,355 760,275 C1030,200 1250,295 1440,255" fill="none" stroke="#86EFAC" strokeWidth="3" opacity="0.65" />
+              <path d="M0,375 C310,320 520,415 840,340 C1100,280 1280,350 1440,325" fill="none" stroke="#BEF264" strokeWidth="2.5" opacity="0.5" />
+            </svg>
+            <div className="absolute -bottom-8 -left-8 w-44 h-44 rounded-full bg-[#4ADE80]/45 blur-xl" />
+            <div className="absolute -bottom-10 right-6 w-52 h-52 rounded-full bg-[#A3E635]/40 blur-xl" />
+          </div>
+
+          <div className="relative z-10 my-3 sm:my-8 text-center space-y-3 sm:space-y-4 w-full">
+            <div className="inline-flex items-center justify-center px-4 sm:px-8 py-3 sm:py-3.5 rounded-[22px] sm:rounded-3xl bg-white/90 backdrop-blur-md border-2 border-[#22C55E] shadow-xl max-w-full">
+              <div className="inline-flex flex-wrap sm:flex-nowrap items-center justify-center gap-3 sm:gap-4">
+                <label className="group relative w-[64px] h-[64px] sm:w-[96px] sm:h-[96px] rounded-full overflow-hidden bg-white p-[4px] sm:p-[6px] border-2 border-[#F59E0B]/75 shadow-[0_6px_18px_rgba(22,101,52,0.22)] shrink-0 cursor-pointer flex items-center justify-center" title="Logo chính thức Hạt Lành Tràng Xá (bấm nếu muốn đổi ảnh)">
+                  {brandLogo ? (
+                    <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
+                  ) : (
+                    <DefaultLogoSvg />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files && e.target.files[0];
+                      if (!f) return;
+                      const url = await compressFileToDataUrl(f, 512, 0.9);
+                      setBrandLogo(url);
+                      showToast('Đã cập nhật Logo Hạt Lành Tràng Xá!');
+                    }}
+                  />
+                </label>
+                <h1 className="font-display text-2xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-[#15803D] leading-tight sm:leading-none">
+                  Hạt Lành Tràng Xá
+                </h1>
+              </div>
+            </div>
+            <div>
+              <p className="inline-block text-xs sm:text-base font-extrabold tracking-wide sm:tracking-widest uppercase text-[#14532D] bg-[#DCFCE7]/90 px-4 py-1.5 rounded-full border border-[#4ADE80]">
+                TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {phoneDisplay}
+              </p>
+            </div>
+          </div>
+
+          <div className="relative z-10 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-2.5 pt-2">
+            <div className="contents sm:flex sm:flex-wrap gap-2.5">
+              <button type="button" onClick={() => scrollTo('gian-hang')} className="inline-flex items-center justify-center gap-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white font-extrabold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-lg border border-lime-300 cursor-pointer">
+                <span>Khám phá &amp; Đặt hàng</span>
+                <Icon name="ArrowRight" className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={() => scrollTo('su-tich-hat')} className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-[#ECFDF5] text-[#14532D] font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-md border border-emerald-500/40 cursor-pointer">
+                <Icon name="Sprout" className="w-4 h-4 text-[#16A34A]" />
+                <span>Sự tích các loại hạt</span>
+              </button>
+              <button type="button" onClick={() => scrollTo('truy-xuat')} className="inline-flex items-center justify-center gap-1.5 bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#14532D] font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-md border border-emerald-500/40 cursor-pointer">
+                <Icon name="QrCode" className="w-4 h-4 text-[#15803D]" />
+                <span>Passport QR</span>
+              </button>
+            </div>
+            <a href={'tel:' + phoneDisplay} className="inline-flex items-center justify-center gap-1.5 bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] font-extrabold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-md">
+              <Icon name="Phone" className="w-4 h-4" />
+              <span>SĐT: {phoneDisplay}</span>
+            </a>
+          </div>
+        </section>
+
+        {/* SECTION 3: MỘT CHẠM · NHIỀU CÂU CHUYỆN */}
+        <section className="rounded-3xl bg-[#F0FDF4] border border-emerald-300/80 p-6 sm:p-10 space-y-8">
+          <div className="space-y-2.5 max-w-4xl">
+            <p className="text-[11px] sm:text-xs font-extrabold tracking-widest uppercase text-[#16A34A]">
+              MỘT CHẠM · NHIỀU CÂU CHUYỆN
+            </p>
+            <h2 className="font-display text-3xl sm:text-5xl font-bold text-[#14532D] tracking-tight leading-tight">
+              Mở một ô cửa, gặp một câu chuyện.
+            </h2>
+            <p className="text-sm sm:text-lg text-[#15803D] leading-relaxed">
+              Khám phá sản phẩm, vùng nguyên liệu, con người, truy xuất và những giá trị xanh trong một hệ sinh thái số duy nhất.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {STORY_DOORS.map((door) => (
+              <button
+                key={door.badge}
+                type="button"
+                onClick={() => scrollTo(door.target)}
+                className="group text-left bg-white/95 hover:bg-white rounded-2xl p-5 border border-emerald-300/80 hover:border-[#16A34A] transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between gap-4 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
+                    <Icon name={door.icon} className="w-5 h-5" />
+                  </span>
+                  <span className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#16A34A]">
+                    {door.badge}
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-[#14532D] flex items-center justify-between gap-2">
+                    <span>{door.title}</span>
+                    <Icon name="ArrowUpRight" className="w-4 h-4 text-[#16A34A]" />
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#1E2E20]/80 mt-1 leading-relaxed">{door.subtitle}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 4: GIAN HÀNG SẢN PHẨM */}
+        <section id="gian-hang" className="space-y-6 scroll-mt-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A]">
+                Gian hàng nông sản sạch · Quy cách 500g
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#14532D] mt-1">
+                Gian Hàng Hạt Lành Tràng Xá
+              </h2>
+              <p className="text-sm text-[#15803D] mt-0.5">
+                Đặt hàng trực tiếp trên web hoặc gọi SĐT liên hệ{' '}
+                <a href={'tel:' + phoneDisplay} className="font-mono font-extrabold text-[#14532D] hover:underline">
+                  {phoneDisplay}
+                </a>
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 p-1 bg-white/90 backdrop-blur-sm rounded-xl border border-emerald-300/80 overflow-x-auto max-w-full">
+                {['all', 'muoi-vung', 'keo-lac', 'bot-ngu-coc', 'sua-hat', 'combo'].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCatFilter(c)}
+                    className={'px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer ' + (catFilter === c ? 'bg-[#16A34A] text-white' : 'text-[#14532D] hover:bg-[#DCFCE7]')}
+                  >
+                    {CATEGORY_LABELS[c]}
+                  </button>
+                ))}
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditProductModal({
+                      isNew: true,
+                      id: 'sp-' + Date.now(),
+                      sku: 'HL-' + String(Date.now()).slice(-4),
+                      name: 'Sữa Hạt Lạc Đỏ & Đậu Quê (Chai 500ml)',
+                      category: 'sua-hat',
+                      packaging: 'Chai 500ml',
+                      ingredients: 'Lạc đỏ Tràng Xá, đậu nành, hạt sen, vừng vàng, đường phèn tự nhiên.',
+                      description: 'Sữa hạt nấu thủ công từ hạt quê sạch Tràng Xá, thơm béo tự nhiên, không chất bảo quản.',
+                      price: 45000,
+                      stock: 20,
+                      inStock: true,
+                      isActive: true,
+                      imageUrl: (products[0] && products[0].imageUrl) || '',
+                      latestBatchCode: 'TX-SH-051226',
+                      latestRoastDate: new Date().toISOString().slice(0, 10),
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#15803D] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Icon name="Plus" className="w-3.5 h-3.5" />
+                  <span>Thêm sản phẩm</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* KHỐI THỐNG KÊ TỰ ĐỘNG CHỈ HIỂN THỊ KHI ADMIN ĐĂNG NHẬP */}
+          {isAdmin && (() => {
+            const stats = products.reduce(
+              (acc, item) => {
+                const price = Number(item.price) || 0;
+                const cost = Number(item.costPrice) || 0;
+                const stock = Number(item.stock) || 0;
+                acc.totalStock += stock;
+                acc.totalCost += cost * stock;
+                acc.totalRevenue += price * stock;
+                acc.totalProfit += (price - cost) * stock;
+                return acc;
+              },
+              { totalStock: 0, totalCost: 0, totalRevenue: 0, totalProfit: 0 }
+            );
+            const marginPercent =
+              stats.totalRevenue > 0
+                ? ((stats.totalProfit / stats.totalRevenue) * 100).toFixed(1)
+                : '0';
+
+            return (
+              <div className="mb-6 space-y-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="bg-white/95 backdrop-blur-sm p-3.5 rounded-2xl border border-stone-200 shadow-xs">
+                    <div className="text-xs text-stone-500">Tổng hàng tồn kho</div>
+                    <div className="text-lg md:text-2xl font-mono font-bold text-stone-900 mt-1">
+                      {stats.totalStock.toLocaleString('vi-VN')} <span className="text-xs font-sans font-normal">hũ</span>
+                    </div>
+                  </div>
+                  <div className="bg-white/95 backdrop-blur-sm p-3.5 rounded-2xl border border-stone-200 shadow-xs">
+                    <div className="text-xs text-stone-500">Tổng vốn tồn kho</div>
+                    <div className="text-lg md:text-2xl font-mono font-bold text-amber-700 mt-1">
+                      {stats.totalCost.toLocaleString('vi-VN')}đ
+                    </div>
+                  </div>
+                  <div className="bg-white/95 backdrop-blur-sm p-3.5 rounded-2xl border border-stone-200 shadow-xs">
+                    <div className="text-xs text-stone-500">Doanh thu dự kiến</div>
+                    <div className="text-lg md:text-2xl font-mono font-bold text-emerald-700 mt-1">
+                      {stats.totalRevenue.toLocaleString('vi-VN')}đ
+                    </div>
+                  </div>
+                  <div className="bg-emerald-50/95 backdrop-blur-sm p-3.5 rounded-2xl border border-emerald-200 shadow-xs">
+                    <div className="text-xs text-emerald-800">Lợi nhuận dự kiến ({marginPercent}%)</div>
+                    <div className="text-lg md:text-2xl font-mono font-bold text-emerald-900 mt-1">
+                      {stats.totalProfit.toLocaleString('vi-VN')}đ
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white/95 backdrop-blur-sm rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[680px] text-xs md:text-sm">
+                      <thead>
+                        <tr className="bg-stone-50 text-stone-600 border-b border-stone-200">
+                          <th className="p-3 font-semibold">Sản phẩm</th>
+                          <th className="p-3 font-semibold text-center">Tồn kho</th>
+                          <th className="p-3 font-semibold text-right">Vốn / SP</th>
+                          <th className="p-3 font-semibold text-right">Bán / SP</th>
+                          <th className="p-3 font-semibold text-right">Lãi / SP</th>
+                          <th className="p-3 font-semibold text-right">Tổng vốn tồn</th>
+                          <th className="p-3 font-semibold text-right">Tổng thu dự kiến</th>
+                          <th className="p-3 font-semibold text-right">Tổng lãi dự kiến</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-100">
+                        {products.map((item) => {
+                          const price = Number(item.price) || 0;
+                          const cost = Number(item.costPrice) || 0;
+                          const stock = Number(item.stock) || 0;
+                          const unitProfit = price - cost;
+                          return (
+                            <tr key={item.id} className="hover:bg-stone-50/60">
+                              <td className="p-3 font-medium text-stone-900">{item.name}</td>
+                              <td className="p-3 text-center font-mono font-bold">{stock.toLocaleString('vi-VN')}</td>
+                              <td className="p-3 text-right font-mono text-stone-600">{cost.toLocaleString('vi-VN')}đ</td>
+                              <td className="p-3 text-right font-mono text-emerald-700 font-medium">{price.toLocaleString('vi-VN')}đ</td>
+                              <td className="p-3 text-right font-mono text-amber-700">{unitProfit.toLocaleString('vi-VN')}đ</td>
+                              <td className="p-3 text-right font-mono text-stone-700">{(cost * stock).toLocaleString('vi-VN')}đ</td>
+                              <td className="p-3 text-right font-mono font-semibold">{(price * stock).toLocaleString('vi-VN')}đ</td>
+                              <td className="p-3 text-right font-mono font-bold text-emerald-700">{(unitProfit * stock).toLocaleString('vi-VN')}đ</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-emerald-50/90 font-bold text-stone-900 border-t-2 border-emerald-200">
+                          <td className="p-3 uppercase text-xs">Tổng cộng toàn bộ</td>
+                          <td className="p-3 text-center font-mono">{stats.totalStock.toLocaleString('vi-VN')}</td>
+                          <td colSpan={3} />
+                          <td className="p-3 text-right font-mono text-amber-800">{stats.totalCost.toLocaleString('vi-VN')}đ</td>
+                          <td className="p-3 text-right font-mono">{stats.totalRevenue.toLocaleString('vi-VN')}đ</td>
+                          <td className="p-3 text-right font-mono text-emerald-800">{stats.totalProfit.toLocaleString('vi-VN')}đ</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {visibleProducts.map((p) => (
+              <article key={p.id} className="bg-white/90 backdrop-blur-sm rounded-2xl border border-emerald-300/80 overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-md hover:border-[#16A34A] transition-all">
+                <div>
+                  <div onClick={() => setActiveProduct(p)} className="aspect-[4/3] bg-[#F7F4EA] overflow-hidden cursor-pointer relative">
+                    {p.imageUrl ? (
+                      <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover object-center hover:scale-105 transition-transform duration-300" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-emerald-700 font-bold">Hạt Lành Tràng Xá</div>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          const next = products.filter((item) => item.id !== p.id);
+                          setProducts(next);
+                          await persistSiteContentToCloud({ products: next }, true);
+                        }}
+                        className="absolute top-2 right-2 p-1.5 rounded-full bg-white/95 text-rose-700 shadow-sm cursor-pointer"
+                        title="Xóa sản phẩm"
+                      >
+                        <Icon name="Trash2" className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#526355]">
+                      <span className="truncate">{CATEGORY_LABELS[p.category] || p.category} · {p.packaging}</span>
+                      {p.latestBatchCode && (
+                        <button
+                          type="button"
+                          onClick={() => { setBatchCode(p.latestBatchCode); scrollTo('truy-xuat'); }}
+                          className="inline-flex items-center gap-1 font-mono font-semibold text-[#2B5938] hover:text-[#D97706] shrink-0 cursor-pointer"
+                        >
+                          <Icon name="QrCode" className="w-3.5 h-3.5" />
+                          <span>Passport</span>
+                        </button>
+                      )}
+                    </div>
+                    <h3 onClick={() => setActiveProduct(p)} className="font-display text-lg font-bold text-[#1E3A24] leading-snug cursor-pointer hover:text-[#16A34A]">
+                      {p.name}
+                    </h3>
+                    <p className="text-xs text-[#4B5B4D] bg-[#F8FAF4] rounded-xl p-2.5 line-clamp-3">
+                      <strong>Thành phần:</strong> {p.ingredients}
+                    </p>
+                    {p.latestBatchCode && (
+                      <p className="text-[11px] text-[#526355] font-mono">
+                        Mẻ <strong className="text-[#1E3A24]">{p.latestBatchCode}</strong> · {formatDateVN(p.latestRoastDate)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="px-4 pb-4 pt-3 border-t border-emerald-900/10 space-y-2.5">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-mono text-lg font-extrabold text-[#16A34A]">{formatVND(p.price)}</span>
+                    <span className="text-xs font-semibold text-[#15803D]">Còn {p.stock} phần</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => handleQuickOrder(p)} className="flex-1 py-2.5 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold cursor-pointer">
+                      Đặt mua ngay
+                    </button>
+                    <button type="button" onClick={() => setActiveProduct(p)} className="px-3 py-2.5 rounded-xl border border-emerald-300 text-xs font-bold text-[#14532D] hover:bg-[#DCFCE7] cursor-pointer">
+                      Chi tiết
+                    </button>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setEditProductModal({ ...p, isNew: false })}
+                      className="w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold cursor-pointer"
+                    >
+                      Sửa tên / Giá / Ảnh (Admin)
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 4B: QUẢN LÝ TRẠNG THÁI (ADMIN) & THEO DÕI GIAO HÀNG (KHÁCH HÀNG) */}
+        <section id="theo-doi-don-hang" className="space-y-6 scroll-mt-24">
+          {(() => {
+            const normalizePh = (p) => String(p || '').replace(/[\\s.-]+/g, '').trim();
+            const mapSt = (raw) => {
+              const s = String(raw || '').toLowerCase().trim();
+              if (s === 'đang giao hàng' || s === 'shipping') return 'shipping';
+              if (s === 'đã hoàn thành' || s === 'đã giao / đã nhận' || s === 'delivered' || s === 'completed') return 'delivered';
+              if (s === 'đã hủy' || s === 'cancelled') return 'cancelled';
+              return 'pending';
+            };
+            const ST_CFG = {
+              pending: { label: '⏳ Chờ xác nhận', rt: 'Chờ xác nhận', step: 1, msg: 'Hạt Lành Tràng Xá đã nhận đơn và đang chuẩn bị hàng thủ công cho bạn.', badge: 'bg-amber-100 text-amber-800 border-amber-300', active: 'bg-amber-500 text-white border-amber-500' },
+              shipping: { label: '🚚 Đang giao hàng', rt: 'Đang giao hàng', step: 2, msg: 'Đơn hàng đã đóng gói xong và đang trên đường giao đến bạn!', badge: 'bg-blue-100 text-blue-800 border-blue-300', active: 'bg-blue-600 text-white border-blue-600' },
+              delivered: { label: '✅ Đã giao / Đã nhận', rt: 'Đã hoàn thành', step: 3, msg: 'Giao hàng thành công! Cảm ơn bạn đã đồng hành cùng Hạt Lành Tràng Xá.', badge: 'bg-lime-100 text-lime-800 border-lime-300', active: 'bg-lime-600 text-white border-lime-600' },
+              cancelled: { label: '❌ Đã hủy', rt: 'Đã hủy', step: 0, msg: 'Đơn hàng đã hủy. Vui lòng gọi ' + phoneDisplay + ' nếu bạn cần hỗ trợ thêm.', badge: 'bg-rose-100 text-rose-800 border-rose-300', active: 'bg-rose-600 text-white border-rose-600' },
+            };
+            const adminList = trackFilter === 'all' ? orders : orders.filter((o) => mapSt(o.status) === trackFilter);
+            const targetPhone = normalizePh(trackPhone);
+            const matchedCust = targetPhone ? orders.filter((o) => normalizePh(o.customer_phone) === targetPhone) : [];
+            const summarize = (o) => Array.isArray(o.items) && o.items.length > 0 ? o.items.map((i) => i.name + ' × ' + i.qty).join(', ') : 'Sản phẩm Hạt Lành Tràng Xá';
+            return (
+              <div className="space-y-6">
+                {isAdmin && (
+                  <div className="bg-white/90 backdrop-blur-sm rounded-3xl p-5 md:p-6 shadow-md border-2 border-lime-400">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                      <div>
+                        <h2 className="text-xl md:text-2xl font-extrabold text-lime-800">📦 Quản Lý &amp; Cập Nhật Giao Hàng (Admin)</h2>
+                        <p className="text-xs text-gray-500">Bấm chọn trạng thái thực tế để đồng bộ ngay sang màn hình khách hàng</p>
+                      </div>
+                      <button type="button" onClick={() => fetchOrders(false)} className="px-4 py-2 bg-lime-600 hover:bg-lime-700 text-white text-sm font-bold rounded-xl cursor-pointer">
+                        🔄 Làm mới ({orders.length})
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2 mb-5">
+                      {[['all', 'Tất cả'], ['pending', '⏳ Chờ xác nhận'], ['shipping', '🚚 Đang giao hàng'], ['delivered', '✅ Đã giao / Đã nhận'], ['cancelled', '❌ Đã hủy']].map(([id, name]) => (
+                        <button key={id} type="button" onClick={() => setTrackFilter(id)} className={'px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer ' + (trackFilter === id ? 'bg-lime-700 text-white border-lime-700' : 'bg-lime-50 text-lime-800 border-lime-200')}>
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                    {adminList.length === 0 ? (
+                      <p className="text-sm text-gray-500 bg-gray-50 p-4 rounded-2xl text-center">Chưa có đơn hàng nào trong mục này.</p>
+                    ) : (
+                      <div className="space-y-4">
+                        {adminList.map((o) => {
+                          const stKey = mapSt(o.status);
+                          const info = ST_CFG[stKey];
+                          return (
+                            <div key={o.id} className="p-4 rounded-2xl border border-lime-200 bg-gradient-to-r from-lime-50/50 to-amber-50/40 space-y-3">
+                              <div className="flex flex-wrap justify-between items-start gap-2">
+                                <div>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-mono text-xs font-extrabold text-lime-800 bg-white px-2 py-0.5 rounded-lg border border-lime-200">#{o.order_code}</span>
+                                    <span className="font-extrabold text-gray-900">{o.customer_name}</span>
+                                    <a href={'tel:' + o.customer_phone} className="text-sm font-bold text-lime-700 underline">📞 {o.customer_phone}</a>
+                                  </div>
+                                  <p className="text-xs text-gray-500">🕒 Đặt lúc: {new Date(o.created_at).toLocaleString('vi-VN')}</p>
+                                  <p className="text-sm text-gray-700 mt-1">📍 {o.customer_address || 'Nhận tại quầy'}</p>
+                                  {o.customer_note && <p className="text-xs text-amber-800 italic mt-0.5">📝 Ghi chú: {o.customer_note}</p>}
+                                </div>
+                                <span className={'px-3 py-1 rounded-full text-xs font-extrabold border ' + info.badge}>{info.label}</span>
+                              </div>
+                              <div className="bg-white p-3 rounded-xl border border-gray-100 flex flex-wrap justify-between items-center gap-2 text-sm">
+                                <span className="font-medium text-gray-800">{summarize(o)}</span>
+                                <span className="font-mono font-extrabold text-rose-600 text-base">{formatVND(o.total_amount)}</span>
+                              </div>
+                              <div className="bg-orange-50/90 border border-orange-200 rounded-xl p-3 space-y-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <a
+                                      href={VTP_CREATE_URL}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() => handlePushViettelPostStandalone(o)}
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:from-[#C2410C] hover:to-[#B91C1C] text-white text-xs font-extrabold shadow-sm cursor-pointer"
+                                    >
+                                      📮 Đẩy đơn sang Viettel Post
+                                    </a>
+                                    <a
+                                      href={'tel:' + VTP_HOTLINE}
+                                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-orange-100 text-orange-800 border border-orange-300 text-xs font-bold"
+                                    >
+                                      📞 Tổng đài VTP: {VTP_HOTLINE}
+                                    </a>
+                                  </div>
+                                  {o.tracking_code && (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-orange-300 text-orange-900 font-mono text-xs font-extrabold">
+                                      🚚 {o.shipping_carrier || VTP_CARRIER}: {o.tracking_code}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={trackingDrafts[o.id] != null ? trackingDrafts[o.id] : (o.tracking_code || '')}
+                                    onChange={(e) => setTrackingDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))}
+                                    placeholder="Nhập Mã vận đơn Viettel Post (VD: VTP123456789)..."
+                                    className="flex-1 px-3 py-2 rounded-xl border border-orange-300 bg-white text-xs sm:text-sm font-mono font-semibold text-gray-900"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={savingTrackingId === o.id}
+                                    onClick={() => handleSaveTrackingStandalone(o)}
+                                    className="px-4 py-2 rounded-xl bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] text-xs font-extrabold cursor-pointer disabled:opacity-60 shrink-0"
+                                  >
+                                    {savingTrackingId === o.id ? 'Đang lưu...' : '💾 Lưu mã vận đơn'}
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <span className="text-xs font-bold text-gray-600">Đổi trạng thái:</span>
+                                {[['pending', '⏳ Chờ xác nhận'], ['shipping', '🚚 Đang giao hàng'], ['delivered', '✅ Đã giao / Đã nhận'], ['cancelled', '❌ Hủy đơn']].map(([k, lbl]) => (
+                                  <button
+                                    key={k}
+                                    type="button"
+                                    disabled={updatingTrackId === o.id}
+                                    onClick={async () => { setUpdatingTrackId(o.id); await changeStatus(o.id, ST_CFG[k].rt); setUpdatingTrackId(''); showToast('Đã cập nhật trạng thái sang "' + ST_CFG[k].label + '"'); }}
+                                    className={'px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ' + (stKey === k ? ST_CFG[k].active : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50')}
+                                  >
+                                    {lbl}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="bg-gradient-to-br from-lime-50 via-yellow-50 to-emerald-50 rounded-3xl p-5 md:p-6 shadow-sm border border-emerald-300">
+                  <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#14532D] mb-1">🚚 Theo Dõi Quá Trình Giao Hàng</h3>
+                  <p className="text-sm text-[#37513D] mb-4">Nhập số điện thoại đặt hàng để xem đơn của bạn đang chuẩn bị, đang giao hay đã nhận:</p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!trackPhone.trim()) return;
+                      try { localStorage.setItem('hlt_customer_phone', trackPhone.trim()); } catch (err) {}
+                      setTrackSearched(true);
+                      fetchOrders(false);
+                    }}
+                    className="flex flex-col sm:flex-row gap-2 mb-5"
+                  >
+                    <input type="tel" inputMode="tel" value={trackPhone} onChange={(e) => setTrackPhone(e.target.value)} placeholder={'Nhập SĐT đặt hàng (VD: ' + phoneDisplay + ')'} className="flex-1 px-4 py-3 rounded-2xl border border-emerald-300 bg-white text-base sm:text-sm min-h-[46px]" />
+                    <button type="submit" className="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm rounded-2xl shadow cursor-pointer min-h-[46px]">Kiểm tra</button>
+                  </form>
+                  {trackSearched && trackPhone.trim() && matchedCust.length === 0 ? (
+                    <div className="p-4 bg-amber-100/80 text-amber-900 rounded-2xl text-sm font-medium">Chưa tìm thấy đơn hàng nào gắn với số điện thoại <strong>{trackPhone}</strong>.</div>
+                  ) : (
+                    <div className="space-y-4">
+                      {matchedCust.map((o) => {
+                        const stKey = mapSt(o.status);
+                        const info = ST_CFG[stKey];
+                        return (
+                          <div key={o.id} className="p-4 md:p-5 bg-white rounded-2xl border border-emerald-200 space-y-3">
+                            <div className="flex flex-wrap justify-between items-center gap-2">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-xs font-extrabold text-[#15803D] bg-[#F0FDF4] px-2 py-0.5 rounded-lg border border-emerald-200">#{o.order_code}</span>
+                                  <span className="font-extrabold text-[#14532D]">Khách hàng: {o.customer_name}</span>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-0.5">Cập nhật lúc: {new Date(o.updated_at || o.created_at).toLocaleString('vi-VN')}</p>
+                              </div>
+                              <span className={'px-3 py-1 rounded-full text-xs font-extrabold border ' + info.badge}>{info.label}</span>
+                            </div>
+                            {stKey === 'cancelled' ? (
+                              <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200">{info.msg}</div>
+                            ) : (
+                              <div className="grid grid-cols-3 gap-2 py-1">
+                                <div className={'p-2.5 rounded-xl text-center text-xs font-extrabold ' + (info.step >= 1 ? 'bg-lime-600 text-white' : 'bg-gray-100 text-gray-400')}>1. Đã nhận đơn</div>
+                                <div className={'p-2.5 rounded-xl text-center text-xs font-extrabold ' + (info.step >= 2 ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-400')}>2. Đang giao hàng</div>
+                                <div className={'p-2.5 rounded-xl text-center text-xs font-extrabold ' + (info.step >= 3 ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-400')}>3. Đã nhận hàng</div>
+                              </div>
+                            )}
+                            {stKey !== 'cancelled' && <p className="text-sm text-gray-700 bg-lime-50 p-3 rounded-xl border border-lime-100">💬 <strong>Trạng thái hiện tại:</strong> {info.msg}</p>}
+                            {o.tracking_code && (
+                              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50 border border-orange-200">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-xs font-extrabold text-orange-900">📮 Vận chuyển bởi {o.shipping_carrier || VTP_CARRIER}</span>
+                                    <span className="font-mono text-sm font-black text-[#C2410C] bg-white px-2.5 py-1 rounded-lg border border-orange-300 select-all">{o.tracking_code}</span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyCustomerTrackingStandalone(o.id, o.tracking_code)}
+                                      className={'px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer ' + (copiedTrackingId === o.id ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white hover:bg-orange-100 text-orange-900 border-orange-300')}
+                                    >
+                                      {copiedTrackingId === o.id ? '✓ Đã copy mã' : '📋 Copy mã'}
+                                    </button>
+                                    <a
+                                      href={VTP_TRACK_URL}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() => { copyTextSafe(o.tracking_code); showToast('Đã copy mã ' + o.tracking_code + ' — dán vào trang tra cứu Viettel Post!'); }}
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:from-[#C2410C] hover:to-[#B91C1C] text-white text-xs font-extrabold shadow-xs"
+                                    >
+                                      🔍 Tra cứu bưu tá Viettel Post
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                            <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
+                              <span>🛍️ {summarize(o)}</span>
+                              <span className="font-mono font-extrabold text-rose-600 text-sm">{formatVND(o.total_amount)}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+
+        {/* SECTION 5: NHỮNG NGƯỜI GIEO HẠT */}
+        <section id="nguoi-gieo-hat" className="bg-[#FDFBF5]/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#1E5631]">ĐỘI NGŨ ĐỒNG HÀNH · {members.length} THÀNH VIÊN</p>
+              <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1A3321] mt-1">Những Người Gieo Hạt</h2>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {['Tất cả', 'Nhóm dự án', 'Giáo viên hướng dẫn', 'Chuyên gia cố vấn', 'Người làm ra nguyên liệu'].map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => setMemberGroup(g)}
+                  className={'px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ' + (memberGroup === g ? 'bg-[#1E5631] text-white' : 'bg-white text-[#1A3321] border border-[#EAE5D9]')}
+                >
+                  {g}
+                </button>
+              ))}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditMemberModal({
+                      isNew: true,
+                      id: 'mem-' + Date.now(),
+                      group: 'Nhóm dự án',
+                      badge: 'Thành viên dự án',
+                      name: '',
+                      role: '',
+                      classOrUnit: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, Thái Nguyên',
+                      quote: '',
+                      tasks: '',
+                      photoUrl: '',
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-[#D4A853] text-[#1A3321] text-xs font-extrabold cursor-pointer"
+                >
+                  + Thêm thành viên
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {filteredMembers.map((person) => (
+              <div
+                key={person.id}
+                onClick={() => setSelectedPerson(person)}
+                className="bg-white border border-[#EAE5D9] rounded-3xl overflow-hidden shadow-sm hover:shadow-xl hover:border-[#D4A853] transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="w-full h-64 bg-[#F5F2EB] overflow-hidden relative flex items-center justify-center">
+                    {person.photoUrl ? (
+                      <img src={person.photoUrl} alt={person.name} className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300" />
+                    ) : (
+                      <div className="text-center text-[#1E5631]/70 px-4">
+                        <Icon name="Users" className="w-10 h-10 mx-auto mb-1" />
+                        <p className="text-xs font-bold">{person.name}</p>
+                      </div>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          const next = members.filter((m) => m.id !== person.id);
+                          setMembers(next);
+                          await persistSiteContentToCloud({ seedSowerMembers: next }, true);
+                        }}
+                        className="absolute top-3 right-3 p-1.5 rounded-full bg-white/95 text-rose-700 shadow-sm cursor-pointer"
+                      >
+                        <Icon name="Trash2" className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="p-5">
+                    <span className="inline-block px-3 py-1 rounded-full bg-[#FAF5E6] text-[#9A6B16] text-xs font-bold mb-2">
+                      {person.badge || person.group}
+                    </span>
+                    <h3 className="font-display text-lg font-extrabold text-[#1A3321]">{person.name}</h3>
+                    <p className="text-sm text-[#4A5550] mt-1 line-clamp-2">{person.role}</p>
+                    <p className="text-xs font-bold text-[#1E5631] mt-4">Nhấp để xem hồ sơ chi tiết →</p>
+                  </div>
+                </div>
+                {isAdmin && (
+                  <div onClick={(e) => e.stopPropagation()} className="px-5 pb-5 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setEditMemberModal({ ...person, isNew: false })} className="py-2 rounded-xl bg-[#1E5631] text-white text-xs font-bold cursor-pointer">
+                      Sửa hồ sơ
+                    </button>
+                    <label className="py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-[#1A3321] text-xs font-bold text-center cursor-pointer">
+                      Thay ảnh
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files && e.target.files[0];
+                          if (!f) return;
+                          const dataUrl = await compressFileToDataUrl(f, 800, 0.75);
+                          const next = members.map((m) => (m.id === person.id ? { ...m, photoUrl: dataUrl } : m));
+                          setMembers(next);
+                          await persistSiteContentToCloud({ seedSowerMembers: next }, true);
+                        }}
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 6: MINH CHỨNG DỰ ÁN (ẢNH THỰC TẾ) */}
+        <section id="minh-chung-du-an" className="bg-white/90 backdrop-blur-sm rounded-3xl p-6 sm:p-8 border-2 border-emerald-400/60 shadow-sm space-y-6 scroll-mt-24">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-emerald-100 pb-4">
+            <div>
+              <p className="text-[11px] font-black tracking-widest uppercase text-[#16A34A]">
+                MINH CHỨNG DỰ ÁN (<span className="font-mono">{evidences.length}</span> ẢNH)
+              </p>
+              <h2 className="font-display text-xl sm:text-2xl font-black text-[#14532D] mt-1 leading-snug">
+                MỘT LỜI NÓI KHÔNG BẰNG MỘT LẦN TRẢI NGHIỆM TUYỆT VỜI
+              </h2>
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setEvidenceUploadModal({ title: '', note: '', date: new Date().toLocaleDateString('vi-VN'), previews: [] })}
+                className="inline-flex items-center gap-2 bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-2xl shadow-md shrink-0 cursor-pointer"
+              >
+                <Icon name="ImagePlus" className="w-4 h-4" />
+                <span>Tải ảnh minh chứng lên</span>
+              </button>
+            )}
+          </div>
+
+          {evidences.length === 0 ? (
+            <div className="text-center py-10 bg-[#F0FDF4] rounded-2xl border border-dashed border-emerald-300 px-4">
+              <Icon name="Camera" className="w-9 h-9 text-[#16A34A] mx-auto mb-2" />
+              <p className="text-sm font-bold text-[#14532D]">Chưa có ảnh minh chứng nào được tải lên.</p>
+              {isAdmin && <p className="text-xs text-[#16A34A] mt-1">Bấm nút &ldquo;Tải ảnh minh chứng lên&rdquo; ở góc trên để đẩy ảnh thực tế.</p>}
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {evidences.map((item) => (
+                <article key={item.id} className="group bg-[#F0FDF4] rounded-3xl border border-emerald-300/80 overflow-hidden shadow-sm hover:shadow-md hover:border-[#16A34A] transition-all">
+                  <div className="relative h-56 bg-[#DCFCE7] overflow-hidden">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      onClick={() => setLightboxPhoto(item)}
+                      className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLightboxPhoto(item)}
+                      className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-black/55 hover:bg-black/75 text-white cursor-pointer"
+                      title="Phóng to"
+                    >
+                      <Icon name="ZoomIn" className="w-4 h-4" />
+                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const next = evidences.filter((p) => p.id !== item.id);
+                          setEvidences(next);
+                          await persistSiteContentToCloud({ evidencePhotos: next }, true);
+                        }}
+                        className="absolute top-2.5 right-2.5 p-2 rounded-xl bg-white/95 hover:bg-rose-100 text-rose-700 shadow-sm cursor-pointer"
+                        title="Xóa ảnh"
+                      >
+                        <Icon name="Trash2" className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="p-4 space-y-1">
+                    <p className="font-mono text-[11px] font-bold text-[#16A34A]">{item.date}</p>
+                    <h3 className="font-display font-extrabold text-sm sm:text-base text-[#14532D] leading-snug">{item.title}</h3>
+                    {item.note && <p className="text-xs text-[#1E2E20] leading-relaxed">{item.note}</p>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* SECTION 7: LINK & QR MINH CHỨNG */}
+        <section id="link-qr-minh-chung" className="w-full rounded-[28px] border border-emerald-900/15 bg-[#FAF9F5] p-6 shadow-sm sm:p-8 scroll-mt-24">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="mb-1.5 text-xs font-extrabold uppercase tracking-wider text-[#2E5A40]">LINK &amp; QR</p>
+              <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#1A2E22] sm:text-3xl">
+                <span className="font-mono">{linkQrEvidences.length}</span> minh chứng
+              </h2>
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() =>
+                  setEditLinkQrModal({
+                    isNew: true,
+                    id: 'qr-' + Date.now(),
+                    badge: 'Video quy trình',
+                    title: '',
+                    description: '',
+                    date: new Date().toISOString().slice(0, 10),
+                    url: '',
+                    actionLabel: 'Xem video',
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#274734] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#1D3627] cursor-pointer"
+              >
+                <Icon name="Plus" className="w-4 h-4" />
+                <span>Thêm Link &amp; QR</span>
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            {linkQrEvidences.map((item) => {
+              const safeUrl = sanitizeExternalUrl(item.url);
+              const embedInfo = getEmbedVideoInfo(safeUrl);
+              return (
+                <article key={item.id} className="flex flex-col gap-5 rounded-[22px] border border-stone-200/80 bg-white p-5 shadow-sm hover:shadow-md sm:flex-row sm:items-center sm:p-6">
+                  <div className="flex shrink-0 flex-col items-center justify-center self-center rounded-2xl border border-stone-200 bg-white px-4 py-3.5 sm:self-stretch">
+                    <img src={getQrImgUrl(safeUrl, 160)} alt={'Mã QR - ' + item.title} className="h-28 w-28 object-contain sm:h-32 sm:w-32" />
+                    <span className="mt-2 text-xs font-bold text-[#234A34]">Quét để mở</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#2B543D]">{item.badge}</span>
+                      {isAdmin && (
+                        <div className="flex items-center gap-1.5">
+                          <button type="button" onClick={() => setEditLinkQrModal({ ...item, isNew: false })} className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer">Sửa</button>
+                          <button type="button" onClick={async () => { const next = linkQrEvidences.filter((x) => x.id !== item.id); setLinkQrEvidences(next); await persistSiteContentToCloud({ linkQrItems: next }, true); }} className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer">Xóa</button>
+                        </div>
+                      )}
+                    </div>
+                    <h3 className="font-display mt-2 text-lg font-bold leading-snug text-[#1D3B2A] sm:text-xl">{item.title}</h3>
+                    {item.description && <p className="mt-1.5 text-sm leading-relaxed text-[#4E5D54]">{item.description}</p>}
+                    {item.date && <p className="mt-2 font-mono text-xs font-medium text-stone-500">{item.date}</p>}
+                    <div className="mt-2.5 w-full overflow-hidden rounded-xl bg-[#F1F3F2] px-3.5 py-2.5">
+                      <p className="truncate font-mono text-xs font-medium text-[#3B5947] sm:text-sm">{safeUrl}</p>
+                    </div>
+                    <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+                      {embedInfo ? (
+                        <button
+                          type="button"
+                          onClick={() => setPlayingVideo({ title: item.title, url: safeUrl })}
+                          className="inline-flex items-center gap-2 rounded-xl bg-[#274734] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1D3627] cursor-pointer"
+                        >
+                          <Icon name="Play" className="w-3.5 h-3.5" />
+                          <span>{item.actionLabel || 'Xem video'}</span>
+                        </button>
+                      ) : (
+                        <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#274734] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1D3627]">
+                          <Icon name="ExternalLink" className="w-3.5 h-3.5" />
+                          <span>{item.actionLabel || 'Mở liên kết'}</span>
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await copyTextSafe(safeUrl);
+                          setCopiedQrId(item.id);
+                          showToast('Đã sao chép đường dẫn minh chứng!');
+                          setTimeout(() => setCopiedQrId((c) => (c === item.id ? '' : c)), 2000);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-[#1D3B2A] hover:bg-stone-50 cursor-pointer"
+                      >
+                        <Icon name={copiedQrId === item.id ? 'Check' : 'Copy'} className="w-4 h-4 text-[#274734]" />
+                        <span>{copiedQrId === item.id ? 'Đã sao chép' : 'Sao chép'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* SECTION 8: THƯ VIỆN VIDEO DỰ ÁN (HẠT VIDEO) */}
+        <section id="hat-video" className="bg-white rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-24">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#16A34A]">HẠT VIDEO · THƯ VIỆN QUÁ TRÌNH THỰC TẾ</p>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#14532D] mt-1">
+                Nhìn thấy quá trình, không chỉ đọc mô tả.
+              </h2>
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() =>
+                  setEditVideoModal({
+                    isNew: true,
+                    id: 'vid-' + Date.now(),
+                    badge: 'Video quy trình',
+                    title: '',
+                    description: '',
+                    date: new Date().toISOString().slice(0, 10),
+                    url: '',
+                    thumbnail: '',
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16A34A] text-white text-xs font-bold cursor-pointer w-fit"
+              >
+                <Icon name="Plus" className="w-4 h-4" />
+                <span>Thêm Video</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {videos.map((vid) => (
+              <div key={vid.id} className="rounded-2xl border border-emerald-200 bg-[#FAFDF9] overflow-hidden flex flex-col justify-between">
+                <div onClick={() => setPlayingVideo(vid)} className="aspect-video bg-[#14532D] relative flex items-center justify-center cursor-pointer group">
+                  {vid.thumbnail ? (
+                    <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover opacity-85 group-hover:opacity-100" />
+                  ) : (
+                    <div className="text-center text-emerald-100 p-4">
+                      <Icon name="PlayCircle" className="w-12 h-12 mx-auto text-[#FEF08A]" />
+                      <p className="text-xs font-bold mt-2">Bấm để phát video</p>
+                    </div>
+                  )}
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-[#14532D] text-[11px] font-bold">
+                    {vid.badge || 'Video dự án'}
+                  </span>
+                </div>
+                <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+                  <div>
+                    <h3 className="font-bold text-base text-[#14532D] leading-snug">{vid.title}</h3>
+                    {vid.description && <p className="text-xs text-[#4B5B4D] mt-1 leading-relaxed">{vid.description}</p>}
+                  </div>
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onClick={() => setPlayingVideo(vid)} className="px-3.5 py-1.5 rounded-lg bg-[#16A34A] text-white text-xs font-bold cursor-pointer">
+                      Xem video
+                    </button>
+                    {isAdmin && (
+                      <div className="flex gap-1.5">
+                        <button type="button" onClick={() => setEditVideoModal({ ...vid, isNew: false })} className="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer">Sửa</button>
+                        <button type="button" onClick={async () => { const next = videos.filter((x) => x.id !== vid.id); setVideos(next); await persistSiteContentToCloud({ videos: next }, true); }} className="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">Xóa</button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 9: KHO CÂU CHUYỆN & SỰ TÍCH CÁC LOẠI HẠT */}
+        <section id="su-tich-hat" className="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-300/80 space-y-6 scroll-mt-24">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#16A34A]">
+                <Icon name="BookOpen" className="w-4 h-4" />
+                <span>HẠT STORY · SỰ TÍCH &amp; CÂU CHUYỆN CÁC LOẠI HẠT</span>
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#14532D]">
+                Câu Chuyện Đặc Sắc Phía Sau Mỗi Loại Hạt
+              </h2>
+              <p className="text-sm text-[#15803D] max-w-2xl">
+                Khám phá nét đẹp văn hóa dân gian, sự tích và giá trị quê hương của từng hạt làm nên đặc sản Hạt Lành Tràng Xá.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setEditStoryModal({ isNew: true, id: 'story-' + Date.now(), seedName: '', tag: 'Câu chuyện hạt quê', title: '', legendOrigin: '', meaning: '', linkedCategory: 'muoi-vung' })}
+                  className="px-3 py-1.5 rounded-lg bg-[#14532D] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                >
+                  + Thêm câu chuyện
+                </button>
+              )}
+              {['Tất cả', ...seedStories.map((s) => s.seedName)].map((seed) => (
+                <button
+                  key={seed}
+                  type="button"
+                  onClick={() => setSelectedSeedStory(seed)}
+                  className={'px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer ' + (selectedSeedStory === seed ? 'bg-[#16A34A] text-white' : 'bg-[#F0FDF4] text-[#14532D] border border-emerald-300 hover:bg-[#DCFCE7]')}
+                >
+                  {seed}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredStories.map((story) => (
+              <article key={story.id} className="rounded-2xl bg-[#F0FDF4] border border-emerald-300/80 p-5 flex flex-col justify-between gap-4 hover:border-[#16A34A] transition-colors">
+                <div className="space-y-3">
+                  <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                    <span className="font-extrabold text-[#15803D]">{story.seedName}</span>
+                    <span className="font-bold text-[#16A34A] text-right">{story.tag}</span>
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-[#14532D] leading-snug">{story.title}</h3>
+                  <div className="space-y-2.5 text-xs sm:text-sm text-[#1E2E20] leading-relaxed">
+                    <p><strong className="text-[#14532D]">Sự tích &amp; truyền kể:</strong> {story.legendOrigin}</p>
+                    <p><strong className="text-[#14532D]">Hương vị Tràng Xá:</strong> {story.meaning}</p>
+                  </div>
+                </div>
+                <div className="pt-3 border-t border-emerald-900/10 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-medium text-[#526355]">Nhóm: {story.linkedCategoryLabel}</span>
+                  <div className="flex items-center gap-2">
+                    {isAdmin && (
+                      <>
+                        <button type="button" onClick={() => setEditStoryModal({ ...story, isNew: false })} className="px-2 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-800 text-[11px] font-bold cursor-pointer">Sửa</button>
+                        <button type="button" onClick={async () => { const next = seedStories.filter((x) => x.id !== story.id); setSeedStories(next); if (selectedSeedStory === story.seedName) setSelectedSeedStory('Tất cả'); await persistSiteContentToCloud({ seedStories: next }, true); }} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer">Xóa</button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => { setCatFilter(story.linkedCategory); scrollTo('gian-hang'); }}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#2B5938] hover:text-[#D97706] cursor-pointer"
+                    >
+                      <span>Xem sản phẩm</span>
+                      <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 10: HẠT PASSPORT & QUÉT QR TRUY XUẤT */}
+        <section id="truy-xuat" className="bg-white rounded-3xl p-6 sm:p-8 border border-[#2B5938]/15 space-y-6 scroll-mt-24">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
+                <Icon name="ScanLine" className="w-4 h-4" />
+                <span>Hạt Passport &amp; Truy xuất QR</span>
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24]">Hộ Chiếu Số Truy Xuất Từng Mẻ Hạt</h2>
+              <p className="text-sm text-[#526355] max-w-2xl">
+                Nhập hoặc chọn mã mẻ trên bao bì để xem ngày rang, hộ nguyên liệu Tràng Xá và thành phần kiểm chứng.
+              </p>
+            </div>
+            <div className="flex gap-2 w-full lg:w-auto">
+              <input
+                type="text"
+                value={batchCode}
+                onChange={(e) => setBatchCode(e.target.value)}
+                placeholder="Nhập mã mẻ (VD: TX-MV-021226)"
+                className="flex-1 lg:w-72 px-4 py-2.5 rounded-xl border border-emerald-300 font-mono text-sm bg-[#FFFDF7]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {activeProductsAll.map((p) => {
+              const isSelected = activePassport && (activePassport.batchCode || '').toUpperCase() === (p.latestBatchCode || '').toUpperCase();
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setBatchCode(p.latestBatchCode || p.name)}
+                  className={'p-4 rounded-xl border text-left transition-colors cursor-pointer ' + (isSelected ? 'bg-[#E8F5E9] border-[#2B5938]' : 'bg-[#F8FAF4] border-emerald-900/15 hover:bg-[#EBF2E4]')}
+                >
+                  <p className="font-mono text-xs font-extrabold text-[#2B5938]">{p.latestBatchCode || 'TX-HL-2026'}</p>
+                  <p className="font-bold text-sm text-[#1E3A24] mt-1 line-clamp-1">{p.name}</p>
+                  <p className="text-xs text-[#526355] mt-1">Rang: {formatDateVN(p.latestRoastDate)}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          {activePassport && (
+            <div className="bg-[#FFFDF7] rounded-xl border border-[#2B5938]/15 p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-[#2B5938]/15">
+                <img
+                  src={getQrImgUrl('HATLANHTRANGXA:' + activePassport.batchCode, 120)}
+                  alt={'QR ' + activePassport.batchCode}
+                  className="w-24 h-24 rounded-xl border border-emerald-200 bg-white p-1 shrink-0"
+                />
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs text-[#2E7D32] font-semibold">
+                    <Icon name="ShieldCheck" className="w-4 h-4" />
+                    <span>Hộ chiếu số Hạt Lành đã xác thực</span>
+                  </div>
+                  <h3 className="font-display text-xl font-bold text-[#1E3A24]">{activePassport.productName}</h3>
+                  <p className="text-xs text-[#526355]">
+                    Mã mẻ: <span className="font-mono font-semibold text-[#1E3A24]">{activePassport.batchCode}</span> · {activePassport.packaging}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+                <div>
+                  <p className="text-xs text-[#526355]">Ngày rang &amp; đóng hũ</p>
+                  <p className="font-mono font-semibold text-[#1E3A24] mt-0.5">{formatDateVN(activePassport.roastedDate)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#526355]">Hạn dùng tốt nhất</p>
+                  <p className="font-mono font-semibold text-[#2E7D32] mt-0.5">{activePassport.expiryDate ? formatDateVN(activePassport.expiryDate) : '6 tháng kể từ ngày rang'}</p>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <p className="text-xs text-[#526355]">Quy mô mẻ sản xuất</p>
+                  <p className="font-mono font-semibold text-[#1E3A24] mt-0.5">{activePassport.quantityProduced} đơn vị thành phẩm</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-[#2B5938]/15 text-sm">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-[#1E3A24]">Hộ nông dân &amp; vùng nguyên liệu</p>
+                  <p className="text-sm text-[#4B5B4D] leading-relaxed">{activePassport.farmerHousehold}</p>
+                  <p className="text-xs text-[#2B5938] font-medium">{schoolOriginDisplay}</p>
+                  {activePassport.originNote && <p className="text-xs text-[#526355]">{activePassport.originNote}</p>}
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-[#1E3A24]">Phụ trách rang chế biến &amp; hỗ trợ</p>
+                  <p className="text-sm text-[#4B5B4D]">{activePassport.roasterName}</p>
+                  {activePassport.ingredients && <p className="text-xs text-[#526355] leading-relaxed">{activePassport.ingredients}</p>}
+                  <p className="text-xs text-[#2B5938] font-mono font-semibold pt-1">SĐT hỗ trợ: {phoneDisplay}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* SECTION 11: HẠT MAP (GOOGLE MAPS + SƠ ĐỒ MINH HỌA + HỒ SƠ VÙNG) */}
+        <section id="hat-map" className="bg-white rounded-3xl p-5 sm:p-8 border border-[#2B5938]/15 space-y-6 scroll-mt-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
+                <Icon name="Compass" className="w-4 h-4" />
+                <span>Hạt Map · Vùng nguyên liệu Tràng Xá</span>
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24]">{schoolOriginDisplay}</h2>
+              <p className="text-sm text-[#526355] max-w-2xl">
+                Chọn từng điểm vùng trên bản đồ thực tế hoặc sơ đồ minh họa để xem vị trí canh tác, mùa vụ và chỉ đường tới vùng nguyên liệu Hạt Lành.
+              </p>
+            </div>
+            <button type="button" onClick={() => scrollTo('truy-xuat')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#2B5938]/25 text-xs font-semibold text-[#2B5938] hover:bg-[#E8F5E9] shrink-0 cursor-pointer">
+              <Icon name="QrCode" className="w-4 h-4" />
+              <span>Tra cứu Hạt Passport</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <div className="lg:col-span-7 rounded-2xl border border-[#2B5938]/15 bg-[#F5F7F0] p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#526355]">
+                <span className="font-mono font-semibold text-[#2B5938]">XÃ TRÀNG XÁ · TỈNH THÁI NGUYÊN</span>
+                <span className="font-mono">{activeZone.coords}</span>
+              </div>
+
+              <div className="relative w-full min-h-[380px] rounded-3xl bg-[#EBF2E4] border border-[#EAE5D9] shadow-md overflow-hidden">
+                <div className="absolute top-3 right-3 z-30 flex items-center gap-1 bg-white/95 p-1 rounded-full shadow-md border border-emerald-200">
+                  <button
+                    type="button"
+                    onClick={() => setMapMode('live')}
+                    className={'inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full cursor-pointer ' + (mapMode === 'live' ? 'bg-[#15803D] text-white shadow-sm' : 'text-[#166534] hover:bg-emerald-50')}
+                  >
+                    <Icon name="Map" className="w-3.5 h-3.5" />
+                    <span>Google Maps</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMapMode('diagram')}
+                    className={'inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full cursor-pointer ' + (mapMode === 'diagram' ? 'bg-[#15803D] text-white shadow-sm' : 'text-[#166534] hover:bg-emerald-50')}
+                  >
+                    <Icon name="Sprout" className="w-3.5 h-3.5" />
+                    <span>Sơ đồ minh họa</span>
+                  </button>
+                </div>
+
+                {mapMode === 'live' ? (
+                  <iframe
+                    key={activeZone.id}
+                    title={'Bản đồ vùng nguyên liệu Hạt Lành Tràng Xá - ' + activeZone.title}
+                    src={'https://maps.google.com/maps?q=' + encodeURIComponent(activeZone.mapQuery) + '&t=&z=14&ie=UTF8&iwloc=&output=embed'}
+                    width="100%"
+                    height="380"
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    className="w-full h-[380px] border-0 block"
+                  />
+                ) : (
+                  <svg viewBox="0 0 420 260" className="w-full h-[380px]">
+                    <path d="M-10,205 Q85,155 170,185 T350,145 T440,170 L440,270 L-10,270 Z" fill="#DCE8D4" />
+                    <path d="M-10,135 Q100,85 205,120 T430,80 L430,270 L-10,270 Z" fill="#E4EEDC" opacity="0.7" />
+                    <path d="M135,118 Q175,155 215,185" fill="none" stroke="#D97706" strokeWidth="2" strokeDasharray="5 4" />
+                    <path d="M285,86 Q255,140 215,185" fill="none" stroke="#2B5938" strokeWidth="2" strokeDasharray="5 4" />
+                    {MAP_ZONES.map((zone, idx) => {
+                      const isAct = zone.id === activeZone.id;
+                      return (
+                        <g key={zone.id} onClick={() => setSelectedZoneId(zone.id)} className="cursor-pointer">
+                          {isAct && <circle cx={zone.cx} cy={zone.cy} r={24} fill="#2B5938" fillOpacity="0.14" />}
+                          <circle cx={zone.cx} cy={zone.cy} r={isAct ? 14 : 11} fill={isAct ? '#2B5938' : '#FFFDF7'} stroke="#2B5938" strokeWidth="2.5" />
+                          <text x={zone.cx} y={zone.cy + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill={isAct ? '#FFFFFF' : '#2B5938'}>0{idx + 1}</text>
+                          <rect x={zone.cx - 58} y={zone.cy + 18} width="116" height="20" rx="5" fill="#FFFDF7" fillOpacity="0.92" stroke="#2B5938" strokeOpacity="0.2" />
+                          <text x={zone.cx} y={zone.cy + 31} textAnchor="middle" fontSize="9" fontWeight="600" fill="#1E3A24">{zone.title.slice(0, 22)}</text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                )}
+
+                <div className="absolute left-3 right-3 bottom-3 z-30 bg-white/95 backdrop-blur-sm border border-emerald-300 rounded-2xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-lg">
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-extrabold text-[#14532D] truncate">{activeZone.title}</p>
+                    <p className="text-[11.5px] text-[#4B5563] truncate">{activeZone.address}</p>
+                  </div>
+                  <a
+                    href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(activeZone.mapQuery)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold px-3.5 py-2 rounded-full whitespace-nowrap shrink-0 shadow-sm"
+                  >
+                    <Icon name="Navigation" className="w-3.5 h-3.5" />
+                    <span>Chỉ đường Google Maps</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 rounded-2xl border border-[#2B5938]/15 bg-[#FFFDF7] p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div className="space-y-3">
+                <p className="font-mono text-xs font-semibold text-[#D97706]">{activeZone.code}</p>
+                <h3 className="font-display text-xl font-bold text-[#1E3A24]">{activeZone.title}</h3>
+                <p className="text-xs font-semibold text-[#15803D]">{activeZone.address}</p>
+                <p className="text-sm text-[#526355] leading-relaxed">{activeZone.summary}</p>
+                <dl className="pt-3 border-t border-[#2B5938]/15 space-y-2.5 text-xs">
+                  <div className="flex justify-between gap-3"><dt className="text-[#526355]">Đặc điểm địa hình</dt><dd className="font-semibold text-[#1E3A24] text-right">{activeZone.altitude}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-[#526355]">Mùa vụ thu hoạch</dt><dd className="font-semibold text-[#1E3A24] text-right">{activeZone.harvest}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-[#526355]">Sản phẩm ứng dụng</dt><dd className="font-semibold text-[#2B5938] text-right">{activeZone.products}</dd></div>
+                </dl>
+              </div>
+              <div className="space-y-2">
+                <a
+                  href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(activeZone.mapQuery)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[#16A34A] text-[#15803D] hover:bg-[#15803D] hover:text-white text-xs font-bold transition-colors"
+                >
+                  <Icon name="MapPin" className="w-4 h-4" />
+                  <span>Mở vị trí trên Google Maps</span>
+                </a>
+                <button type="button" onClick={() => scrollTo('gian-hang')} className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#2B5938] hover:bg-[#1E462A] text-white text-xs font-semibold cursor-pointer">
+                  <span>Xem sản phẩm từ vùng hạt này</span>
+                  <Icon name="ArrowRight" className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {MAP_ZONES.map((z, idx) => (
+              <div
+                key={z.id}
+                onClick={() => { setSelectedZoneId(z.id); setMapMode('live'); }}
+                className={'p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between gap-3 ' + (z.id === activeZone.id ? 'bg-[#F0FDF4] border-[#16A34A] shadow-md' : 'bg-[#F8FAF4] border-[#2B5938]/15 hover:border-[#2B5938]/40')}
+              >
+                <div>
+                  <p className="font-mono text-xs font-bold text-[#D97706]">0{idx + 1}</p>
+                  <h3 className="font-bold text-sm text-[#1E3A24] mt-1">{z.title}</h3>
+                  <p className="text-[11.5px] font-medium text-[#15803D] mt-0.5">{z.address}</p>
+                  <p className="text-xs text-[#526355] mt-1.5 leading-relaxed">{z.summary}</p>
+                </div>
+                <a
+                  href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(z.mapQuery)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-[#15803D] hover:text-white text-[#15803D] text-xs font-bold w-fit"
+                >
+                  <span>Mở vị trí (Google Maps) ↗</span>
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 12: HẠT STORY & CAM KẾT 3 KHÔNG */}
+        <section id="hat-story" className="space-y-8 scroll-mt-24">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#2B5938]/15 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            <div className="lg:col-span-5">
+              <div className="h-full min-h-[260px] rounded-xl overflow-hidden border border-[#2B5938]/15 bg-[#F7F4EA]">
+                {BAKED.roastingImage ? (
+                  <img src={BAKED.roastingImage} alt="Quy trình rang lạc đỏ và vừng thủ công trên chảo gang tại Tràng Xá, Thái Nguyên" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-sm font-bold text-[#14532D] p-6">Xưởng rang thủ công Hạt Lành Tràng Xá</div>
+                )}
+              </div>
+            </div>
+            <div className="lg:col-span-7 flex flex-col justify-between gap-6">
+              <div className="space-y-3">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
+                  <Icon name="BookOpen" className="w-4 h-4" />
+                  <span>Hạt Story · Câu chuyện phía sau mỗi hạt</span>
+                </p>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24] leading-tight">
+                  Từ hạt quê mộc mạc đến mâm cơm ấm áp
+                </h2>
+                <p className="text-sm sm:text-base text-[#4B5B4D] leading-relaxed">
+                  Một sản phẩm nông nghiệp không chỉ bắt đầu khi đặt lên kệ. Phía sau mỗi hũ muối vừng, túi kẹo lạc hay hũ bột ngũ cốc của{' '}
+                  <strong className="text-[#1E3A24]">Hạt Lành Tràng Xá</strong> là đất đai, nắng gió, mùa vụ và sự tận tâm gìn giữ hương vị quê nhà để mỗi bữa ăn đều lành mạnh, gần gũi và đáng tin cậy.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-4 border-t border-[#2B5938]/15">
+                {PROCESS_STEPS.map((st) => (
+                  <div key={st.num} className="space-y-1">
+                    <p className="font-mono text-xs font-semibold text-[#D97706]">Bước {st.num}</p>
+                    <h3 className="text-sm font-bold text-[#1E3A24]">{st.title}</h3>
+                    <p className="text-xs text-[#526355] leading-relaxed">{st.desc}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={() => scrollTo('gian-hang')} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2B5938] hover:bg-[#1E462A] text-white text-xs font-semibold cursor-pointer">
+                  <span>Đặt mua nông sản sạch</span>
+                  <Icon name="ArrowRight" className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={() => scrollTo('hat-map')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#2B5938]/25 text-xs font-semibold text-[#2B5938] hover:bg-[#E8F5E9] cursor-pointer">
+                  <Icon name="Compass" className="w-4 h-4" />
+                  <span>Xem bản đồ vùng nguyên liệu</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* CAM KẾT 3 KHÔNG */}
+          <div className="bg-[#FFFDF7] rounded-3xl p-6 sm:p-8 border border-[#2B5938]/15">
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-6">
+              <h3 className="font-display text-xl font-bold text-[#1E3A24]">Cam kết 3 KHÔNG từ xưởng bếp Tràng Xá</h3>
+              <p className="text-xs text-[#526355]">Minh bạch nguyên liệu · Rang mới mỗi tuần · Kiểm chứng bằng mã QR</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:divide-x md:divide-emerald-900/15">
+              <div className="space-y-1.5 md:pr-6">
+                <p className="font-mono text-xs font-semibold text-[#D97706]">01 · Nguyên bản</p>
+                <h4 className="text-base font-semibold text-[#1E3A24]">Không chất bảo quản</h4>
+                <p className="text-sm text-[#526355] leading-relaxed">Chỉ rang đủ theo đơn đặt hàng và mẻ tuần, đóng kín khí để giữ độ giòn thơm tự nhiên trong 3–6 tháng.</p>
+              </div>
+              <div className="space-y-1.5 md:px-6">
+                <p className="font-mono text-xs font-semibold text-[#D97706]">02 · Thuần khiết</p>
+                <h4 className="text-base font-semibold text-[#1E3A24]">Không phẩm màu tổng hợp</h4>
+                <p className="text-sm text-[#526355] leading-relaxed">Sắc vàng nâu ấm hoàn toàn từ hạt lạc đỏ, vừng rang chín tới và mạch nha nếp thủ công.</p>
+              </div>
+              <div className="space-y-1.5 md:pl-6">
+                <p className="font-mono text-xs font-semibold text-[#D97706]">03 · Tự nhiên</p>
+                <h4 className="text-base font-semibold text-[#1E3A24]">Không hương liệu nhân tạo</h4>
+                <p className="text-sm text-[#526355] leading-relaxed">Hương thơm béo ngậy lan tỏa hoàn toàn tự nhiên nhờ kỹ thuật rang lửa nhỏ chảo gang truyền thống.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 13: PITCH DECK & BRAND HUB */}
+        <section id="pitch-brand-hub" className="scroll-mt-24">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#2B5938]/20 space-y-5">
+              <div className="space-y-1.5">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
+                  <Icon name="Briefcase" className="w-4 h-4" />
+                  <span>Pitch Deck · Mô hình khởi nghiệp</span>
+                </p>
+                <h2 className="font-display text-2xl font-bold text-[#1E3A24]">Hạt Lành Tràng Xá – Gieo Giá Trị Vàng</h2>
+                <p className="text-sm text-[#526355] leading-relaxed">
+                  Nâng tầm nông sản bản địa tại <strong>{schoolOriginDisplay}</strong> từ bán thô giá thấp sang dòng thực phẩm chế biến sâu, minh bạch số hóa và bền vững cho cộng đồng địa phương.
+                </p>
+              </div>
+              <ul className="space-y-3 text-sm text-[#374739]">
+                <li className="flex items-start gap-2.5"><span className="text-[#2B5938] font-bold">✓</span><span><strong>Các dòng sản phẩm cốt lõi quy cách 500g:</strong> Muối vừng truyền thống Tràng Xá 500g, Kẹo lạc truyền thống 500g, Bột ngũ cốc dinh dưỡng Tràng Xá 500g và Combo quà quê.</span></li>
+                <li className="flex items-start gap-2.5"><span className="text-[#2B5938] font-bold">✓</span><span><strong>Vận hành tinh gọn D2C:</strong> Kết hợp bán lẻ trực tuyến, quà biếu địa phương và hệ thống quản lý kho – giá vốn – mẻ rang – đơn hàng tích hợp.</span></li>
+                <li className="flex items-start gap-2.5"><span className="text-[#2B5938] font-bold">✓</span><span><strong>Minh bạch Hộ chiếu số QR:</strong> Mỗi mẻ sản xuất tự động tạo mã truy xuất ngày rang, hộ canh tác và thành phần thực tế.</span></li>
+              </ul>
+              <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[#2B5938]/15">
+                <div><p className="font-mono text-lg font-bold text-[#2B5938]">100%</p><p className="text-xs text-[#526355]">Hạt quê Tràng Xá</p></div>
+                <div><p className="font-mono text-lg font-bold text-[#D97706]">~50%</p><p className="text-xs text-[#526355]">Biên gộp chế biến</p></div>
+                <div><p className="font-mono text-lg font-bold text-[#1E3A24]">3 KHÔNG</p><p className="text-xs text-[#526355]">Sạch &amp; nguyên bản</p></div>
+              </div>
+            </div>
+
+            <div id="brand-hub-card" className="bg-white rounded-3xl p-6 sm:p-7 border border-[#2B5938]/20 space-y-5 scroll-mt-24">
+              <div className="flex items-start gap-4">
+                {brandLogo && (
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white p-[4px] sm:p-[5px] border-2 border-[#D97706]/65 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
+                    <img src={brandLogo} alt="Logo chính thức Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
+                  </div>
+                )}
+                <div className="space-y-1.5 min-w-0">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
+                    <Icon name="Palette" className="w-4 h-4" />
+                    <span>Brand Hub · Bộ nhận diện thương hiệu</span>
+                  </p>
+                  <h2 className="font-display text-2xl font-bold text-[#1E3A24]">Ngôn ngữ hình ảnh &amp; giá trị cốt lõi</h2>
+                </div>
+              </div>
+              <p className="text-sm text-[#526355] leading-relaxed">
+                Tông xanh lá rừng Tràng Xá (<strong>#2B5938</strong>), nền kem hạt lành (<strong>#F5F7F0</strong>) và sắc vàng giá trị nông sản (<strong>#D97706</strong>). Chữ hiển thị kết hợp Playfair Display truyền thống và Plus Jakarta Sans hiện đại.
+              </p>
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold text-[#1E3A24]">Bảng màu thương hiệu (nhấn để sao chép mã màu):</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {BRAND_SWATCHES.map((swatch) => (
+                    <button
+                      key={swatch.hex}
+                      type="button"
+                      onClick={async () => {
+                        await copyTextSafe(swatch.hex);
+                        setCopiedHex(swatch.hex);
+                        showToast('Đã sao chép mã màu ' + swatch.hex);
+                        setTimeout(() => setCopiedHex((c) => (c === swatch.hex ? '' : c)), 1500);
+                      }}
+                      className="flex items-center gap-3 p-2.5 rounded-xl border border-[#2B5938]/15 bg-[#FFFDF7] hover:border-[#2B5938]/40 text-left cursor-pointer"
+                    >
+                      <span className="w-9 h-9 rounded-lg shrink-0 border border-black/10" style={{ backgroundColor: swatch.hex }} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-xs font-bold text-[#1E3A24] truncate">{swatch.name}</p>
+                          <Icon name={copiedHex === swatch.hex ? 'Check' : 'Copy'} className="w-3.5 h-3.5 text-[#526355]" />
+                        </div>
+                        <p className="font-mono text-[11px] text-[#526355]">{swatch.hex}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="pt-4 border-t border-[#2B5938]/15 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-[#2B5938] font-semibold">
+                  <Icon name="Sprout" className="w-4 h-4" />
+                  <span>TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG</span>
+                </div>
+                <button type="button" onClick={() => scrollTo('gian-hang')} className="text-xs font-semibold text-[#2B5938] hover:underline cursor-pointer">
+                  Xem gian hàng →
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 14: HÀNH TRÌNH KHỞI NGHIỆP 8 BƯỚC */}
+        <section id="hanh-trinh-khoi-nghiep" className="w-full rounded-3xl bg-[#FAF8F2] border border-[#EAE5D9] py-10 px-5 sm:py-12 sm:px-8 scroll-mt-24">
+          <div className="max-w-4xl mx-auto">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+              <div>
+                <p className="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-[#1E5631] mb-2">HÀNH TRÌNH KHỞI NGHIỆP ({startupJourney.length} BƯỚC)</p>
+                <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1A3321] leading-snug">
+                  Ý tưởng <span className="text-[#D4A853] mx-1">→</span> thử nghiệm <span className="text-[#D4A853] mx-1">→</span> cải tiến <span className="text-[#D4A853] mx-1">→</span> phát triển.
+                </h2>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setEditJourneyModal({ isNew: true, stepIndex: null, title: '', description: '' })}
+                  className="px-4 py-2 rounded-xl bg-[#1E5631] text-white text-xs font-bold cursor-pointer"
+                >
+                  + Thêm bước mới
+                </button>
+              )}
+            </div>
+            <ol className="space-y-4">
+              {startupJourney.map((item, idx) => (
+                <li key={item.step + '-' + item.title} className="flex items-start gap-4">
+                  <div className="shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#D4A853] text-[#1A3321] font-mono font-extrabold text-base flex items-center justify-center shadow-sm mt-1">
+                    {item.step}
+                  </div>
+                  <div className="flex-1 bg-white border border-[#EAE5D9] rounded-2xl px-5 py-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-display text-base sm:text-lg font-bold text-[#1A3321]">{item.title}</h3>
+                      {isAdmin && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button type="button" onClick={() => setEditJourneyModal({ isNew: false, stepIndex: idx, title: item.title, description: item.description })} className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 cursor-pointer">Sửa</button>
+                          <button type="button" onClick={async () => { const next = startupJourney.filter((_, i) => i !== idx).map((st, i) => ({ ...st, step: i + 1 })); setStartupJourney(next); await persistSiteContentToCloud({ startupJourney: next }, true); }} className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 cursor-pointer">Xóa</button>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-sm text-[#4A5550] mt-1 leading-relaxed">{item.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* SECTION 15: TUẦN HOÀN BAO BÌ & TÁC ĐỘNG DỰ ÁN */}
+        <div id="tuan-hoan-tac-dong" className="w-full rounded-3xl overflow-hidden border border-emerald-900/15 shadow-sm scroll-mt-24">
+          <section className="bg-[#23382B] px-5 py-9 sm:px-8 lg:px-10">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-base font-semibold text-white/95 sm:text-lg">
+                Trả 01 chai → Nhận 01 điểm Hạt Lành
+              </p>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setEditImpactModal({ section: 'circular', isNew: true, id: null, title: '', description: '' })}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-emerald-600 cursor-pointer"
+                >
+                  <Icon name="Plus" className="w-4 h-4" />
+                  <span>Thêm thẻ nội dung</span>
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {circularItems.map((item) => (
+                <article key={item.id} className="flex flex-col justify-between rounded-2xl bg-[#E6E8E7] p-6 text-[#1E2E24] shadow-sm">
+                  <div>
+                    <h3 className="font-display mb-2.5 text-lg font-bold text-[#1B2B21]">{item.title}</h3>
+                    <p className="text-sm leading-relaxed text-[#38493F]">{item.description}</p>
+                  </div>
+                  {isAdmin && (
+                    <div className="mt-4 flex items-center justify-end gap-2 border-t border-black/10 pt-3">
+                      <button type="button" onClick={() => setEditImpactModal({ section: 'circular', isNew: false, ...item })} className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 cursor-pointer">Sửa</button>
+                      <button type="button" onClick={async () => { const next = circularItems.filter((x) => x.id !== item.id); setCircularItems(next); await persistSiteContentToCloud({ circularItems: next }, true); }} className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 cursor-pointer">Xóa</button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="bg-[#F7F6F0] px-5 py-10 sm:px-8 lg:px-10">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#2E5A40]">TÁC ĐỘNG DỰ ÁN</p>
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#1A2E22] sm:text-3xl lg:text-4xl">
+                  Đo giá trị, không tự tạo thành tích.
+                </h2>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setEditImpactModal({ section: 'impact', isNew: true, id: null, title: '', description: '' })}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#23382B] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#19291F] cursor-pointer"
+                >
+                  <Icon name="Plus" className="w-4 h-4" />
+                  <span>Thêm nội dung tác động</span>
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+              {impactItems.map((item) => (
+                <article key={item.id} className="flex flex-col justify-between p-5 sm:p-6 hover:bg-emerald-50/40 transition-colors">
+                  <div>
+                    <h3 className="mb-2 text-base font-bold text-[#1E5636]">{item.title}</h3>
+                    <p className="text-sm leading-relaxed text-[#4A5550]">{item.description}</p>
+                  </div>
+                  {isAdmin && (
+                    <div className="mt-4 flex items-center gap-2 border-t border-stone-100 pt-3">
+                      <button type="button" onClick={() => setEditImpactModal({ section: 'impact', isNew: false, ...item })} className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 cursor-pointer">Sửa</button>
+                      <button type="button" onClick={async () => { const next = impactItems.filter((x) => x.id !== item.id); setImpactItems(next); await persistSiteContentToCloud({ impactItems: next }, true); }} className="rounded-md bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 cursor-pointer">Xóa</button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* SECTION 16: GÓC LỜI NHẮN KHÁCH HÀNG */}
+        <section id="loi-nhan-du-an" className="bg-white rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-24">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-[#16A34A]">KẾT NỐI CỘNG ĐỒNG · GÓC LỜI NHẮN</p>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#14532D] mt-1">
+              Gửi Lời Nhắn Đồng Hành Cùng Hạt Lành Tràng Xá
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onSubmit={handleSendMessage} className="lg:col-span-5 bg-[#FAF8F2] border border-[#EAE5D9] rounded-2xl p-5 space-y-3">
+              <input required placeholder="Họ và tên của bạn *" value={msgForm.sender_name} onChange={(e) => setMsgForm({ ...msgForm, sender_name: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-white text-sm" />
+              <input placeholder="Vai trò (VD: Khách hàng yêu nông sản sạch)" value={msgForm.sender_role} onChange={(e) => setMsgForm({ ...msgForm, sender_role: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-white text-sm" />
+              <input placeholder="Số điện thoại (tùy chọn — chỉ Admin thấy)" value={msgForm.phone} onChange={(e) => setMsgForm({ ...msgForm, phone: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-white text-sm" />
+              <textarea required rows={3} placeholder="Nhập lời nhắn, góp ý hoặc lời chúc gửi nhóm dự án *" value={msgForm.content} onChange={(e) => setMsgForm({ ...msgForm, content: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-white text-sm" />
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm cursor-pointer">
+                Gửi lời nhắn ngay
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 space-y-3 max-h-[420px] overflow-y-auto pr-1">
+              {messages.map((m) => (
+                <div key={m.id} className="p-4 rounded-2xl border border-emerald-200 bg-[#F7FDF9] flex justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="text-sm text-[#14532D]">{m.sender_name}</strong>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">{m.sender_role}</span>
+                      {isAdmin && m.phone && <span className="text-[11px] font-mono text-emerald-800">SĐT: {m.phone}</span>}
+                    </div>
+                    <p className="text-sm text-[#2D3A30] leading-relaxed">{m.content}</p>
+                  </div>
+                  {isAdmin && (
+                    <button type="button" onClick={() => handleDeleteMessage(m.id)} className="text-rose-700 hover:bg-rose-100 p-1.5 rounded-lg h-fit cursor-pointer" title="Xóa lời nhắn">
+                      <Icon name="Trash2" className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* SECTION 17: FOOTER 3 CỘT CHÍNH THỨC */}
+      <footer className="w-full bg-[#182B1E] text-[#F5F2EB] pt-14 pb-8 px-6 sm:px-10 font-sans">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12">
+            <div className="md:col-span-5 space-y-3">
+              <div className="flex items-center gap-3.5">
+                {brandLogo && (
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white p-[4px] border-2 border-[#D4A853]/85 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
+                    <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
+                  </div>
+                )}
+                <div>
+                  <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Hạt Lành Tràng Xá</h3>
+                  <p className="text-xs font-bold uppercase tracking-widest text-[#D4A853] mt-0.5">Gieo Giá Trị Vàng • Khởi nghiệp 2026</p>
+                </div>
+              </div>
+              <p className="text-sm text-[#D1D8D3] leading-relaxed pt-1">
+                Dự án khởi nghiệp của học sinh Trường THCS Tràng Xá – Phân hiệu Đông Bo. Nâng tầm giá trị nông sản bản địa (lạc đỏ Tràng Xá, vừng, đỗ xanh, đỗ đen, hạt sen) kết hợp công nghệ số và truy xuất nguồn gốc QR minh bạch.
+              </p>
+            </div>
+            <div className="md:col-span-3 space-y-3.5">
+              <h4 className="text-base font-bold text-white">Khám phá</h4>
+              <ul className="space-y-2.5 text-sm text-[#E5E9E6]">
+                <li><button type="button" onClick={() => scrollTo('hanh-trinh-khoi-nghiep')} className="hover:text-[#D4A853] cursor-pointer">Hành trình của hạt</button></li>
+                <li><button type="button" onClick={() => scrollTo('hat-map')} className="hover:text-[#D4A853] cursor-pointer">Hạt Map</button></li>
+                <li><button type="button" onClick={() => scrollTo('hat-story')} className="hover:text-[#D4A853] cursor-pointer">Hạt Story</button></li>
+                <li><button type="button" onClick={() => scrollTo('pitch-brand-hub')} className="hover:text-[#D4A853] cursor-pointer">Trang dành cho giám khảo</button></li>
+              </ul>
+            </div>
+            <div className="md:col-span-4 space-y-3.5">
+              <h4 className="text-base font-bold text-white">Kết nối</h4>
+              <ul className="space-y-2.5 text-sm text-[#E5E9E6]">
+                <li><a href="mailto:hatlanhtrangxa@gmail.com" className="hover:text-[#D4A853]">hatlanhtrangxa@gmail.com</a></li>
+                <li><a href={'tel:' + phoneDisplay} className="font-extrabold text-white text-base hover:text-[#D4A853]">{phoneDisplay}</a></li>
+                <li>Xã Tràng Xá, tỉnh Thái Nguyên</li>
+                <li className="text-[#8F9E94] pt-0.5">Trường THCS Tràng Xá – Phân hiệu Đông Bo</li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9AA89F]">
+            <p>© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
+            <p className="tracking-wide text-[#B4C2B9]">Local × Modern × Natural × Technology × Storytelling</p>
+          </div>
+        </div>
+      </footer>
+
+      {/* MODAL CHI TIẾT NGƯỜI GIEO HẠT (2 CỘT) */}
+      {selectedPerson && (
+        <div onClick={() => setSelectedPerson(null)} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div onClick={(e) => e.stopPropagation()} className="bg-[#FAF8F2] border border-[#EAE5D9] rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl relative my-auto">
+            <button type="button" onClick={() => setSelectedPerson(null)} className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white text-gray-600 hover:text-red-600 flex items-center justify-center shadow-md cursor-pointer">
+              <Icon name="X" className="w-5 h-5" />
+            </button>
+            <div className="grid grid-cols-1 md:grid-cols-12">
+              <div className="md:col-span-5 bg-[#EFECE3] p-6 flex flex-col justify-center items-center">
+                <div className="w-full aspect-[4/5] max-h-[380px] rounded-2xl overflow-hidden border-4 border-white shadow-md bg-white flex items-center justify-center">
+                  {selectedPerson.photoUrl ? (
+                    <img src={selectedPerson.photoUrl} alt={selectedPerson.name} className="w-full h-full object-cover object-top" />
+                  ) : (
+                    <div className="text-center p-4 text-[#1E5631]/70">
+                      <Icon name="Users" className="w-12 h-12 mx-auto" />
+                      <p className="text-xs font-bold mt-2">{selectedPerson.name}</p>
+                    </div>
+                  )}
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1E5631] text-white text-xs font-bold">
+                  {selectedPerson.badge || selectedPerson.group}
+                </span>
+              </div>
+              <div className="md:col-span-7 p-6 sm:p-8 bg-white flex flex-col justify-between max-h-[85vh] overflow-y-auto">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#D4A853] mb-1">HỒ SƠ NGƯỜI GIEO HẠT • HẠT LÀNH TRÀNG XÁ</p>
+                  <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E5631]">{selectedPerson.name}</h3>
+                  <p className="text-sm sm:text-base font-semibold text-[#374151] mt-1">{selectedPerson.role}</p>
+                  {selectedPerson.quote && (
+                    <div className="mt-4 bg-[#FAF5E6] border-l-4 border-[#D4A853] rounded-r-xl p-4 text-sm text-[#7A5210] italic">
+                      “{selectedPerson.quote}”
+                    </div>
+                  )}
+                  <div className="mt-5">
+                    <h4 className="text-sm font-extrabold uppercase tracking-wide text-[#1A3321] mb-2.5">Vai trò &amp; Đóng góp trong dự án</h4>
+                    <ul className="space-y-2">
+                      {parseLines(selectedPerson.tasks).map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2 text-sm text-[#374151] leading-relaxed">
+                          <span className="text-[#1E5631] font-bold">✓</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                {selectedPerson.classOrUnit && (
+                  <div className="mt-6 pt-4 border-t border-[#EAE5D9] text-xs text-[#6B7280]">
+                    Đơn vị: <strong className="text-[#1A3321]">{selectedPerson.classOrUnit}</strong>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PHÓNG TO ẢNH MINH CHỨNG */}
+      {lightboxPhoto && (
+        <div onClick={() => setLightboxPhoto(null)} className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl">
+            <div className="relative bg-black max-h-[75vh] flex items-center justify-center">
+              <img src={lightboxPhoto.imageUrl} alt={lightboxPhoto.title} className="max-h-[75vh] w-auto object-contain" />
+              <button type="button" onClick={() => setLightboxPhoto(null)} className="absolute top-3 right-3 p-2 rounded-full bg-white/90 text-stone-900 cursor-pointer">
+                <Icon name="X" className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4">
+              <p className="font-mono text-xs font-bold text-[#16A34A]">{lightboxPhoto.date}</p>
+              <h3 className="font-display font-extrabold text-base text-[#14532D] mt-0.5">{lightboxPhoto.title}</h3>
+              {lightboxPhoto.note && <p className="text-sm text-[#1E2E20] mt-1">{lightboxPhoto.note}</p>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CHI TIẾT SẢN PHẨM */}
+      {activeProduct && (
+        <div onClick={() => setActiveProduct(null)} className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl">
+            {activeProduct.imageUrl && <img src={activeProduct.imageUrl} alt={activeProduct.name} className="w-full h-60 object-cover object-center" />}
+            <div className="p-6 space-y-3">
+              <h3 className="font-display text-2xl font-bold text-[#14532D]">{activeProduct.name}</h3>
+              <p className="font-mono text-xl font-extrabold text-[#16A34A]">{formatVND(activeProduct.price)} · {activeProduct.packaging}</p>
+              <p className="text-sm text-[#374151] leading-relaxed">{activeProduct.description}</p>
+              <p className="text-xs bg-[#F0FDF4] p-3 rounded-xl text-[#14532D]"><strong>Thành phần:</strong> {activeProduct.ingredients}</p>
+              <div className="flex gap-2 pt-2">
+                <button type="button" onClick={() => { handleQuickOrder(activeProduct); setActiveProduct(null); }} className="flex-1 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm cursor-pointer">
+                  Đặt mua ngay
+                </button>
+                <button type="button" onClick={() => setActiveProduct(null)} className="px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-bold cursor-pointer">
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PHÁT VIDEO */}
+      {playingVideo && (
+        <div onClick={() => setPlayingVideo(null)} className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl">
+            <div className="px-5 py-3.5 bg-[#14532D] text-white flex items-center justify-between">
+              <strong className="text-sm truncate">{playingVideo.title}</strong>
+              <button type="button" onClick={() => setPlayingVideo(null)} className="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-bold cursor-pointer">Đóng</button>
+            </div>
+            <div className="aspect-video bg-black">
+              {(() => {
+                const info = getEmbedVideoInfo(playingVideo.url);
+                if (!info) return <div className="w-full h-full flex items-center justify-center text-white text-sm p-6"><a href={playingVideo.url} target="_blank" rel="noopener noreferrer" className="underline">Mở liên kết video ↗</a></div>;
+                if (info.type === 'video') return <video src={info.src} controls autoPlay className="w-full h-full" />;
+                return <iframe src={info.src} className="w-full h-full border-0" allow="autoplay; encrypted-media" allowFullScreen title={playingVideo.title} />;
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BẢNG ĐẶT HÀNG NHANH 1 CHẠM (CENTERED CHECKOUT MODAL) */}
+      {cartOpen && (
+        <div onClick={handleCloseCheckoutModal} className="fixed inset-0 z-50 bg-[#142818]/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-4">
+          <div onClick={(e) => e.stopPropagation()} className="bg-[#FFFDF7] w-full max-w-2xl max-h-[92vh] rounded-2xl sm:rounded-3xl border border-emerald-300 shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-4 sm:px-6 py-3.5 bg-[#F0FDF4] border-b border-emerald-200 flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <h3 className="font-display text-base sm:text-lg font-bold text-[#14532D] truncate">
+                  {confirmedOrderSlip ? 'Phiếu Xác Nhận Đặt Hàng' : 'Đặt Hàng Nhanh — Hạt Lành Tràng Xá'}
+                </h3>
+                <p className="text-[11.5px] text-[#15803D] font-medium truncate">
+                  {confirmedOrderSlip ? ('Mã đơn #' + confirmedOrderSlip.orderCode + ' đã gửi tức thì') : ('Thanh toán khi nhận hàng (COD) · Hotline ' + phoneDisplay)}
+                </p>
+              </div>
+              <button type="button" onClick={handleCloseCheckoutModal} className="px-3 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-[#14532D] hover:bg-emerald-100 cursor-pointer shrink-0">
+                Đóng ✕
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-5">
+              {confirmedOrderSlip ? (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-[#E8F5E9] border border-emerald-300 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-extrabold text-base text-[#15803D]">✓ Đặt hàng thành công!</span>
+                      <span className="font-mono text-xs font-extrabold text-[#14532D] bg-white px-2.5 py-1 rounded-lg border border-emerald-300">#{confirmedOrderSlip.orderCode}</span>
+                    </div>
+                    <p className="text-sm text-[#1C2A1E]">
+                      Đơn hàng của bạn đã được đồng bộ trực tiếp tới xưởng <strong>Hạt Lành Tràng Xá</strong>. Hỗ trợ nhanh: <a href={'tel:' + phoneDisplay} className="font-mono font-bold text-[#15803D] underline">{phoneDisplay}</a>.
+                    </p>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-emerald-200 p-4 space-y-2 text-sm">
+                    <div className="flex justify-between gap-3"><span className="text-stone-500">Người nhận</span><span className="font-bold text-[#14532D] text-right">{confirmedOrderSlip.customerName}</span></div>
+                    <div className="flex justify-between gap-3"><span className="text-stone-500">Số điện thoại</span><span className="font-mono font-bold text-[#14532D] text-right">{confirmedOrderSlip.customerPhone}</span></div>
+                    <div className="flex justify-between gap-3"><span className="text-stone-500 shrink-0">Địa chỉ</span><span className="text-right">{confirmedOrderSlip.customerAddress}</span></div>
+                    {confirmedOrderSlip.note && <div className="flex justify-between gap-3"><span className="text-stone-500 shrink-0">Ghi chú</span><span className="text-right italic text-stone-600">{confirmedOrderSlip.note}</span></div>}
+                  </div>
+                  <div className="bg-white rounded-2xl border border-emerald-200 p-4 space-y-2 text-sm">
+                    <p className="text-xs font-bold uppercase text-[#15803D]">Sản phẩm đã đặt</p>
+                    {confirmedOrderSlip.items.map((it) => (
+                      <div key={it.id} className="flex justify-between gap-2">
+                        <span><strong>{it.name}</strong> <span className="font-mono text-stone-500">× {it.qty}</span></span>
+                        <span className="font-mono font-bold text-[#14532D]">{formatVND(it.price * it.qty)}</span>
+                      </div>
+                    ))}
+                    <div className="pt-2 border-t border-emerald-100 flex justify-between text-stone-600">
+                      <span>Phí giao hàng</span>
+                      <span className="font-mono font-semibold text-[#15803D]">{confirmedOrderSlip.shippingFee === 0 ? 'Miễn phí' : formatVND(confirmedOrderSlip.shippingFee)}</span>
+                    </div>
+                    <div className="flex justify-between font-extrabold text-base text-[#16A34A]">
+                      <span>Tổng thanh toán (COD)</span>
+                      <span className="font-mono">{formatVND(confirmedOrderSlip.totalAmount)}</span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => { handleCloseCheckoutModal(); setOrderLookupOpen(true); }}
+                      className="w-full py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm cursor-pointer"
+                    >
+                      🚚 Theo dõi quá trình giao hàng
+                    </button>
+                    <button type="button" onClick={handleCloseCheckoutModal} className="w-full py-3.5 px-4 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm cursor-pointer">
+                      Tiếp tục xem gian hàng
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#15803D]">1. Sản phẩm đặt mua ({cartCount})</p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddMoreInCheckout((v) => !v)}
+                        className="px-3 py-1.5 rounded-lg bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#14532D] border border-emerald-300 text-xs font-extrabold cursor-pointer"
+                      >
+                        + Thêm sản phẩm khác {showAddMoreInCheckout ? '▲' : '▼'}
+                      </button>
+                    </div>
+
+                    {cart.length === 0 ? (
+                      <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-center text-sm text-amber-900">
+                        Chưa chọn sản phẩm nào. Hãy chọn món bên dưới để đặt nhanh nhé!
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {cart.map((item) => (
+                          <div key={item.product.id} className="p-3 rounded-2xl bg-white border border-emerald-200 flex items-center gap-3">
+                            {item.product.imageUrl && (
+                              <img src={item.product.imageUrl} alt={item.product.name} className="w-14 h-14 rounded-xl object-cover object-center shrink-0 border border-emerald-100" />
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-bold text-sm text-[#14532D] leading-snug">{item.product.name}</p>
+                                  <p className="text-xs text-stone-500">{item.product.packaging} · Đơn giá: <span className="font-mono font-semibold text-[#15803D]">{formatVND(item.product.price)}</span></p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setCart((p) => p.filter((x) => x.product.id !== item.product.id))}
+                                  className="text-xs font-bold text-stone-400 hover:text-rose-600 px-1.5 py-0.5 cursor-pointer"
+                                  title="Bỏ sản phẩm"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                              <div className="mt-2 flex items-center justify-between gap-2">
+                                <div className="inline-flex items-center border border-emerald-300 rounded-xl overflow-hidden bg-[#F8FAF4]">
+                                  <button type="button" onClick={() => setCart((p) => p.map((x) => (x.product.id === item.product.id ? { ...x, qty: x.qty - 1 } : x)).filter((x) => x.qty > 0))} className="w-9 h-9 font-bold text-base text-[#14532D] hover:bg-[#DCFCE7] cursor-pointer">-</button>
+                                  <span className="w-9 text-center font-mono font-extrabold text-sm bg-white h-9 inline-flex items-center justify-center border-x border-emerald-200">{item.qty}</span>
+                                  <button type="button" onClick={() => setCart((p) => p.map((x) => (x.product.id === item.product.id ? { ...x, qty: x.qty + 1 } : x)))} className="w-9 h-9 font-bold text-base text-[#14532D] hover:bg-[#DCFCE7] cursor-pointer">+</button>
+                                </div>
+                                <span className="font-mono font-extrabold text-sm text-[#16A34A]">{formatVND((Number(item.product.price) || 0) * item.qty)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {showAddMoreInCheckout && (
+                      <div className="p-3.5 rounded-2xl bg-[#F0FDF4] border border-dashed border-[#16A34A]/60 space-y-2">
+                        <p className="text-xs font-extrabold text-[#14532D]">Chọn mua kèm đặc sản Hạt Lành Tràng Xá:</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {activeProductsAll.map((prod) => {
+                            const inCart = cart.find((x) => x.product.id === prod.id);
+                            return (
+                              <button
+                                key={prod.id}
+                                type="button"
+                                onClick={() => handleAddExtraProduct(prod)}
+                                className="flex items-center gap-2 p-2 rounded-xl bg-white hover:bg-[#DCFCE7]/60 border border-emerald-200 text-left cursor-pointer"
+                              >
+                                {prod.imageUrl && <img src={prod.imageUrl} alt={prod.name} className="w-10 h-10 rounded-lg object-cover object-center shrink-0" />}
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-bold text-[#14532D] truncate">{prod.name}</p>
+                                  <p className="text-[11px] font-mono font-bold text-[#16A34A]">{formatVND(prod.price)}</p>
+                                </div>
+                                <span className="px-2 py-1 rounded-lg bg-[#16A34A] text-white text-[11px] font-extrabold shrink-0">
+                                  {inCart ? ('+1 (' + inCart.qty + ')') : '+ Thêm'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {cart.length > 0 && (
+                      <div className="p-3.5 rounded-2xl bg-white border border-emerald-200 space-y-2 text-sm">
+                        <div className="p-2.5 rounded-xl bg-[#E8F5E9] text-xs text-[#14532D]">
+                          {remainingForFreeShip > 0 ? (
+                            <span>Mua thêm <strong className="font-mono text-[#15803D]">{formatVND(remainingForFreeShip)}</strong> để được <strong>miễn phí giao hàng toàn quốc</strong> (đơn từ {formatVND(FREE_SHIP_THRESHOLD)}).</span>
+                          ) : (
+                            <span className="font-bold text-[#15803D]">✓ Đơn hàng của bạn được MIỄN PHÍ giao hàng toàn quốc!</span>
+                          )}
+                        </div>
+                        <div className="flex justify-between text-stone-600"><span>Tiền hàng ({cartCount} sản phẩm)</span><span className="font-mono font-semibold">{formatVND(cartSubtotal)}</span></div>
+                        <div className="flex justify-between text-stone-600"><span>Phí giao hàng</span><span className="font-mono font-semibold text-[#15803D]">{cartShippingFee === 0 ? 'Miễn phí (0đ)' : formatVND(cartShippingFee)}</span></div>
+                        <div className="flex justify-between font-extrabold text-base text-[#14532D] pt-2 border-t border-emerald-100"><span>Tổng thanh toán (COD)</span><span className="font-mono text-[#16A34A]">{formatVND(cartTotalAmount)}</span></div>
+                      </div>
+                    )}
+                  </div>
+
+                  <form onSubmit={handleSubmitOrder} className="space-y-3 pt-4 border-t border-emerald-200">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#15803D]">2. Thông tin người nhận hàng</p>
+                    {orderFormError && (
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">{orderFormError}</div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[#14532D] mb-1">Họ và tên người nhận *</label>
+                        <input required placeholder="VD: Nguyễn Thị Lan" value={orderForm.name} onChange={(e) => setOrderForm({ ...orderForm, name: e.target.value })} className="w-full px-3.5 py-3 rounded-xl border border-emerald-300 bg-white text-base sm:text-sm min-h-[46px]" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-[#14532D] mb-1">Số điện thoại *</label>
+                        <input required type="tel" inputMode="tel" placeholder="VD: 0987 654 321" value={orderForm.phone} onChange={(e) => setOrderForm({ ...orderForm, phone: e.target.value })} className="w-full px-3.5 py-3 rounded-xl border border-emerald-300 bg-white font-mono text-base sm:text-sm min-h-[46px]" />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#14532D] mb-1">Địa chỉ nhận hàng *</label>
+                      <textarea required rows={2} placeholder="Số nhà, thôn/xóm/đường, xã/phường, quận/huyện, tỉnh/thành phố" value={orderForm.address} onChange={(e) => setOrderForm({ ...orderForm, address: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-white text-base sm:text-sm resize-none" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#14532D] mb-1">Ghi chú (nếu có)</label>
+                      <input placeholder="VD: Giao giờ hành chính, lấy mẻ rang mới nhất..." value={orderForm.note} onChange={(e) => setOrderForm({ ...orderForm, note: e.target.value })} className="w-full px-3.5 py-3 rounded-xl border border-emerald-300 bg-white text-base sm:text-sm min-h-[46px]" />
+                    </div>
+                    <button type="submit" disabled={orderSubmitting || cart.length === 0} className="w-full py-3.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-55 text-white font-extrabold text-base cursor-pointer min-h-[50px] shadow-md">
+                      {orderSubmitting ? 'Đang gửi đơn hàng...' : ('Xác nhận đặt hàng · ' + formatVND(cartTotalAmount))}
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ĐĂNG NHẬP ADMIN */}
+      {loginOpen && (
+        <div onClick={() => setLoginOpen(false)} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form onSubmit={handleLoginSubmit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3.5 shadow-2xl">
+            <h3 className="font-display text-xl font-bold text-[#14532D]">Đăng nhập Quản trị viên</h3>
+            <input value={loginUser} onChange={(e) => setLoginUser(e.target.value)} placeholder="Tên đăng nhập" className="w-full p-2.5 rounded-xl border text-sm" />
+            <input type="password" value={loginPass} onChange={(e) => setLoginPass(e.target.value)} placeholder="Mật khẩu Admin" className="w-full p-2.5 rounded-xl border text-sm" />
+            {loginError && <p className="text-xs text-rose-600 font-semibold">{loginError}</p>}
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-sm cursor-pointer">Đăng nhập</button>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: TẢI ẢNH MINH CHỨNG */}
+      {isAdmin && evidenceUploadModal && (
+        <div onClick={() => setEvidenceUploadModal(null)} className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleSaveEvidencePhotos} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl my-auto">
+            <h3 className="font-bold text-lg text-[#14532D]">Tải ảnh minh chứng dự án</h3>
+            <label className="cursor-pointer flex flex-col items-center justify-center gap-1.5 p-5 rounded-2xl border-2 border-dashed border-[#22C55E] bg-[#F0FDF4] text-center">
+              <Icon name="ImagePlus" className="w-7 h-7 text-[#16A34A]" />
+              <span className="font-bold text-sm text-[#14532D]">Chọn 1 hoặc nhiều ảnh từ máy</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  const urls = await Promise.all(files.map((f) => compressFileToDataUrl(f, 800, 0.75)));
+                  setEvidenceUploadModal((prev) => ({ ...prev, previews: [...(prev.previews || []), ...urls] }));
+                }}
+              />
+            </label>
+            {evidenceUploadModal.previews && evidenceUploadModal.previews.length > 0 && (
+              <div className="grid grid-cols-4 gap-2 max-h-32 overflow-y-auto">
+                {evidenceUploadModal.previews.map((src, i) => (
+                  <img key={i} src={src} alt="preview" className="h-16 w-full object-cover rounded-lg border" />
+                ))}
+              </div>
+            )}
+            <input required placeholder="Tiêu đề minh chứng *" value={evidenceUploadModal.title} onChange={(e) => setEvidenceUploadModal({ ...evidenceUploadModal, title: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea rows={2} placeholder="Ghi chú ngắn..." value={evidenceUploadModal.note} onChange={(e) => setEvidenceUploadModal({ ...evidenceUploadModal, note: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <div className="flex gap-2">
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-sm cursor-pointer">Đẩy ảnh lên</button>
+              <button type="button" onClick={() => setEvidenceUploadModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: THÊM / SỬA LINK & QR */}
+      {isAdmin && editLinkQrModal && (
+        <div onClick={() => setEditLinkQrModal(null)} className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveLinkQr} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+            <h3 className="font-bold text-lg text-[#14532D]">{editLinkQrModal.isNew ? 'Thêm Link & QR minh chứng' : 'Sửa Link & QR'}</h3>
+            <input placeholder="Nhãn (VD: Video quy trình)" value={editLinkQrModal.badge} onChange={(e) => setEditLinkQrModal({ ...editLinkQrModal, badge: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input required placeholder="Tiêu đề *" value={editLinkQrModal.title} onChange={(e) => setEditLinkQrModal({ ...editLinkQrModal, title: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input required type="url" placeholder="URL (https://...) *" value={editLinkQrModal.url} onChange={(e) => setEditLinkQrModal({ ...editLinkQrModal, url: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea rows={2} placeholder="Mô tả ngắn" value={editLinkQrModal.description} onChange={(e) => setEditLinkQrModal({ ...editLinkQrModal, description: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#274734] text-white font-bold text-sm cursor-pointer">Lưu</button>
+              <button type="button" onClick={() => setEditLinkQrModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: THÊM / SỬA TUẦN HOÀN & TÁC ĐỘNG */}
+      {isAdmin && editImpactModal && (
+        <div onClick={() => setEditImpactModal(null)} className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveImpactItem} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+            <h3 className="font-bold text-lg text-[#14532D]">{editImpactModal.isNew ? 'Thêm nội dung mới' : 'Chỉnh sửa nội dung'}</h3>
+            <input required placeholder="Tiêu đề mục *" value={editImpactModal.title} onChange={(e) => setEditImpactModal({ ...editImpactModal, title: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea required rows={4} placeholder="Mô tả chi tiết *" value={editImpactModal.description} onChange={(e) => setEditImpactModal({ ...editImpactModal, description: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#23382B] text-white font-bold text-sm cursor-pointer">Lưu nội dung</button>
+              <button type="button" onClick={() => setEditImpactModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: THÊM / SỬA SẢN PHẨM */}
+      {isAdmin && editProductModal && (
+        <div onClick={() => setEditProductModal(null)} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleSaveProduct} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl my-auto">
+            <h3 className="font-bold text-lg text-[#14532D]">{editProductModal.isNew ? 'Thêm sản phẩm mới' : 'Chỉnh sửa sản phẩm'}</h3>
+            <input required placeholder="Tên sản phẩm *" value={editProductModal.name} onChange={(e) => setEditProductModal({ ...editProductModal, name: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <div className="grid grid-cols-2 gap-2">
+              <input type="number" required placeholder="Giá bán (VND)" value={editProductModal.price} onChange={(e) => setEditProductModal({ ...editProductModal, price: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+              <input placeholder="Quy cách (VD: Hũ 500g)" value={editProductModal.packaging} onChange={(e) => setEditProductModal({ ...editProductModal, packaging: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            </div>
+            <select value={editProductModal.category} onChange={(e) => setEditProductModal({ ...editProductModal, category: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm bg-white">
+              <option value="muoi-vung">Muối vừng</option>
+              <option value="keo-lac">Kẹo lạc</option>
+              <option value="bot-ngu-coc">Bột ngũ cốc</option>
+              <option value="sua-hat">Sữa hạt</option>
+              <option value="combo">Combo quà</option>
+            </select>
+            <textarea rows={2} placeholder="Thành phần" value={editProductModal.ingredients} onChange={(e) => setEditProductModal({ ...editProductModal, ingredients: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea rows={2} placeholder="Mô tả chi tiết" value={editProductModal.description} onChange={(e) => setEditProductModal({ ...editProductModal, description: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <label className="block text-xs font-bold text-[#15803D] cursor-pointer">
+              Chọn ảnh mới từ máy:
+              <input
+                type="file"
+                accept="image/*"
+                className="block mt-1 text-xs"
+                onChange={async (e) => {
+                  const f = e.target.files && e.target.files[0];
+                  if (!f) return;
+                  const dataUrl = await compressFileToDataUrl(f, 800, 0.75);
+                  setEditProductModal((prev) => ({ ...prev, imageUrl: dataUrl }));
+                }}
+              />
+            </label>
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-sm cursor-pointer">Lưu lên đám mây</button>
+              <button type="button" onClick={() => setEditProductModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: THÊM / SỬA THÀNH VIÊN */}
+      {isAdmin && editMemberModal && (
+        <div onClick={() => setEditMemberModal(null)} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleSaveMember} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl my-auto">
+            <h3 className="font-bold text-lg text-[#14532D]">{editMemberModal.isNew ? 'Thêm Người Gieo Hạt' : 'Chỉnh sửa hồ sơ'}</h3>
+            <input required placeholder="Họ và tên *" value={editMemberModal.name} onChange={(e) => setEditMemberModal({ ...editMemberModal, name: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input required placeholder="Vai trò / Chức danh *" value={editMemberModal.role} onChange={(e) => setEditMemberModal({ ...editMemberModal, role: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input placeholder="Nhãn nổi bật" value={editMemberModal.badge || ''} onChange={(e) => setEditMemberModal({ ...editMemberModal, badge: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input placeholder="Đơn vị công tác / Lớp" value={editMemberModal.classOrUnit} onChange={(e) => setEditMemberModal({ ...editMemberModal, classOrUnit: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input placeholder="Trích dẫn / Thông điệp" value={editMemberModal.quote || ''} onChange={(e) => setEditMemberModal({ ...editMemberModal, quote: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea rows={3} required placeholder="Nhiệm vụ & đóng góp (mỗi ý 1 dòng)" value={editMemberModal.tasks} onChange={(e) => setEditMemberModal({ ...editMemberModal, tasks: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <label className="block text-xs font-bold text-[#1E5631] cursor-pointer">
+              Chọn ảnh chân dung từ máy (tự nén 800px):
+              <input
+                type="file"
+                accept="image/*"
+                className="block mt-1 text-xs"
+                onChange={async (e) => {
+                  const f = e.target.files && e.target.files[0];
+                  if (!f) return;
+                  const dataUrl = await compressFileToDataUrl(f, 800, 0.75);
+                  setEditMemberModal((prev) => ({ ...prev, photoUrl: dataUrl }));
+                }}
+              />
+            </label>
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#1E5631] text-white font-bold text-sm cursor-pointer">Lưu lên đám mây</button>
+              <button type="button" onClick={() => setEditMemberModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: THÊM / SỬA CÂU CHUYỆN HẠT */}
+      {isAdmin && editStoryModal && (
+        <div onClick={() => setEditStoryModal(null)} className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleSaveStory} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl my-auto">
+            <h3 className="font-bold text-lg text-[#14532D]">{editStoryModal.isNew ? 'Thêm câu chuyện hạt mới' : 'Chỉnh sửa câu chuyện hạt'}</h3>
+            <input required placeholder="Tên loại hạt *" value={editStoryModal.seedName} onChange={(e) => setEditStoryModal({ ...editStoryModal, seedName: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input placeholder="Nhãn ngắn" value={editStoryModal.tag} onChange={(e) => setEditStoryModal({ ...editStoryModal, tag: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input required placeholder="Tiêu đề câu chuyện *" value={editStoryModal.title} onChange={(e) => setEditStoryModal({ ...editStoryModal, title: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea required rows={3} placeholder="Sự tích & truyền kể *" value={editStoryModal.legendOrigin} onChange={(e) => setEditStoryModal({ ...editStoryModal, legendOrigin: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea required rows={3} placeholder="Hương vị Tràng Xá *" value={editStoryModal.meaning} onChange={(e) => setEditStoryModal({ ...editStoryModal, meaning: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <select value={editStoryModal.linkedCategory} onChange={(e) => setEditStoryModal({ ...editStoryModal, linkedCategory: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm bg-white">
+              <option value="muoi-vung">Muối vừng</option>
+              <option value="keo-lac">Kẹo lạc</option>
+              <option value="bot-ngu-coc">Ngũ cốc</option>
+              <option value="combo">Combo</option>
+            </select>
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-sm cursor-pointer">Lưu lên đám mây</button>
+              <button type="button" onClick={() => setEditStoryModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: THÊM / SỬA HÀNH TRÌNH KHỞI NGHIỆP */}
+      {isAdmin && editJourneyModal && (
+        <div onClick={() => setEditJourneyModal(null)} className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveJourneyStep} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+            <h3 className="font-bold text-lg text-[#1A3321]">{editJourneyModal.isNew ? 'Thêm bước hành trình' : ('Chỉnh sửa bước ' + ((editJourneyModal.stepIndex || 0) + 1))}</h3>
+            <input required placeholder="Tên bước *" value={editJourneyModal.title} onChange={(e) => setEditJourneyModal({ ...editJourneyModal, title: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea rows={4} placeholder="Mô tả chi tiết" value={editJourneyModal.description} onChange={(e) => setEditJourneyModal({ ...editJourneyModal, description: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#1E5631] text-white font-bold text-sm cursor-pointer">Lưu lên đám mây</button>
+              <button type="button" onClick={() => setEditJourneyModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: THÊM / SỬA VIDEO */}
+      {isAdmin && editVideoModal && (
+        <div onClick={() => setEditVideoModal(null)} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveVideo} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+            <h3 className="font-bold text-lg text-[#14532D]">{editVideoModal.isNew ? 'Thêm Video Dự Án' : 'Chỉnh sửa Video'}</h3>
+            <input required placeholder="Tiêu đề video *" value={editVideoModal.title} onChange={(e) => setEditVideoModal({ ...editVideoModal, title: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <input required placeholder="Link YouTube / Google Drive / MP4 *" value={editVideoModal.url} onChange={(e) => setEditVideoModal({ ...editVideoModal, url: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <textarea rows={2} placeholder="Mô tả video" value={editVideoModal.description} onChange={(e) => setEditVideoModal({ ...editVideoModal, description: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
+            <div className="flex gap-2 pt-2">
+              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-sm cursor-pointer">Lưu video</button>
+              <button type="button" onClick={() => setEditVideoModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* THÔNG BÁO ĐƠN HÀNG MỚI ĐÁM MÂY TỨC THÌ (ADMIN) */}
+      {isAdmin && newOrderAlert && (
+        <div className="fixed top-20 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm bg-[#14532D] text-white rounded-2xl border-2 border-[#FACC15] shadow-2xl p-4 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-xs font-black text-[#FEF08A] leading-snug">
+              🔔 ĐƠN HÀNG MỚI TỪ {newOrderAlert.customer_name} ({newOrderAlert.customer_phone})!
+            </span>
+            <button type="button" onClick={() => setNewOrderAlert(null)} className="text-xs text-emerald-200 shrink-0 cursor-pointer">Đóng</button>
+          </div>
+          <p className="text-xs text-emerald-200 font-mono">Mã đơn: #{newOrderAlert.order_code}</p>
+          <p className="text-xs text-emerald-100">{(newOrderAlert.items || []).map((i) => i.name + ' ×' + i.qty).join(', ')}</p>
+          <p className="font-mono font-extrabold text-[#FACC15]">Tổng COD: {formatVND(newOrderAlert.total_amount)}</p>
+          <button type="button" onClick={() => { setNewOrderAlert(null); setOrdersModalOpen(true); }} className="w-full py-2 rounded-xl bg-[#FACC15] text-[#14532D] text-xs font-extrabold cursor-pointer">
+            Mở chi tiết &amp; Đóng gói ngay
+          </button>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: QUẢN LÝ ĐƠN HÀNG & ĐÓNG GÓI TỨC THÌ */}
+      {isAdmin && ordersModalOpen && (
+        <div onClick={() => setOrdersModalOpen(false)} className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-2 sm:p-4">
+          <div onClick={(e) => e.stopPropagation()} className="bg-[#FFFDF7] rounded-3xl border-2 border-[#16A34A] max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-5 py-4 bg-[#14532D] text-white flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-lg sm:text-xl font-extrabold">📦 Quản lý Đơn hàng &amp; Đóng gói Tức thì</h3>
+                <p className="text-xs text-emerald-100">Đồng bộ đám mây tự động 100% (kiểm tra mỗi 5s) · Tổng {orders.length} đơn · Chờ xác nhận: {pendingOrdersCount}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fetchOrders(false)}
+                  disabled={isSyncingOrders}
+                  className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {isSyncingOrders ? '⏳ Đang đồng bộ...' : '🔄 Đồng bộ'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { exportOrdersCsvStandalone(orders); showToast('Đã xuất danh sách đơn hàng ra file Excel (.CSV)!'); }}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-[#14532D] text-xs font-extrabold cursor-pointer"
+                >
+                  📊 Xuất Excel (.CSV)
+                </button>
+                <button type="button" onClick={() => setOrdersModalOpen(false)} className="px-3 py-1.5 rounded-xl bg-white/15 text-white text-xs font-bold cursor-pointer">Đóng</button>
+              </div>
+            </div>
+
+            <div className="px-5 py-3 bg-[#F0FDF4] border-b border-emerald-200 flex flex-wrap gap-1.5">
+              {['Tất cả', 'Chờ xác nhận', 'Đang giao hàng', 'Đã hoàn thành'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setOrdersFilter(st)}
+                  className={'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' + (ordersFilter === st ? 'bg-[#16A34A] text-white' : 'bg-white text-[#14532D] border border-emerald-200')}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              {orders.filter((o) => ordersFilter === 'Tất cả' || (o.status || 'Chờ xác nhận') === ordersFilter).length === 0 ? (
+                <p className="text-center text-sm text-stone-500 py-10">Chưa có đơn hàng nào trong mục này.</p>
+              ) : (
+                orders
+                  .filter((o) => ordersFilter === 'Tất cả' || (o.status || 'Chờ xác nhận') === ordersFilter)
+                  .map((order) => (
+                    <div key={order.id} className="bg-white rounded-2xl border-2 border-emerald-200 overflow-hidden shadow-sm">
+                      <div className="px-4 py-3 bg-[#F7FDF9] border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <strong className="font-mono text-sm text-[#14532D]">#{order.order_code}</strong>
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">{order.status || 'Chờ xác nhận'}</span>
+                          <span className="font-mono text-stone-500">{formatOrderDateTime(order.created_at)}</span>
+                        </div>
+                        <span className="font-mono text-base font-extrabold text-[#16A34A]">{formatVND(order.total_amount)}</span>
+                      </div>
+
+                      <div className="p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F2] p-3 rounded-xl border border-[#EAE5D9] text-xs sm:text-sm">
+                          <div className="space-y-1">
+                            <p className="font-extrabold text-[#14532D]">{order.customer_name}</p>
+                            <p className="text-stone-700">📍 {order.customer_address}</p>
+                            {order.customer_note && <p className="text-amber-800 italic">📝 Ghi chú: {order.customer_note}</p>}
+                          </div>
+                          <a href={'tel:' + String(order.customer_phone || '').replace(/\\s+/g, '')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16A34A] text-white font-mono text-xs font-bold">
+                            📞 {order.customer_phone} (Gọi ngay)
+                          </a>
+                        </div>
+
+                        <div className="rounded-xl border border-emerald-200 overflow-x-auto">
+                          <table className="w-full text-left text-xs sm:text-sm">
+                            <thead>
+                              <tr className="bg-emerald-50 text-[#14532D] border-b border-emerald-200">
+                                <th className="py-2 px-3 font-bold">Sản phẩm cần đóng gói</th>
+                                <th className="py-2 px-3 font-bold text-center">Số lượng</th>
+                                <th className="py-2 px-3 font-bold text-right">Thành tiền</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-emerald-100">
+                              {(order.items || []).map((it, idx) => (
+                                <tr key={idx}>
+                                  <td className="py-2 px-3 font-bold text-[#14532D]">{it.name} {it.packaging ? <span className="font-normal text-stone-500">({it.packaging})</span> : null}</td>
+                                  <td className="py-2 px-3 text-center"><span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#FEF08A] border border-amber-400 font-mono font-black text-[#14532D]">× {it.qty}</span></td>
+                                  <td className="py-2 px-3 text-right font-mono font-bold">{formatVND(it.subtotal || (it.price * it.qty))}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="bg-orange-50/90 border border-orange-200 rounded-xl p-3 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <a
+                                href={VTP_CREATE_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => handlePushViettelPostStandalone(order)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:from-[#C2410C] hover:to-[#B91C1C] text-white text-xs font-extrabold shadow-xs cursor-pointer"
+                              >
+                                📮 Đẩy đơn sang Viettel Post
+                              </a>
+                              <a
+                                href={'tel:' + VTP_HOTLINE}
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-orange-100 text-orange-900 border border-orange-300 text-xs font-bold"
+                              >
+                                📞 Tổng đài VTP: {VTP_HOTLINE}
+                              </a>
+                            </div>
+                            {order.tracking_code && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-orange-300 text-orange-900 font-mono text-xs font-extrabold">
+                                🚚 {order.shipping_carrier || VTP_CARRIER}: {order.tracking_code}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input
+                              type="text"
+                              value={trackingDrafts[order.id] != null ? trackingDrafts[order.id] : (order.tracking_code || '')}
+                              onChange={(e) => setTrackingDrafts((prev) => ({ ...prev, [order.id]: e.target.value }))}
+                              placeholder="Nhập Mã vận đơn Viettel Post..."
+                              className="flex-1 px-3 py-2 rounded-xl border border-orange-300 bg-white text-xs sm:text-sm font-mono font-semibold text-[#1C2A1E]"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingTrackingId === order.id}
+                              onClick={() => handleSaveTrackingStandalone(order)}
+                              className="px-4 py-2 rounded-xl bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] text-xs font-extrabold cursor-pointer disabled:opacity-60 shrink-0"
+                            >
+                              {savingTrackingId === order.id ? 'Đang lưu...' : '💾 Lưu mã vận đơn'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <div className="flex flex-wrap gap-1.5">
+                            {['Chờ xác nhận', 'Đang giao hàng', 'Đã hoàn thành'].map((st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                onClick={() => { changeStatus(order.id, st); showToast('✅ Đã chuyển đơn #' + order.order_code + ' sang "' + st + '" (Đã gửi thông báo cho khách)'); }}
+                                className={'px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ' + ((order.status || 'Chờ xác nhận') === st ? 'bg-[#14532D] text-white border-[#14532D]' : 'bg-white text-[#14532D] border-emerald-300')}
+                              >
+                                {st === 'Chờ xác nhận' ? '⏳ ' : st === 'Đang giao hàng' ? '🚚 ' : '✅ '}{st}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyOrderSlip(order)}
+                              className="px-3 py-1.5 rounded-xl bg-[#FEF08A] hover:bg-[#FDE047] text-[#14532D] border border-amber-400 text-xs font-extrabold cursor-pointer"
+                            >
+                              {copiedOrderId === order.id ? '✓ Đã copy phiếu!' : '📋 Copy phiếu gửi hàng'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { removeOrder(order.id); showToast('Đã xóa đơn #' + order.order_code); }}
+                              className="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: CẤU HÌNH ĐỒNG BỘ SUPABASE & HOTLINE */}
+      {isAdmin && supabaseModalOpen && (
+        <div onClick={() => setSupabaseModalOpen(false)} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+            <h3 className="font-bold text-lg text-[#14532D]">Đồng bộ Supabase Realtime &amp; Hotline</h3>
+            <p className="text-xs text-stone-600">Đã cấu hình sẵn kết nối bảng <code>site_content</code> (id = <code>main_config</code>) và <code>orders</code> để đồng bộ tức thì trên toàn quốc.</p>
+            <label className="block text-xs font-bold text-[#14532D]">
+              Số Hotline hiển thị toàn trang:
+              <input placeholder="0817822301" value={hotline} onChange={(e) => setHotline(e.target.value)} className="mt-1 w-full p-2.5 rounded-xl border text-sm font-mono" />
+            </label>
+            <label className="block text-xs font-bold text-[#14532D]">
+              Supabase Project URL:
+              <input placeholder="https://xxxx.supabase.co" value={supabaseConfig.url} onChange={(e) => setSupabaseConfig({ ...supabaseConfig, url: normalizeSupabaseUrlStandalone(e.target.value) })} className="mt-1 w-full p-2.5 rounded-xl border text-sm font-mono" />
+            </label>
+            <label className="block text-xs font-bold text-[#14532D]">
+              Supabase Publishable / Anon Key:
+              <input placeholder="sb_publishable_..." value={supabaseConfig.anonKey} onChange={(e) => setSupabaseConfig({ ...supabaseConfig, anonKey: e.target.value.trim() })} className="mt-1 w-full p-2.5 rounded-xl border text-sm font-mono" />
+            </label>
+            <button
+              type="button"
+              onClick={async () => {
+                setSupabaseModalOpen(false);
+                await persistSiteContentToCloud({ hotline: hotline.trim() || '0817822301' }, true);
+              }}
+              className="w-full py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-sm cursor-pointer"
+            >
+              Lưu &amp; Đồng bộ lên đám mây
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* THÔNG BÁO REALTIME CHO KHÁCH HÀNG KHI ADMIN ĐỔI TRẠNG THÁI / CẬP NHẬT MÃ VTP */}
+      {customerNotice && (
+        <div className="fixed bottom-4 left-4 sm:left-auto sm:right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-gradient-to-r from-lime-600 to-emerald-700 text-white p-4 rounded-2xl shadow-2xl border-2 border-amber-300">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="font-extrabold text-xs sm:text-sm text-amber-200">🔔 CẬP NHẬT ĐƠN HÀNG HẠT LÀNH</p>
+              <p className="text-sm mt-1 leading-snug">
+                Đơn <span className="font-mono font-bold underline">#{customerNotice.orderCode}</span> đã chuyển sang:{' '}
+                <span className="inline-block bg-white text-emerald-900 font-extrabold px-2 py-0.5 rounded-full text-xs mt-0.5">{customerNotice.statusLabel}</span>
+              </p>
+              {customerNotice.trackingCode && (
+                <p className="text-xs mt-1.5 bg-emerald-950/40 px-2.5 py-1.5 rounded-lg">
+                  📦 Mã vận đơn Viettel Post: <strong className="font-mono text-amber-300">{customerNotice.trackingCode}</strong>
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomerNotice(null);
+                  setOrderLookupOpen(true);
+                  setLookupSearched(true);
+                  fetchOrders(false);
+                }}
+                className="mt-2.5 bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold text-xs px-3.5 py-1.5 rounded-xl shadow cursor-pointer"
+              >
+                Xem chi tiết đơn hàng →
+              </button>
+            </div>
+            <button type="button" onClick={() => setCustomerNotice(null)} className="text-white/85 hover:text-white font-bold text-lg leading-none cursor-pointer px-1">×</button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL TRA CỨU HÀNH TRÌNH ĐƠN HÀNG DÀNH CHO KHÁCH HÀNG */}
+      {orderLookupOpen && (() => {
+        const cleanQ = String(lookupQuery || '').trim();
+        const qLower = cleanQ.toLowerCase();
+        const qDigits = cleanQ.replace(/[\\s.-]+/g, '');
+        const lookupMatches = cleanQ
+          ? orders.filter((o) => {
+              const pDigits = String(o.customer_phone || o.phone || '').replace(/[\\s.-]+/g, '');
+              const codeLower = String(o.order_code || o.id || '').toLowerCase();
+              return (qDigits && pDigits && (pDigits.includes(qDigits) || qDigits.includes(pDigits))) || codeLower.includes(qLower);
+            })
+          : [];
+        const getStep = (raw) => {
+          const s = String(raw || '').toLowerCase();
+          if (s.includes('hủy') || s === 'cancelled') return { step: 0, label: 'Đã hủy', icon: '❌', badge: 'bg-rose-100 text-rose-800 border-rose-200' };
+          if (s.includes('hoàn thành') || s.includes('đã giao') || s === 'delivered' || s === 'completed') return { step: 3, label: 'Đã hoàn thành', icon: '✅', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+          if (s.includes('giao hàng') || s === 'shipping') return { step: 2, label: 'Đang giao hàng', icon: '🚚', badge: 'bg-blue-100 text-blue-800 border-blue-200' };
+          return { step: 1, label: 'Chờ xác nhận', icon: '⏳', badge: 'bg-amber-100 text-amber-800 border-amber-200' };
+        };
+        return (
+          <div onClick={() => setOrderLookupOpen(false)} className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4">
+            <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border-2 border-lime-400">
+              <div className="bg-gradient-to-r from-emerald-800 to-lime-700 text-white p-5 flex items-center justify-between gap-3 shrink-0">
+                <div>
+                  <h3 className="text-lg font-extrabold">🔍 Tra Cứu Hành Trình Đơn Hàng</h3>
+                  <p className="text-xs text-lime-100 mt-0.5">Hạt Lành Tràng Xá · Cập nhật trực tiếp từ Viettel Post</p>
+                </div>
+                <button type="button" onClick={() => setOrderLookupOpen(false)} className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold cursor-pointer">✕</button>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = lookupQuery.trim();
+                  if (!q) return;
+                  setLookupSearched(true);
+                  if (/^\\d{9,11}$/.test(q.replace(/[\\s.-]+/g, ''))) {
+                    try {
+                      localStorage.setItem('hatlanh_customer_phone', q);
+                      localStorage.setItem('hlt_customer_phone', q);
+                    } catch (err) {}
+                  }
+                  fetchOrders(false);
+                }}
+                className="p-4 bg-lime-50/70 border-b border-lime-200 flex gap-2 shrink-0"
+              >
+                <input
+                  type="text"
+                  value={lookupQuery}
+                  onChange={(e) => setLookupQuery(e.target.value)}
+                  placeholder={'Nhập SĐT hoặc Mã đơn (VD: ' + phoneDisplay + ')...'}
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-emerald-300 bg-white text-sm text-[#14532D]"
+                />
+                <button type="submit" className="bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold px-5 py-2.5 rounded-xl text-sm cursor-pointer shrink-0">Tra cứu</button>
+              </form>
+              <div className="p-4 overflow-y-auto space-y-4 flex-1">
+                {lookupSearched && cleanQ && lookupMatches.length === 0 && (
+                  <div className="text-center py-8 text-gray-500 text-sm">
+                    Không tìm thấy đơn hàng nào khớp với <strong>"{cleanQ}"</strong>.
+                  </div>
+                )}
+                {lookupMatches.map((o) => {
+                  const st = getStep(o.status);
+                  return (
+                    <div key={o.id} className="border-2 border-emerald-100 rounded-2xl p-4 bg-white shadow-xs space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-2">
+                        <div>
+                          <span className="font-mono font-extrabold text-emerald-800">#{o.order_code}</span>
+                          <span className="text-xs text-gray-400 ml-2">{new Date(o.created_at).toLocaleString('vi-VN')}</span>
+                        </div>
+                        <span className={'px-3 py-1 rounded-full text-xs font-bold border ' + st.badge}>{st.icon} {st.label}</span>
+                      </div>
+                      {st.step === 0 ? (
+                        <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 text-center">❌ Đơn hàng đã hủy</div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-1.5 text-center text-xs pt-1">
+                          <div className={'p-2 rounded-lg font-bold ' + (st.step >= 1 ? 'bg-lime-100 text-emerald-900 border border-lime-400' : 'bg-gray-100 text-gray-400')}>1. Đã nhận đơn</div>
+                          <div className={'p-2 rounded-lg font-bold ' + (st.step >= 2 ? 'bg-blue-100 text-blue-900 border border-blue-400' : 'bg-gray-100 text-gray-400')}>2. Giao Viettel Post</div>
+                          <div className={'p-2 rounded-lg font-bold ' + (st.step >= 3 ? 'bg-emerald-100 text-emerald-900 border border-emerald-400' : 'bg-gray-100 text-gray-400')}>3. Đã hoàn thành</div>
+                        </div>
+                      )}
+                      {o.tracking_code && (
+                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs">
+                            <span className="text-amber-800 block">Mã vận đơn {o.shipping_carrier || VTP_CARRIER}:</span>
+                            <strong className="font-mono text-sm text-emerald-900 tracking-wider select-all">{o.tracking_code}</strong>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCustomerTrackingStandalone(o.id, o.tracking_code)}
+                              className="bg-white border border-amber-300 text-amber-900 text-xs font-bold px-2.5 py-1.5 rounded-lg hover:bg-amber-100 cursor-pointer"
+                            >
+                              {copiedTrackingId === o.id ? '✓ Đã copy' : '📋 Copy mã'}
+                            </button>
+                            <a
+                              href={VTP_TRACK_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => { copyTextSafe(o.tracking_code); showToast('Đã copy mã ' + o.tracking_code + ' — dán vào trang tra cứu Viettel Post!'); }}
+                              className="bg-red-600 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg hover:bg-red-700"
+                            >
+                              Tra cứu VTP ↗
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                      <div className="text-xs text-gray-600 space-y-1">
+                        <p><strong>Người nhận:</strong> {o.customer_name} - {o.customer_phone}</p>
+                        <p><strong>Địa chỉ:</strong> {o.customer_address || 'Nhận tại quầy'}</p>
+                        <p><strong>Sản phẩm:</strong> {summarizeOrderItemsStandalone(o)}</p>
+                        <p className="text-right font-mono font-extrabold text-emerald-700 text-sm pt-1">Tổng thanh toán: {formatVND(o.total_amount)}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* TOAST THÔNG BÁO */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 bg-[#14532D] text-white px-4 py-3 rounded-xl shadow-xl border border-[#22C55E] text-xs font-bold max-w-sm">
+          {toast}
+        </div>
+      )}
+      </div>
+    </div>
+  );
+}
+
+class StandaloneErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: (error && error.message) || 'Lỗi hiển thị giao diện.' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#ECFDF5] text-[#14532D] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-emerald-200 shadow-lg p-6 text-center space-y-3">
+            <h2 className="font-bold text-lg text-[#14532D]">Hạt Lành Tràng Xá</h2>
+            <p className="text-xs text-stone-600">{this.state.message}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+            >
+              Tải lại trang
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const rootEl = document.getElementById('root');
+if (rootEl) {
+  window.__HLTX_MOUNTED__ = true;
+  ReactDOM.createRoot(rootEl).render(
+    <StandaloneErrorBoundary>
+      <App />
+    </StandaloneErrorBoundary>
+  );
+}
+`;
+}
+
+export async function exportStandaloneHtml({
+  products,
+  batches,
+}: StandaloneExportInput): Promise<void> {
+  // Nhúng toàn bộ ảnh sản phẩm, thành viên, minh chứng & ảnh thương hiệu thành Base64 Data URL để file HTML chạy độc lập 100%
+  const embeddedProducts = await Promise.all(
+    products.map(async (p) => ({
+      ...p,
+      imageUrl: await imageUrlToDataUrl(p.imageUrl, 800),
+    }))
+  );
+
+  const roastingImage = await imageUrlToDataUrl(BRAND_IMAGES.roasting, 900);
+  const pageBackgroundImage = await imageUrlToDataUrl(
+    '/assets/aistudio/Gemini_Generated_Image__22__b0fe5563.png',
+    1600
+  );
+
+  const savedCustomLogo = localStorage.getItem('hl_trang_xa_official_logo_v3');
+  const brandLogo =
+    savedCustomLogo && savedCustomLogo.startsWith('data:image/')
+      ? savedCustomLogo
+      : OFFICIAL_BRAND_LOGO_DATA_URL;
+
+  const rawMembers = readJsonLocalStorage<Array<Record<string, unknown>>>(
+    'hltx_seed_sower_members_v1',
+    DEFAULT_STANDALONE_MEMBERS
+  );
+  const members = await Promise.all(
+    rawMembers.map(async (m) => ({
+      ...m,
+      photoUrl:
+        typeof m.photoUrl === 'string' && m.photoUrl
+          ? await imageUrlToDataUrl(m.photoUrl, 800)
+          : '',
+    }))
+  );
+
+  const rawEvidences = readJsonLocalStorage<Array<Record<string, unknown>>>(
+    'hltx_admin_evidence_photos_v1',
+    []
+  );
+  const evidences = await Promise.all(
+    rawEvidences.map(async (ev) => ({
+      ...ev,
+      imageUrl:
+        typeof ev.imageUrl === 'string' && ev.imageUrl
+          ? await imageUrlToDataUrl(ev.imageUrl, 900)
+          : '',
+    }))
+  );
+
+  const linkQrEvidences = readJsonLocalStorage(
+    'hatlanh_link_qr_evidences_v1',
+    DEFAULT_STANDALONE_LINK_QR
+  );
+  const videos = readJsonLocalStorage(
+    'hatlanh_videos_metadata_v1',
+    DEFAULT_STANDALONE_VIDEOS
+  );
+  const circularItems = readJsonLocalStorage(
+    'hatlanh_circular_items_v1',
+    DEFAULT_STANDALONE_CIRCULAR
+  );
+  const impactItems = readJsonLocalStorage(
+    'hatlanh_impact_items_v1',
+    DEFAULT_STANDALONE_IMPACT
+  );
+  const messages = readJsonLocalStorage(
+    'hltx_project_messages_v1',
+    DEFAULT_STANDALONE_MESSAGES
+  );
+  const orders = readJsonLocalStorage(
+    'hltx_orders_backup_v1',
+    readJsonLocalStorage('hltx_orders_v1', [])
+  );
+  const seedStories = readJsonLocalStorage('hltx_seed_stories_v1', []);
+  const startupJourney = readJsonLocalStorage('hltx_startup_journey_v1', []);
+  const savedHotline = localStorage.getItem('hltx_hotline_v1') || CONTACT_PHONE;
+  const savedSupabase = readJsonLocalStorage('hltx_supabase_sync_cfg_v1', {
+    url: DEFAULT_SUPABASE_URL,
+    anonKey: DEFAULT_SUPABASE_ANON_KEY,
+  });
+  const supabaseConfig = {
+    url: normalizeSupabaseProjectUrl(savedSupabase.url || DEFAULT_SUPABASE_URL),
+    anonKey: (savedSupabase.anonKey || '').trim() || DEFAULT_SUPABASE_ANON_KEY,
+  };
+
+  const payload: BakedDataPayload = {
+    exportedAt: new Date().toISOString(),
+    contactPhone: savedHotline,
+    schoolOrigin: SCHOOL_ORIGIN,
+    brandLogo,
+    roastingImage,
+    pageBackgroundImage,
+    products: embeddedProducts,
+    batches,
+    seedStories,
+    startupJourney,
+    members,
+    evidences,
+    linkQrEvidences,
+    videos,
+    circularItems,
+    impactItems,
+    messages,
+    orders,
+    supabaseConfig,
+  };
+
+  const safeBakedJson = escapeJsonForScriptTag(payload);
+  const appBabelCode = getStandaloneAppBabelSource();
+
+  const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Hạt Lành Tràng Xá — Gieo Giá Trị Vàng</title>
+  <meta name="description" content="Nông sản sạch từ đất lành Tràng Xá, Thái Nguyên: Muối vừng lạc đỏ 500g, Kẹo lạc, Bột ngũ cốc 500g và Sữa hạt." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.9/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <style id="hltx-core-style">
+    html, body { max-width: 100%; overflow-x: clip; scroll-behavior: smooth; }
+    @media (max-width: 640px) { input, select, textarea { font-size: 16px; } }
+  </style>
+</head>
+<body class="bg-[#ECFDF5] text-[#14532D] antialiased">
+  <div id="root">
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif;color:#14532D;padding:24px;text-align:center;">
+      <div>
+        <div style="font-size:20px;font-weight:800;letter-spacing:0.02em;">HẠT LÀNH TRÀNG XÁ</div>
+        <div style="font-size:13px;opacity:0.75;margin-top:6px;">Đang khởi tạo gian hàng nông sản sạch...</div>
+      </div>
+    </div>
+  </div>
+  <script id="hltx-baked-data" type="application/json">${safeBakedJson}</script>
+  <script id="hltx-app-source" type="text/babel" data-presets="react">${appBabelCode}</script>
+  <script id="hltx-boot-guard">
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        if (!window.__HLTX_MOUNTED__ && window.Babel && typeof window.Babel.transformScriptTags === 'function') {
+          try { window.Babel.transformScriptTags(); } catch (e) {}
+        }
+      }, 1200);
+    });
+  </script>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const blobUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = blobUrl;
+  anchor.download = 'index.html';
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+}

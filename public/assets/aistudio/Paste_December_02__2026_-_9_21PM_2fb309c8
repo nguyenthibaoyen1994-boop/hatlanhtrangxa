@@ -1,0 +1,694 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Camera,
+  ImagePlus,
+  Trash2,
+  Edit3,
+  X,
+  Lock,
+  Sparkles,
+  CheckCircle2,
+  ZoomIn,
+  Calendar,
+  Tag
+} from 'lucide-react';
+
+const EVIDENCE_STORAGE_KEY = 'hltx_project_evidence_v1';
+
+const EVIDENCE_CATEGORIES = [
+  'Tất cả',
+  'Vùng nguyên liệu & Thu hoạch',
+  'Quy trình chế biến & Rang sấy',
+  'Đóng gói & Tem QR',
+  'Trải nghiệm khách hàng & Phản hồi',
+  'Hoạt động dự án & Thuyết trình'
+];
+
+const INITIAL_EVIDENCES = [
+  {
+    id: 'ev-1',
+    title: 'Tuyển chọn hạt lạc đỏ & vừng vàng tại Tràng Xá',
+    category: 'Vùng nguyên liệu & Thu hoạch',
+    date: '28/11/2026',
+    caption:
+      'Hạt lạc đỏ nhân chắc và vừng vàng quê được phơi nắng tự nhiên, sàng lọc kỹ trước khi đưa vào mẻ rang.',
+    imageUrl: ''
+  },
+  {
+    id: 'ev-2',
+    title: 'Trải nghiệm thực tế sản phẩm Muối Vừng Ngũ Cốc 500g',
+    category: 'Trải nghiệm khách hàng & Phản hồi',
+    date: '01/12/2026',
+    caption:
+      'Khách hàng và thầy cô dùng thử trực tiếp, đánh giá cao độ giòn bùi tự nhiên và tem truy xuất nguồn gốc QR.',
+    imageUrl: ''
+  }
+];
+
+// Hàm tự động nén nhẹ ảnh khi tải nhiều ảnh để tránh tràn bộ nhớ localStorage
+const compressImageToDataUrl = (file, maxWidth = 1100, quality = 0.8) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = String(event.target?.result || '');
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+export function ProjectEvidenceSection({
+  isAuthenticated,
+  showToast = () => {}
+}) {
+  const [evidences, setEvidences] = useState(() => {
+    try {
+      const saved = localStorage.getItem(EVIDENCE_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : INITIAL_EVIDENCES;
+    } catch {
+      return INITIAL_EVIDENCES;
+    }
+  });
+
+  const [selectedCategory, setSelectedCategory] = useState('Tất cả');
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingEvidence, setEditingEvidence] = useState(null);
+  const [lightboxItem, setLightboxItem] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
+
+  // Form thêm nhiều ảnh minh chứng cùng lúc
+  const [batchForm, setBatchForm] = useState({
+    category: 'Trải nghiệm khách hàng & Phản hồi',
+    date: new Date().toLocaleDateString('vi-VN'),
+    defaultTitle: '',
+    caption: '',
+    imageUrls: []
+  });
+  const [urlInput, setUrlInput] = useState('');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EVIDENCE_STORAGE_KEY, JSON.stringify(evidences));
+    } catch {
+      showToast('Bộ nhớ trình duyệt gần đầy, hãy dùng ảnh dung lượng vừa phải.');
+    }
+  }, [evidences]);
+
+  const filteredEvidences =
+    selectedCategory === 'Tất cả'
+      ? evidences
+      : evidences.filter((item) => item.category === selectedCategory);
+
+  // Chọn nhiều file ảnh minh chứng cùng một lúc
+  const handleSelectMultipleFiles = async (fileList) => {
+    if (!isAuthenticated || !fileList || fileList.length === 0) return;
+    setIsUploading(true);
+    try {
+      const files = Array.from(fileList);
+      const compressedList = await Promise.all(
+        files.map((file) => compressImageToDataUrl(file))
+      );
+      setBatchForm((prev) => ({
+        ...prev,
+        imageUrls: [...prev.imageUrls, ...compressedList]
+      }));
+      showToast(`Đã tải lên ${compressedList.length} ảnh minh chứng!`);
+    } catch {
+      showToast('Có lỗi khi đọc file ảnh, vui lòng thử lại.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  // Thêm link ảnh URL vào danh sách chuẩn bị lưu
+  const handleAddUrlToBatch = () => {
+    const clean = urlInput.trim();
+    if (!clean) return;
+    setBatchForm((prev) => ({
+      ...prev,
+      imageUrls: [...prev.imageUrls, clean]
+    }));
+    setUrlInput('');
+  };
+
+  const handleRemovePreviewImage = (idx) => {
+    setBatchForm((prev) => ({
+      ...prev,
+      imageUrls: prev.imageUrls.filter((_, i) => i !== idx)
+    }));
+  };
+
+  // Lưu toàn bộ các ảnh minh chứng vừa thêm
+  const handleSaveBatchEvidence = (e) => {
+    e.preventDefault();
+    if (!isAuthenticated) return;
+
+    if (batchForm.imageUrls.length === 0) {
+      showToast('Vui lòng chọn ít nhất 1 ảnh minh chứng!');
+      return;
+    }
+
+    const baseTitle =
+      batchForm.defaultTitle.trim() || 'Minh chứng thực tế Hạt Lành Tràng Xá';
+
+    const newItems = batchForm.imageUrls.map((imgUrl, index) => ({
+      id: `ev-${Date.now()}-${index}`,
+      title:
+        batchForm.imageUrls.length > 1
+          ? `${baseTitle} (${index + 1})`
+          : baseTitle,
+      category: batchForm.category,
+      date: batchForm.date || new Date().toLocaleDateString('vi-VN'),
+      caption:
+        batchForm.caption.trim() ||
+        'Hình ảnh ghi nhận thực tế quá trình triển khai và trải nghiệm sản phẩm Hạt Lành Tràng Xá.',
+      imageUrl: imgUrl
+    }));
+
+    setEvidences((prev) => [...newItems, ...prev]);
+    setBatchForm({
+      category: 'Trải nghiệm khách hàng & Phản hồi',
+      date: new Date().toLocaleDateString('vi-VN'),
+      defaultTitle: '',
+      caption: '',
+      imageUrls: []
+    });
+    setIsAddModalOpen(false);
+    showToast(`Đã đăng ${newItems.length} ảnh minh chứng dự án!`);
+  };
+
+  const handleSaveEditedEvidence = (e) => {
+    e.preventDefault();
+    if (!isAuthenticated || !editingEvidence) return;
+    setEvidences((prev) =>
+      prev.map((item) =>
+        item.id === editingEvidence.id ? editingEvidence : item
+      )
+    );
+    setEditingEvidence(null);
+    showToast('Đã cập nhật thông tin minh chứng!');
+  };
+
+  const handleDeleteEvidence = (id, title) => {
+    if (!isAuthenticated) return;
+    if (window.confirm(`Xóa ảnh minh chứng "${title}"?`)) {
+      setEvidences((prev) => prev.filter((item) => item.id !== id));
+      if (lightboxItem?.id === id) setLightboxItem(null);
+      showToast('Đã xóa ảnh minh chứng.');
+    }
+  };
+
+  return (
+    <section
+      id="minh-chung-du-an"
+      className="bg-white rounded-3xl p-6 sm:p-8 border-2 border-emerald-400/60 shadow-sm space-y-6"
+    >
+      {/* TIÊU ĐỀ CHÍNH ĐÚNG TÊN BẠN YÊU CẦU */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-emerald-100 pb-5">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-extrabold tracking-wider uppercase">
+            <Sparkles className="w-3.5 h-3.5 text-[#16A34A]" />
+            <span>THƯ VIỆN HÌNH ẢNH THỰC TẾ ({evidences.length} MINH CHỨNG)</span>
+          </div>
+
+          <h3 className="text-xl sm:text-2xl lg:text-3xl font-black text-[#14532D] leading-snug">
+            MINH CHỨNG DỰ ÁN -{' '}
+            <span className="text-[#16A34A]">
+              MỘT LỜI NÓI KHÔNG BẰNG MỘT LẦN TRẢI NGHIỆM TUYỆT VỜI
+            </span>
+          </h3>
+
+          <p className="text-xs sm:text-sm text-[#1E2E20]">
+            Ghi lại chân thực từng công đoạn từ vùng nguyên liệu Tràng Xá, mẻ rang thủ công đến cảm nhận hài lòng của người trải nghiệm.
+          </p>
+        </div>
+
+        {/* NÚT THÊM NHIỀU ẢNH MINH CHỨNG (CHỈ HIỆN KHI ADMIN ĐĂNG NHẬP) */}
+        {isAuthenticated && (
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="inline-flex items-center gap-2 bg-[#16A34A] hover:bg-[#15803D] text-white font-extrabold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-md shrink-0 transition"
+          >
+            <ImagePlus className="w-4 h-4" />
+            <span>+ Thêm nhiều ảnh minh chứng</span>
+          </button>
+        )}
+      </div>
+
+      {/* BỘ LỌC NHÓM MINH CHỨNG */}
+      <div className="flex flex-wrap gap-1.5">
+        {EVIDENCE_CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setSelectedCategory(cat)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+              selectedCategory === cat
+                ? 'bg-[#16A34A] text-white shadow-2xs'
+                : 'bg-[#F0FDF4] text-[#14532D] border border-emerald-300 hover:bg-[#DCFCE7]'
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      {/* LƯỚI HIỂN THỊ CÁC ẢNH MINH CHỨNG */}
+      {filteredEvidences.length === 0 ? (
+        <div className="text-center py-12 bg-[#F0FDF4] rounded-2xl border border-dashed border-emerald-300">
+          <Camera className="w-10 h-10 text-[#16A34A] mx-auto mb-2" />
+          <p className="text-sm font-bold text-[#14532D]">
+            Chưa có ảnh minh chứng nào trong mục này.
+          </p>
+        </div>
+      ) : (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredEvidences.map((item) => (
+            <article
+              key={item.id}
+              className="group bg-[#F0FDF4] rounded-3xl border border-emerald-300/80 overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col justify-between"
+            >
+              <div>
+                {/* KHUNG ẢNH MINH CHỨNG */}
+                <div className="relative h-56 w-full bg-[#DCFCE7] overflow-hidden">
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      onClick={() => setLightboxItem(item)}
+                      className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-center px-4">
+                      <Camera className="w-9 h-9 text-[#16A34A] mb-1.5" />
+                      <p className="text-xs font-bold text-[#14532D]">
+                        Khung ảnh minh chứng dự án
+                      </p>
+                      <p className="text-[11px] text-[#16A34A]">
+                        {isAuthenticated
+                          ? 'Bấm "Sửa" hoặc "+ Thêm nhiều ảnh minh chứng" để tải ảnh thực tế'
+                          : 'Hình ảnh thực tế Hạt Lành Tràng Xá'}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* NÚT PHÓNG TO */}
+                  {item.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxItem(item)}
+                      title="Xem ảnh lớn"
+                      className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-black/55 hover:bg-black/75 text-white backdrop-blur-xs transition"
+                    >
+                      <ZoomIn className="w-4 h-4" />
+                    </button>
+                  )}
+
+                  {/* NÚT SỬA / XÓA CHO ADMIN */}
+                  {isAuthenticated && (
+                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingEvidence({ ...item })}
+                        title="Sửa chú thích & ảnh"
+                        className="p-2 rounded-xl bg-white/95 hover:bg-white text-[#14532D] shadow-sm border border-emerald-300"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteEvidence(item.id, item.title)}
+                        title="Xóa ảnh minh chứng"
+                        className="p-2 rounded-xl bg-white/95 hover:bg-rose-100 text-rose-700 shadow-sm border border-rose-200"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* NỘI DUNG MÔ TẢ MINH CHỨNG */}
+                <div className="p-5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1 font-extrabold px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D]">
+                      <Tag className="w-3 h-3" />
+                      {item.category}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#16A34A]">
+                      <Calendar className="w-3 h-3" />
+                      {item.date}
+                    </span>
+                  </div>
+
+                  <h4 className="font-extrabold text-base text-[#14532D] leading-snug">
+                    {item.title}
+                  </h4>
+
+                  <p className="text-xs sm:text-sm text-[#1E2E20] leading-relaxed">
+                    {item.caption}
+                  </p>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* MODAL THÊM NHIỀU ẢNH MINH CHỨNG CÙNG LÚC (CHỈ ADMIN) */}
+      {isAuthenticated && isAddModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSaveBatchEvidence}
+            className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 text-sm my-auto border border-emerald-300"
+          >
+            <div className="flex items-center justify-between border-b border-emerald-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 text-[#16A34A]" />
+                <h4 className="font-extrabold text-base text-[#14532D]">
+                  Thêm Nhiều Ảnh Minh Chứng Dự Án
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="p-1.5 rounded-xl bg-emerald-50 text-[#14532D]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* CHỌN NHIỀU FILE ẢNH TỪ THIẾT BỊ */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-[#14532D]">
+                1. Chọn nhiều ảnh từ máy tính / điện thoại cùng lúc *
+              </label>
+              <label className="cursor-pointer flex flex-col items-center justify-center gap-1.5 p-5 rounded-2xl border-2 border-dashed border-[#22C55E] bg-[#F0FDF4] hover:bg-[#DCFCE7] transition text-center">
+                <ImagePlus className="w-7 h-7 text-[#16A34A]" />
+                <span className="font-extrabold text-sm text-[#14532D]">
+                  {isUploading
+                    ? 'Đang xử lý ảnh...'
+                    : 'Bấm vào đây để chọn nhiều ảnh minh chứng (JPG, PNG, WEBP)'}
+                </span>
+                <span className="text-xs text-[#16A34A]">
+                  Có thể bôi đen chọn 5 - 20 ảnh một lần tải lên
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handleSelectMultipleFiles(e.target.files)}
+                />
+              </label>
+
+              {/* HOẶC DÁN LINK ẢNH */}
+              <div className="flex gap-2 pt-1">
+                <input
+                  type="text"
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  placeholder="Hoặc dán đường dẫn ảnh (URL) rồi bấm Thêm link..."
+                  className="flex-1 px-3 py-2 rounded-xl border border-emerald-300 text-xs outline-none focus:border-[#16A34A]"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddUrlToBatch}
+                  className="px-3.5 py-2 rounded-xl bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#14532D] font-bold text-xs shrink-0"
+                >
+                  + Thêm link
+                </button>
+              </div>
+            </div>
+
+            {/* XEM TRƯỚC CÁC ẢNH ĐÃ CHỌN */}
+            {batchForm.imageUrls.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-[#15803D]">
+                  Đã chọn {batchForm.imageUrls.length} ảnh minh chứng:
+                </p>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-44 overflow-y-auto p-2 bg-[#F0FDF4] rounded-2xl border border-emerald-200">
+                  {batchForm.imageUrls.map((src, idx) => (
+                    <div
+                      key={idx}
+                      className="relative h-20 rounded-xl overflow-hidden border border-emerald-300 bg-white"
+                    >
+                      <img
+                        src={src}
+                        alt={`Preview ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePreviewImage(idx)}
+                        className="absolute top-1 right-1 p-1 rounded-full bg-rose-600 text-white"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* THÔNG TIN CHÚ THÍCH CHUNG CHO LOẠT ẢNH */}
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-[#14532D] mb-1">
+                  Nhóm minh chứng
+                </label>
+                <select
+                  value={batchForm.category}
+                  onChange={(e) =>
+                    setBatchForm({ ...batchForm, category: e.target.value })
+                  }
+                  className="w-full p-2.5 rounded-xl border border-emerald-300 text-xs font-semibold"
+                >
+                  {EVIDENCE_CATEGORIES.filter((c) => c !== 'Tất cả').map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#14532D] mb-1">
+                  Ngày ghi nhận
+                </label>
+                <input
+                  type="text"
+                  value={batchForm.date}
+                  onChange={(e) =>
+                    setBatchForm({ ...batchForm, date: e.target.value })
+                  }
+                  className="w-full p-2.5 rounded-xl border border-emerald-300 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#14532D] mb-1">
+                Tiêu đề đợt minh chứng *
+              </label>
+              <input
+                required
+                placeholder="VD: Buổi trải nghiệm Muối Vừng Ngũ Cốc tại trường"
+                value={batchForm.defaultTitle}
+                onChange={(e) =>
+                  setBatchForm({ ...batchForm, defaultTitle: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-300"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#14532D] mb-1">
+                Mô tả / Cảm nhận thực tế
+              </label>
+              <textarea
+                rows="2"
+                placeholder="VD: Một lời nói không bằng một lần trải nghiệm tuyệt vời - khách hàng phản hồi tích cực về hương vị..."
+                value={batchForm.caption}
+                onChange={(e) =>
+                  setBatchForm({ ...batchForm, caption: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-300"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isUploading}
+              className="w-full inline-flex items-center justify-center gap-2 bg-[#16A34A] hover:bg-[#15803D] disabled:bg-stone-300 text-white font-extrabold py-3 rounded-xl text-sm transition"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                Đăng {batchForm.imageUrls.length || ''} Ảnh Minh Chứng Lên Trang
+              </span>
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL SỬA TỪNG MINH CHỨNG (CHỈ ADMIN) */}
+      {isAuthenticated && editingEvidence && (
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveEditedEvidence}
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-3 text-sm border border-emerald-300"
+          >
+            <div className="flex items-center justify-between border-b border-emerald-100 pb-3">
+              <h4 className="font-extrabold text-base text-[#14532D]">
+                Chỉnh Sửa Minh Chứng
+              </h4>
+              <button type="button" onClick={() => setEditingEvidence(null)}>
+                <X className="w-5 h-5 text-stone-400" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#14532D] mb-1">
+                Thay ảnh minh chứng mới
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    const url = await compressImageToDataUrl(file);
+                    setEditingEvidence((prev) =>
+                      prev ? { ...prev, imageUrl: url } : prev
+                    );
+                  }
+                }}
+                className="w-full text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#14532D] mb-1">
+                Tiêu đề *
+              </label>
+              <input
+                required
+                value={editingEvidence.title}
+                onChange={(e) =>
+                  setEditingEvidence({
+                    ...editingEvidence,
+                    title: e.target.value
+                  })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-300"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={editingEvidence.category}
+                onChange={(e) =>
+                  setEditingEvidence({
+                    ...editingEvidence,
+                    category: e.target.value
+                  })
+                }
+                className="w-full p-2 rounded-xl border border-emerald-300 text-xs"
+              >
+                {EVIDENCE_CATEGORIES.filter((c) => c !== 'Tất cả').map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={editingEvidence.date}
+                onChange={(e) =>
+                  setEditingEvidence({
+                    ...editingEvidence,
+                    date: e.target.value
+                  })
+                }
+                className="w-full p-2 rounded-xl border border-emerald-300 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#14532D] mb-1">
+                Mô tả chi tiết
+              </label>
+              <textarea
+                rows="3"
+                value={editingEvidence.caption}
+                onChange={(e) =>
+                  setEditingEvidence({
+                    ...editingEvidence,
+                    caption: e.target.value
+                  })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-300"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-[#16A34A] hover:bg-[#15803D] text-white font-bold py-2.5 rounded-xl"
+            >
+              Lưu thay đổi
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* LIGHTBOX PHÓNG TO ẢNH MINH CHỨNG */}
+      {lightboxItem && (
+        <div
+          onClick={() => setLightboxItem(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl"
+          >
+            <div className="relative bg-black max-h-[70vh] flex items-center justify-center">
+              <img
+                src={lightboxItem.imageUrl}
+                alt={lightboxItem.title}
+                className="max-h-[70vh] w-auto object-contain"
+              />
+              <button
+                type="button"
+                onClick={() => setLightboxItem(null)}
+                className="absolute top-3 right-3 p-2 rounded-full bg-white/90 text-stone-900"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-1">
+              <div className="flex items-center justify-between text-xs text-[#16A34A] font-bold">
+                <span>{lightboxItem.category}</span>
+                <span>{lightboxItem.date}</span>
+              </div>
+              <h4 className="font-extrabold text-lg text-[#14532D]">
+                {lightboxItem.title}
+              </h4>
+              <p className="text-sm text-[#1E2E20]">{lightboxItem.caption}</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default ProjectEvidenceSection;

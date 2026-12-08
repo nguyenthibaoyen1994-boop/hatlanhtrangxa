@@ -1,0 +1,566 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, BookOpen, Edit3, Plus, Trash2, X } from 'lucide-react';
+import {
+  CLOUD_SAVED_TOAST,
+  getCachedSiteContent,
+  SITE_CONTENT_UPDATED_EVENT,
+  SiteContentData,
+  upsertSiteContentPatch,
+} from '../../services/siteContentService';
+import { ProductCategory, SeedStory } from '../../types';
+
+const STORAGE_KEY_STORIES = 'hltx_seed_stories_v1';
+
+export const SEED_STORIES: SeedStory[] = [
+  {
+    id: 'story-lac',
+    seedName: 'Lạc Đỏ Quê Nhà',
+    tag: 'Sự tích & Hồn cốt hạt đất',
+    title: 'Câu chuyện củ lạc đỏ vùi mình trong đất ấm',
+    legendOrigin:
+      'Dân gian vẫn nhắc đến nét đặc biệt của cây lạc: sau khi hoa nở vàng tươi trên giàn lá xanh, cuống hoa lại khéo léo cúi gập xuống, chui sâu vào lòng đất tơi xốp để kết trái. Người xưa ví đức tính ấy như sự khiêm nhường, âm thầm vun đắp ngọt bùi cho đời.',
+    meaning:
+      'Trên triền đồi và bãi đất ven chân núi Tràng Xá, hạt lạc đỏ có lớp vỏ lụa tím hồng mỏng, nhân chắc và đậm vị. Khi rang chín tới rồi giã cùng vừng hoặc nấu kẹo mạch nha, hương lạc lan tỏa ấm áp như tình người vùng cao.',
+    linkedCategory: 'muoi-vung',
+    linkedCategoryLabel: 'Muối vừng',
+  },
+  {
+    id: 'story-vung',
+    seedName: 'Hạt Vừng (Mè Vàng & Mè Đen)',
+    tag: 'Truyền thuyết hạt nhỏ sức lớn',
+    title: 'Hạt vừng nhỏ bé và lời nhắc về sự chắt chiu',
+    legendOrigin:
+      'Trong kho tàng truyện kể dân gian, hạt vừng vốn nhỏ xíu, nằm gọn trong những quả nang mảnh mai nhưng lại chứa nguồn dầu thơm ngát. Người xưa dùng hình ảnh "hạt vừng" để nói về những điều tưởng nhỏ bé mà lại mở ra kho báu của sự kiên nhẫn và tỉ mỉ.',
+    meaning:
+      'Làm nên mẻ muối vừng ngon phải qua nhiều công đoạn: đãi sạch sạn cát, phơi nắng giòn rồi đảo đều tay trên lửa nhỏ cho hạt nổ lách tách, dậy mùi thơm thanh tao mà không bị cháy đắng.',
+    linkedCategory: 'muoi-vung',
+    linkedCategoryLabel: 'Muối vừng',
+  },
+  {
+    id: 'story-do-den',
+    seedName: 'Đỗ Đen Xanh Lòng',
+    tag: 'Văn hóa ẩm thực & Sức khỏe',
+    title: 'Hạt đỗ đen mang "lòng ngọc xanh" mát lành',
+    legendOrigin:
+      'Theo quan niệm dân gian, sắc đen bên ngoài tượng trưng cho sự vững chãi của đất mẹ, còn lõi xanh ngọc bích bên trong gợi lên sức sống tươi mát, thanh khiết. Từ bao đời, hạt đỗ đen xanh lòng hiện diện trong những thức quà giải nhiệt, bồi bổ cho gia đình.',
+    meaning:
+      'Khi rang chín, hạ thổ và phối trộn cùng các loại hạt ngũ cốc, đỗ đen xanh lòng tạo nên vị bùi sâu, thanh mát, góp phần làm phong phú thêm giá trị dinh dưỡng của từng thìa bột ngũ cốc.',
+    linkedCategory: 'bot-ngu-coc',
+    linkedCategoryLabel: 'Ngũ cốc',
+  },
+  {
+    id: 'story-gao-nep',
+    seedName: 'Gạo Lứt & Nếp Quê',
+    tag: 'Hạt ngọc của đất trời',
+    title: 'Hạt lúa nếp dẻo thơm và mạch nha ngọt lành',
+    legendOrigin:
+      'Hạt lúa từ ngàn đời là "hạt ngọc" nuôi lớn bao thế hệ. Khi hạt nếp cái hòa quyện cùng mầm lúa mạch lên men tự nhiên tạo thành giọt mạch nha vàng óng, trong trẻo, người làm kẹo lạc có thêm chất kết dính thanh dịu mà không cần đường hóa học.',
+    meaning:
+      'Sự kết hợp giữa hạt lạc giòn rụm, vừng thơm và mạch nha dẻo quánh gợi nhắc những phiên chợ quê, những món quà vặt tuổi thơ mộc mạc mà khó quên.',
+    linkedCategory: 'keo-lac',
+    linkedCategoryLabel: 'Kẹo lạc',
+  },
+  {
+    id: 'story-hat-sen',
+    seedName: 'Hạt Sen & Đỗ Tương',
+    tag: 'Tinh hoa ngũ cốc',
+    title: 'Hạt sen thanh tịnh và đỗ tương đậm đà',
+    legendOrigin:
+      'Nếu đỗ tương (đậu nành) mang vẻ mộc mạc, giàu đạm nuôi dưỡng sức bền bỉ thì hạt sen lại gắn với sự an yên, thanh nhã của đầm quê. Hai nguồn hạt tưởng khác biệt khi hòa quyện trong ngũ cốc lại bổ trợ nhau trọn vẹn.',
+    meaning:
+      'Mỗi hũ bột ngũ cốc Hạt Lành Tràng Xá là sự giao thoa của nhiều loại hạt quê, hướng tới bữa sáng nhanh gọn, lành mạnh cho người bận rộn, học sinh và người lớn tuổi.',
+    linkedCategory: 'bot-ngu-coc',
+    linkedCategoryLabel: 'Ngũ cốc',
+  },
+];
+
+const CATEGORY_LABEL_MAP: Record<ProductCategory, string> = {
+  'muoi-vung': 'Muối vừng',
+  'keo-lac': 'Kẹo lạc',
+  'bot-ngu-coc': 'Ngũ cốc',
+  combo: 'Combo',
+};
+
+interface SeedStoriesSectionProps {
+  onExploreCategory: (category: ProductCategory) => void;
+  isAuthenticated?: boolean;
+  showToast?: (msg: string) => void;
+}
+
+interface StoryFormState {
+  isOpen: boolean;
+  mode: 'add' | 'edit';
+  id: string | null;
+  seedName: string;
+  tag: string;
+  title: string;
+  legendOrigin: string;
+  meaning: string;
+  linkedCategory: ProductCategory;
+}
+
+export function SeedStoriesSection({
+  onExploreCategory,
+  isAuthenticated = false,
+  showToast = () => {},
+}: SeedStoriesSectionProps) {
+  const [stories, setStories] = useState<SeedStory[]>(() => {
+    const cached = getCachedSiteContent().seedStories;
+    if (Array.isArray(cached) && cached.length > 0) return cached;
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY_STORIES);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return SEED_STORIES;
+  });
+
+  const [selectedSeed, setSelectedSeed] = useState<string>('Tất cả');
+  const [pendingDelete, setPendingDelete] = useState<SeedStory | null>(null);
+  const [formState, setFormState] = useState<StoryFormState>({
+    isOpen: false,
+    mode: 'add',
+    id: null,
+    seedName: '',
+    tag: 'Sự tích & Hồn cốt hạt đất',
+    title: '',
+    legendOrigin: '',
+    meaning: '',
+    linkedCategory: 'muoi-vung',
+  });
+
+  useEffect(() => {
+    const onSiteContentUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<SiteContentData>).detail;
+      if (detail && Array.isArray(detail.seedStories) && detail.seedStories.length > 0) {
+        setStories(detail.seedStories);
+      }
+    };
+    window.addEventListener(SITE_CONTENT_UPDATED_EVENT, onSiteContentUpdated);
+    return () => {
+      window.removeEventListener(SITE_CONTENT_UPDATED_EVENT, onSiteContentUpdated);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_STORIES, JSON.stringify(stories));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [stories]);
+
+  const filterOptions = useMemo(
+    () => ['Tất cả', ...stories.map((s) => s.seedName)],
+    [stories]
+  );
+
+  const filteredStories = useMemo(() => {
+    if (selectedSeed === 'Tất cả') return stories;
+    return stories.filter((s) => s.seedName === selectedSeed);
+  }, [selectedSeed, stories]);
+
+  const persistStories = async (next: SeedStory[]) => {
+    setStories(next);
+    const res = await upsertSiteContentPatch({ seedStories: next });
+    if (res.ok) {
+      showToast(CLOUD_SAVED_TOAST);
+    } else {
+      showToast('Đã lưu cục bộ — chưa đồng bộ được lên đám mây.');
+    }
+  };
+
+  const openAddModal = () => {
+    if (!isAuthenticated) return;
+    setFormState({
+      isOpen: true,
+      mode: 'add',
+      id: null,
+      seedName: '',
+      tag: 'Câu chuyện hạt quê',
+      title: '',
+      legendOrigin: '',
+      meaning: '',
+      linkedCategory: 'muoi-vung',
+    });
+  };
+
+  const openEditModal = (story: SeedStory) => {
+    if (!isAuthenticated) return;
+    setFormState({
+      isOpen: true,
+      mode: 'edit',
+      id: story.id,
+      seedName: story.seedName,
+      tag: story.tag,
+      title: story.title,
+      legendOrigin: story.legendOrigin,
+      meaning: story.meaning,
+      linkedCategory: story.linkedCategory,
+    });
+  };
+
+  const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!isAuthenticated) return;
+    if (!formState.seedName.trim() || !formState.title.trim()) return;
+
+    const record: SeedStory = {
+      id:
+        formState.mode === 'add' || !formState.id
+          ? `story-${Date.now()}`
+          : formState.id,
+      seedName: formState.seedName.trim(),
+      tag: formState.tag.trim() || 'Câu chuyện hạt quê',
+      title: formState.title.trim(),
+      legendOrigin: formState.legendOrigin.trim(),
+      meaning: formState.meaning.trim(),
+      linkedCategory: formState.linkedCategory,
+      linkedCategoryLabel: CATEGORY_LABEL_MAP[formState.linkedCategory],
+    };
+
+    const next =
+      formState.mode === 'add'
+        ? [...stories, record]
+        : stories.map((s) => (s.id === record.id ? record : s));
+
+    setFormState((prev) => ({ ...prev, isOpen: false }));
+    await persistStories(next);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!isAuthenticated || !pendingDelete) return;
+    const next = stories.filter((s) => s.id !== pendingDelete.id);
+    if (selectedSeed === pendingDelete.seedName) {
+      setSelectedSeed('Tất cả');
+    }
+    setPendingDelete(null);
+    await persistStories(next);
+  };
+
+  return (
+    <section
+      aria-labelledby="seed-stories-heading"
+      className="bg-white/90 backdrop-blur-sm rounded-3xl p-6 sm:p-8 border border-emerald-300/80 space-y-6"
+    >
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.14em] text-[#16A34A]">
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span>HẠT STORY · SỰ TÍCH & CÂU CHUYỆN CÁC LOẠI HẠT</span>
+          </p>
+          <h2
+            id="seed-stories-heading"
+            className="font-display text-2xl sm:text-3xl font-bold text-[#14532D]"
+          >
+            Câu Chuyện Đặc Sắc Phía Sau Mỗi Loại Hạt
+          </h2>
+          <p className="text-sm text-[#15803D] max-w-2xl">
+            Khám phá nét đẹp văn hóa dân gian, sự tích và giá trị quê hương của từng hạt làm nên đặc sản Hạt Lành Tràng Xá.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#14532D] hover:bg-[#166534] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Thêm câu chuyện</span>
+            </button>
+          )}
+
+          {/* Interactive Seed Filter Buttons */}
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="tablist"
+            aria-label="Lọc câu chuyện theo loại hạt"
+          >
+            {filterOptions.map((seed) => {
+              const active = selectedSeed === seed;
+              return (
+                <button
+                  key={seed}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedSeed(seed)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[#16A34A] text-white'
+                      : 'bg-[#F0FDF4] text-[#14532D] border border-emerald-300 hover:bg-[#DCFCE7]'
+                  }`}
+                >
+                  {seed}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Stories Editorial Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {filteredStories.map((story) => (
+          <article
+            key={story.id}
+            className="rounded-2xl bg-[#F0FDF4] border border-emerald-300/80 p-5 flex flex-col justify-between gap-4 transition-colors hover:border-[#16A34A]"
+          >
+            <div className="space-y-3">
+              <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                <span className="font-extrabold text-[#15803D]">{story.seedName}</span>
+                <span className="font-bold text-[#16A34A] text-right">{story.tag}</span>
+              </div>
+
+              <h3 className="font-display text-lg font-bold text-[#14532D] leading-snug">
+                {story.title}
+              </h3>
+
+              <div className="space-y-2.5 text-xs sm:text-sm text-[#1E2E20] leading-relaxed">
+                <p>
+                  <strong className="text-[#14532D]">Sự tích & truyền kể:</strong>{' '}
+                  {story.legendOrigin}
+                </p>
+                <p>
+                  <strong className="text-[#14532D]">Hương vị Tràng Xá:</strong>{' '}
+                  {story.meaning}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[#2B5938]/12 flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-medium text-[#526355]">
+                Nhóm: {story.linkedCategoryLabel}
+              </span>
+              <div className="flex items-center gap-2">
+                {isAuthenticated && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(story)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white border border-emerald-200 px-2 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>Sửa</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(story)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Xóa</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onExploreCategory(story.linkedCategory)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#2B5938] hover:text-[#D97706] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span>Xem sản phẩm</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {/* Modal Thêm / Sửa Câu Chuyện Hạt (Chỉ Admin) */}
+      {isAuthenticated && formState.isOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setFormState((prev) => ({ ...prev, isOpen: false }))}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl border border-emerald-200 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-emerald-100 pb-3">
+              <h3 className="font-display text-lg font-bold text-[#14532D]">
+                {formState.mode === 'add'
+                  ? 'Thêm câu chuyện hạt mới'
+                  : 'Chỉnh sửa câu chuyện hạt'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFormState((prev) => ({ ...prev, isOpen: false }))}
+                aria-label="Đóng"
+                className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#14532D] mb-1">
+                    Tên loại hạt *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formState.seedName}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, seedName: e.target.value }))
+                    }
+                    placeholder="VD: Lạc Đỏ Quê Nhà"
+                    className="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm focus:outline-none focus:border-[#16A34A]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#14532D] mb-1">
+                    Nhãn ngắn
+                  </label>
+                  <input
+                    type="text"
+                    value={formState.tag}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, tag: e.target.value }))
+                    }
+                    placeholder="VD: Sự tích & Hồn cốt hạt đất"
+                    className="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm focus:outline-none focus:border-[#16A34A]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#14532D] mb-1">
+                  Tiêu đề câu chuyện *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formState.title}
+                  onChange={(e) =>
+                    setFormState((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  placeholder="VD: Câu chuyện củ lạc đỏ vùi mình trong đất ấm"
+                  className="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm focus:outline-none focus:border-[#16A34A]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#14532D] mb-1">
+                  Sự tích & truyền kể *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={formState.legendOrigin}
+                  onChange={(e) =>
+                    setFormState((prev) => ({ ...prev, legendOrigin: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm focus:outline-none focus:border-[#16A34A]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#14532D] mb-1">
+                  Hương vị Tràng Xá *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={formState.meaning}
+                  onChange={(e) =>
+                    setFormState((prev) => ({ ...prev, meaning: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm focus:outline-none focus:border-[#16A34A]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#14532D] mb-1">
+                  Nhóm sản phẩm liên kết
+                </label>
+                <select
+                  value={formState.linkedCategory}
+                  onChange={(e) =>
+                    setFormState((prev) => ({
+                      ...prev,
+                      linkedCategory: e.target.value as ProductCategory,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-emerald-300 px-3 py-2 text-sm focus:outline-none focus:border-[#16A34A]"
+                >
+                  <option value="muoi-vung">Muối vừng</option>
+                  <option value="keo-lac">Kẹo lạc</option>
+                  <option value="bot-ngu-coc">Ngũ cốc</option>
+                  <option value="combo">Combo</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setFormState((prev) => ({ ...prev, isOpen: false }))}
+                  className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold cursor-pointer"
+                >
+                  Lưu lên đám mây
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Xác Nhận Xóa */}
+      {isAuthenticated && pendingDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPendingDelete(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl border border-stone-200 space-y-4"
+          >
+            <div className="space-y-1">
+              <h3 className="font-extrabold text-base text-[#14532D]">
+                Xác nhận xóa câu chuyện
+              </h3>
+              <p className="text-sm text-stone-600">
+                Bạn có chắc muốn xóa câu chuyện{' '}
+                <strong className="text-[#14532D]">&ldquo;{pendingDelete.title}&rdquo;</strong>?
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Xóa câu chuyện
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

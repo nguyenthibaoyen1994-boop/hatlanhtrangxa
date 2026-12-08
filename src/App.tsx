@@ -1,0 +1,990 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { AdminLayout } from './components/admin/AdminLayout';
+import { AdminLoginView } from './components/admin/AdminLoginView';
+import {
+  AdminOrdersModal,
+  RealtimeOrderAlertBanner,
+} from './components/admin/AdminOrdersModal';
+import { InventoryBatchesTab } from './components/admin/InventoryBatchesTab';
+import { OrdersTab } from './components/admin/OrdersTab';
+import { OverviewTab } from './components/admin/OverviewTab';
+import { ProductsTab } from './components/admin/ProductsTab';
+import { CartDrawer } from './components/storefront/CartDrawer';
+import {
+  CustomerOrderLookupModal,
+  CustomerOrderNotifier,
+  rememberCustomerOrderIdentity,
+} from './components/storefront/CustomerOrderRealtimePortal';
+import {
+  CUSTOMER_PHONE_EVENT,
+  CUSTOMER_TRACK_PHONE_KEY,
+} from './components/storefront/OrderTrackingSystem';
+import { ProductDetailModal } from './components/storefront/ProductDetailModal';
+import { INITIAL_SEED_SOWER_MEMBERS } from './components/storefront/SeedSowersSection';
+import { SEED_STORIES } from './components/storefront/SeedStoriesSection';
+import { INITIAL_JOURNEY_STEPS } from './components/storefront/StartupJourneySection';
+import { StorefrontHeader } from './components/storefront/StorefrontHeader';
+import { StorefrontView } from './components/storefront/StorefrontView';
+import { CONTACT_PHONE } from './data/seedData';
+import {
+  appStatusToRealtimeStatus,
+  isPendingOrderStatus,
+  mapRealtimeOrderToAppOrder,
+  RealtimeOrderStatus,
+  realtimeStatusToAppStatus,
+  useRealtimeOrders,
+} from './hooks/useRealtimeOrders';
+import { AdminSession, authService } from './services/authService';
+import {
+  appStorageService,
+  batchService,
+  CreateOrderInput,
+  inventoryService,
+  orderService,
+  productService,
+  RecordBatchInput,
+  seedMakerService,
+} from './services/dataService';
+import {
+  CLOUD_SAVED_TOAST,
+  loadOrSeedSiteContent,
+  subscribeSiteContentRealtime,
+  upsertSiteContentPatch,
+} from './services/siteContentService';
+import { getSupabaseClient } from './services/supabaseClient';
+import {
+  AdminTab,
+  CartItem,
+  Order,
+  OrderStatus,
+  Product,
+  ProductionBatch,
+  RawMaterial,
+  SeedMaker,
+  StorefrontNav,
+} from './types';
+import { exportStandaloneHtml } from './utils/standaloneHtmlExporter';
+import { toValidOrderUuid } from './utils/viettelPost';
+
+const PAGE_BACKGROUND_IMAGE = '/assets/aistudio/Gemini_Generated_Image__22__b0fe5563.png';
+
+function readInitialModeFromUrl(): { wantsAdmin: boolean; batchCode: string } {
+  if (typeof window === 'undefined') return { wantsAdmin: false, batchCode: '' };
+  const params = new URLSearchParams(window.location.search);
+  return {
+    wantsAdmin: params.get('admin') === '1' || params.get('edit') === '1',
+    batchCode: params.get('batch') || '',
+  };
+}
+
+export default function App() {
+  const initialUrl = useMemo(() => readInitialModeFromUrl(), []);
+
+  // Admin auth & view state
+  const [session, setSession] = useState<AdminSession>(() => authService.getSession());
+  const [showAdminPanel, setShowAdminPanel] = useState<boolean>(initialUrl.wantsAdmin);
+  const [loginModalOpen, setLoginModalOpen] = useState<boolean>(false);
+  const [adminTab, setAdminTab] = useState<AdminTab>('products');
+  const [activeNav, setActiveNav] = useState<StorefrontNav>(
+    initialUrl.batchCode ? 'passport' : 'home'
+  );
+  const [selectedBatchCode, setSelectedBatchCode] = useState<string>(initialUrl.batchCode);
+  const [toastMessage, setToastMessage] = useState<string>('');
+  const [exportingHtml, setExportingHtml] = useState<boolean>(false);
+  const [ordersModalOpen, setOrdersModalOpen] = useState<boolean>(false);
+  const [orderLookupOpen, setOrderLookupOpen] = useState<boolean>(false);
+
+  // Zero-config Cloud Sync Orders (JSONBlob hltx_trangxa_orders_cloud_2026 + hltx_orders_backup_v1 + optional Supabase)
+  const supabase = useMemo(() => getSupabaseClient(), []);
+  const {
+    orders: realtimeOrders,
+    newOrderAlert,
+    setNewOrderAlert,
+    isSyncing: isSyncingOrders,
+    fetchOrders: refreshRealtimeOrders,
+    submitOrder: submitRealtimeOrder,
+    changeStatus: changeRealtimeOrderStatus,
+    saveTrackingCode: saveRealtimeTrackingCode,
+    removeOrder: removeRealtimeOrder,
+  } = useRealtimeOrders(supabase, session.authenticated);
+
+  // Persistent domain state (loaded via Supabase site_content + local cache)
+  const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [materials, setMaterials] = useState<RawMaterial[]>([]);
+  const [batches, setBatches] = useState<ProductionBatch[]>([]);
+  const [seedMakers, setSeedMakers] = useState<SeedMaker[]>([]);
+  const [hotline, setHotline] = useState<string>(CONTACT_PHONE);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  // Storefront interactive state
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState<boolean>(false);
+  const [activeProductDetail, setActiveProductDetail] = useState<Product | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    window.setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? '' : curr));
+    }, 4000);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const readJsonArray = (key: string) => {
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return undefined;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    appStorageService.loadAll().then(async (data) => {
+      if (!mounted) return;
+      setProducts(data.products);
+      setOrders(data.orders);
+      setMaterials(data.materials);
+      setBatches(data.batches);
+      setSeedMakers(data.seedMakers);
+      if (!initialUrl.batchCode && data.batches[0]) {
+        setSelectedBatchCode(data.batches[0].batchCode);
+      }
+      setLoading(false);
+
+      // Tải dữ liệu thật từ Supabase `site_content` (id = 'main_config'), tự động seed nếu còn trống ({})
+      const synced = await loadOrSeedSiteContent(() => ({
+        hotline: CONTACT_PHONE,
+        products: data.products,
+        batches: data.batches,
+        seedStories: readJsonArray('hltx_seed_stories_v1') || SEED_STORIES,
+        seedSowerMembers:
+          readJsonArray('hltx_seed_sower_members_v1') || INITIAL_SEED_SOWER_MEMBERS,
+        evidencePhotos: readJsonArray('hltx_admin_evidence_photos_v1') || [],
+        startupJourney: readJsonArray('hltx_startup_journey_v1') || INITIAL_JOURNEY_STEPS,
+        linkQrItems: readJsonArray('hatlanh_link_qr_evidences_v1'),
+        videos: readJsonArray('hatlanh_videos_metadata_v1'),
+        circularItems: readJsonArray('hatlanh_circular_items_v1'),
+        impactItems: readJsonArray('hatlanh_impact_items_v1'),
+        projectMessages: readJsonArray('hltx_project_messages_v1'),
+      }));
+
+      if (!mounted) return;
+      if (Array.isArray(synced.products) && synced.products.length > 0) {
+        productService.syncFromCloud(synced.products);
+        setProducts(synced.products);
+      }
+      if (Array.isArray(synced.batches) && synced.batches.length > 0) {
+        batchService.syncFromCloud(synced.batches);
+        setBatches(synced.batches);
+      }
+      if (synced.hotline) {
+        setHotline(synced.hotline);
+      }
+    });
+
+    // Lắng nghe Realtime trên bảng `site_content` (id = 'main_config')
+    const unsubscribeRealtime = subscribeSiteContentRealtime((remote) => {
+      if (!mounted) return;
+      if (Array.isArray(remote.products) && remote.products.length > 0) {
+        productService.syncFromCloud(remote.products);
+        setProducts(remote.products);
+      }
+      if (Array.isArray(remote.batches) && remote.batches.length > 0) {
+        batchService.syncFromCloud(remote.batches);
+        setBatches(remote.batches);
+      }
+      if (remote.hotline) {
+        setHotline(remote.hotline);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribeRealtime();
+    };
+  }, [initialUrl.batchCode]);
+
+  // Sync URL query param (?admin=1 / ?edit=1) when switching views
+  const setAdminPanelRoute = useCallback((nextOpen: boolean) => {
+    setShowAdminPanel(nextOpen);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (nextOpen) {
+        url.searchParams.set('admin', '1');
+        url.searchParams.delete('edit');
+      } else {
+        url.searchParams.delete('admin');
+        url.searchParams.delete('edit');
+      }
+      window.history.replaceState({}, '', url.toString());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const handleLogin = useCallback(
+    async (username: string, password: string) => {
+      const nextSession = await authService.login(username, password);
+      setSession(nextSession);
+      setLoginModalOpen(false);
+      setAdminPanelRoute(true);
+      showToast(`Chào mừng ${nextSession.displayName} đăng nhập thành công!`);
+    },
+    [setAdminPanelRoute, showToast]
+  );
+
+  const handleLogout = useCallback(async () => {
+    await authService.logout();
+    setSession({ authenticated: false, displayName: '', username: '' });
+    setAdminPanelRoute(false);
+    showToast('Đã đăng xuất khỏi tài khoản Quản trị.');
+  }, [setAdminPanelRoute, showToast]);
+
+  const handleRequestAdminAccess = useCallback(() => {
+    if (session.authenticated) {
+      setAdminPanelRoute(true);
+    } else {
+      setLoginModalOpen(true);
+    }
+  }, [session.authenticated, setAdminPanelRoute]);
+
+  // Đặt hàng nhanh 1 chạm: chọn sẵn sản phẩm (SL mặc định 1) và mở ngay bảng đặt đơn giữa màn hình
+  const handleQuickOrder = useCallback((product: Product, quantity = 1) => {
+    setCart([{ product, quantity: Math.max(1, quantity) }]);
+    setCartOpen(true);
+  }, []);
+
+  // Thêm món mua kèm ngay trong bảng đặt đơn nhanh ("+ Thêm sản phẩm khác")
+  const handleAddExtraProduct = useCallback((product: Product) => {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      }
+      return [...prev, { product, quantity: 1 }];
+    });
+  }, []);
+
+  const handleUpdateCartQty = useCallback((productId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.product.id === productId
+            ? { ...item, quantity: Math.max(0, item.quantity + delta) }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  }, []);
+
+  const handleRemoveCartItem = useCallback((productId: string) => {
+    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+  }, []);
+
+  const handleCustomerCheckout = useCallback(
+    async (formData: {
+      customerName: string;
+      customerPhone: string;
+      customerAddress: string;
+      note: string;
+    }) => {
+      const items = cart.map((c) => ({
+        productId: c.product.id,
+        productName: c.product.name,
+        packaging: c.product.packaging,
+        quantity: c.quantity,
+        unitPrice: c.product.price,
+        unitCost: c.product.costPrice,
+      }));
+      const result = await orderService.create({
+        customerName: formData.customerName,
+        customerPhone: formData.customerPhone,
+        customerAddress: formData.customerAddress,
+        note: formData.note,
+        source: 'web',
+        items,
+      });
+
+      // Đồng bộ tức thì đơn hàng lên Supabase (public.orders) + đám mây với cùng UUID
+      const realtimeCreated = await submitRealtimeOrder({
+        id: result.order.id,
+        orderCode: result.order.orderCode,
+        customerName: formData.customerName,
+        customerPhone: formData.customerPhone,
+        customerAddress: formData.customerAddress,
+        customerNote: formData.note,
+        cartItems: cart.map((c) => ({ product: c.product, qty: c.quantity })),
+        totalAmount: result.order.totalAmount,
+      });
+
+      const mergedOrder: Order = {
+        ...result.order,
+        id: realtimeCreated.id,
+        orderCode: realtimeCreated.order_code,
+      };
+      setOrders(result.orders);
+      setProducts(result.products);
+      setCart([]);
+      try {
+        const cleanCustomerPhone = formData.customerPhone.trim();
+        window.localStorage.setItem(CUSTOMER_TRACK_PHONE_KEY, cleanCustomerPhone);
+        rememberCustomerOrderIdentity(cleanCustomerPhone, realtimeCreated.order_code);
+        window.dispatchEvent(
+          new CustomEvent<string>(CUSTOMER_PHONE_EVENT, { detail: cleanCustomerPhone })
+        );
+      } catch {
+        // ignore storage errors
+      }
+      showToast(`Đặt hàng thành công! Mã đơn của bạn: #${realtimeCreated.order_code}`);
+      return mergedOrder;
+    },
+    [cart, submitRealtimeOrder, showToast]
+  );
+
+  // Cho phép Admin đã đăng nhập (hoặc mở qua ?edit=1 / ?admin=1) cập nhật trạng thái đơn hàng
+  const canManageOrders = useMemo(() => {
+    if (session.authenticated) return true;
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('edit') === '1' || params.get('admin') === '1';
+  }, [session.authenticated]);
+
+  const findFallbackOrder = useCallback(
+    (orderId: string) => {
+      const validId = toValidOrderUuid(orderId);
+      const fromRealtime = realtimeOrders.find(
+        (o) => o.id === orderId || toValidOrderUuid(o.id) === validId
+      );
+      if (fromRealtime) return fromRealtime;
+      const fromLocal = orders.find(
+        (o) => o.id === orderId || toValidOrderUuid(o.id) === validId
+      );
+      if (!fromLocal) return undefined;
+      return {
+        id: toValidOrderUuid(fromLocal.id),
+        order_code: fromLocal.orderCode,
+        customer_name: fromLocal.customerName,
+        customer_phone: fromLocal.customerPhone,
+        customer_address: fromLocal.customerAddress,
+        customer_note: fromLocal.note,
+        items: fromLocal.items.map((it) => ({
+          id: it.productId,
+          name: it.productName,
+          packaging: it.packaging,
+          price: it.unitPrice,
+          qty: it.quantity,
+          subtotal: it.unitPrice * it.quantity,
+        })),
+        total_amount: fromLocal.totalAmount,
+        status: appStatusToRealtimeStatus(fromLocal.status),
+        tracking_code: fromLocal.trackingCode || null,
+        shipping_carrier: fromLocal.shippingCarrier || null,
+        created_at: fromLocal.createdAt,
+        updated_at: fromLocal.updatedAt || fromLocal.createdAt,
+      };
+    },
+    [realtimeOrders, orders]
+  );
+
+  // Admin Handlers
+  const handleUpdateOrderStatus = useCallback(
+    async (orderId: string, status: OrderStatus) => {
+      if (!canManageOrders) return;
+      const fallback = findFallbackOrder(orderId);
+      const rtStatus = appStatusToRealtimeStatus(status);
+      await changeRealtimeOrderStatus(orderId, rtStatus, fallback);
+      const nextOrders = await orderService.updateStatus(orderId, status);
+      setOrders(nextOrders);
+      const codeLabel = fallback?.order_code ? ` #${fallback.order_code}` : '';
+      showToast(
+        `✅ Đã chuyển đơn${codeLabel} sang "${rtStatus}" (Khách hàng đã thấy cập nhật)`
+      );
+    },
+    [canManageOrders, findFallbackOrder, changeRealtimeOrderStatus, showToast]
+  );
+
+  const handleChangeRealtimeStatus = useCallback(
+    async (orderId: string, status: RealtimeOrderStatus) => {
+      if (!canManageOrders) return;
+      const fallback = findFallbackOrder(orderId);
+      await changeRealtimeOrderStatus(orderId, status, fallback);
+      const nextOrders = await orderService.updateStatus(
+        orderId,
+        realtimeStatusToAppStatus(status)
+      );
+      setOrders(nextOrders);
+      const codeLabel = fallback?.order_code ? ` #${fallback.order_code}` : '';
+      showToast(
+        `✅ Đã chuyển đơn${codeLabel} sang "${status}" (Đã gửi thông báo cho khách)`
+      );
+    },
+    [canManageOrders, findFallbackOrder, changeRealtimeOrderStatus, showToast]
+  );
+
+  const handleSaveTrackingCode = useCallback(
+    async (
+      orderId: string,
+      trackingCode: string,
+      shippingCarrier = 'Viettel Post'
+    ) => {
+      if (!canManageOrders) return;
+      const cleanCode = trackingCode.trim();
+      if (!cleanCode) return;
+      const fallback = findFallbackOrder(orderId);
+      await saveRealtimeTrackingCode(orderId, cleanCode, shippingCarrier, fallback);
+      const nextOrders = await orderService.updateTracking(
+        orderId,
+        cleanCode,
+        shippingCarrier
+      );
+      setOrders(nextOrders);
+      const codeLabel = fallback?.order_code ? ` #${fallback.order_code}` : '';
+      showToast(
+        `🚚 Đã lưu mã VTP "${cleanCode}" & báo cho khách hàng${codeLabel}`
+      );
+    },
+    [canManageOrders, findFallbackOrder, saveRealtimeTrackingCode, showToast]
+  );
+
+  const handleCreateManualOrder = useCallback(
+    async (input: CreateOrderInput) => {
+      if (!session.authenticated) return;
+      const result = await orderService.create(input);
+      const realtimeCreated = await submitRealtimeOrder({
+        id: result.order.id,
+        orderCode: result.order.orderCode,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        customerAddress: input.customerAddress,
+        customerNote: input.note,
+        cartItems: input.items.map((it) => ({
+          product: {
+            id: it.productId,
+            name: it.productName,
+            packaging: it.packaging,
+            price: it.unitPrice,
+          },
+          qty: it.quantity,
+        })),
+        totalAmount: result.order.totalAmount,
+      });
+      setOrders(result.orders);
+      setProducts(result.products);
+      showToast(`Đã tạo đơn hàng #${realtimeCreated.order_code}.`);
+    },
+    [session.authenticated, submitRealtimeOrder, showToast]
+  );
+
+  const handleDeleteOrder = useCallback(
+    async (orderId: string) => {
+      if (!session.authenticated) return;
+      await removeRealtimeOrder(orderId);
+      const nextOrders = await orderService.remove(orderId);
+      setOrders(nextOrders);
+      showToast('Đã xóa đơn hàng.');
+    },
+    [session.authenticated, removeRealtimeOrder, showToast]
+  );
+
+  const handleAdjustMaterial = useCallback(
+    async (id: string, delta: number) => {
+      if (!session.authenticated) return;
+      const nextMaterials = await inventoryService.adjustQuantity(id, delta);
+      setMaterials(nextMaterials);
+    },
+    [session.authenticated]
+  );
+
+  const handleRestockMaterial = useCallback(
+    async (id: string, addedQty: number, newUnitCost?: number) => {
+      if (!session.authenticated) return;
+      const nextMaterials = await inventoryService.restock(id, addedQty, newUnitCost);
+      setMaterials(nextMaterials);
+      showToast('Đã cập nhật tồn kho nguyên liệu.');
+    },
+    [session.authenticated, showToast]
+  );
+
+  const handleRecordBatch = useCallback(
+    async (input: RecordBatchInput) => {
+      if (!session.authenticated) {
+        throw new Error('Chỉ tài khoản Admin mới được ghi nhận mẻ sản xuất.');
+      }
+      const result = await batchService.recordProductionBatch(input);
+      setBatches(result.batches);
+      setMaterials(result.materials);
+      setProducts(result.products);
+      setSelectedBatchCode(result.batch.batchCode);
+      const cloudRes = await upsertSiteContentPatch({
+        batches: result.batches,
+        products: result.products,
+      });
+      showToast(
+        cloudRes.ok
+          ? CLOUD_SAVED_TOAST
+          : `Đã lưu mẻ ${result.batch.batchCode} và cập nhật kho tự động.`
+      );
+      return result.batch;
+    },
+    [session.authenticated, showToast]
+  );
+
+  const handleCreateProduct = useCallback(
+    async (payload: Omit<Product, 'id'>) => {
+      if (!session.authenticated) {
+        showToast('Chỉ tài khoản Admin mới được thêm sản phẩm & đặt giá.');
+        return;
+      }
+      const nextProducts = await productService.create(payload);
+      setProducts(nextProducts);
+      const cloudRes = await upsertSiteContentPatch({ products: nextProducts });
+      showToast(
+        cloudRes.ok
+          ? CLOUD_SAVED_TOAST
+          : 'Đã thêm sản phẩm & bảo lưu cục bộ (chưa đồng bộ đám mây).'
+      );
+    },
+    [session.authenticated, showToast]
+  );
+
+  const handleUpdateProduct = useCallback(
+    async (id: string, patch: Partial<Product>) => {
+      if (!session.authenticated) {
+        showToast('Chỉ tài khoản Admin mới được sửa tên & giá sản phẩm.');
+        return;
+      }
+      const nextProducts = await productService.update(id, patch);
+      setProducts(nextProducts);
+      const cloudRes = await upsertSiteContentPatch({ products: nextProducts });
+      showToast(
+        cloudRes.ok
+          ? CLOUD_SAVED_TOAST
+          : 'Đã cập nhật sản phẩm cục bộ (chưa đồng bộ đám mây).'
+      );
+    },
+    [session.authenticated, showToast]
+  );
+
+  const handleDeleteProduct = useCallback(
+    async (id: string) => {
+      if (!session.authenticated) return;
+      const nextProducts = await productService.remove(id);
+      setProducts(nextProducts);
+      const cloudRes = await upsertSiteContentPatch({ products: nextProducts });
+      showToast(cloudRes.ok ? CLOUD_SAVED_TOAST : 'Đã xóa sản phẩm khỏi hệ thống.');
+    },
+    [session.authenticated, showToast]
+  );
+
+  const handleResetDemoData = useCallback(async () => {
+    if (!session.authenticated) return;
+    const data = await appStorageService.resetDemoData();
+    setProducts(data.products);
+    setOrders(data.orders);
+    setMaterials(data.materials);
+    setBatches(data.batches);
+    setCart([]);
+    const cloudRes = await upsertSiteContentPatch({
+      products: data.products,
+      batches: data.batches,
+    });
+    showToast(
+      cloudRes.ok
+        ? CLOUD_SAVED_TOAST
+        : 'Đã khôi phục dữ liệu mẫu (giữ nguyên tên & giá đã bảo lưu).'
+    );
+  }, [session.authenticated, showToast]);
+
+  const handleExportStandaloneHtml = useCallback(async () => {
+    if (exportingHtml) return;
+    setExportingHtml(true);
+    showToast('Đang xuất file index.html hoàn chỉnh (nhúng toàn bộ giao diện, ảnh & dữ liệu)...');
+    try {
+      await exportStandaloneHtml({ products, batches });
+      showToast('Đã xuất file index.html hoàn chỉnh với đầy đủ tất cả các phần đã thiết kế!');
+    } catch {
+      showToast('Không thể xuất file HTML lúc này. Vui lòng thử lại.');
+    } finally {
+      setExportingHtml(false);
+    }
+  }, [exportingHtml, products, batches, showToast]);
+
+  const handleSyncSupabaseNow = useCallback(async () => {
+    showToast('⚡ Đang đồng bộ dữ liệu & đơn hàng trực tiếp từ Supabase...');
+    await refreshRealtimeOrders(false);
+    const synced = await loadOrSeedSiteContent(() => ({
+      hotline,
+      products,
+      batches,
+    }));
+    if (Array.isArray(synced.products) && synced.products.length > 0) {
+      productService.syncFromCloud(synced.products);
+      setProducts(synced.products);
+    }
+    if (Array.isArray(synced.batches) && synced.batches.length > 0) {
+      batchService.syncFromCloud(synced.batches);
+      setBatches(synced.batches);
+    }
+    if (synced.hotline) {
+      setHotline(synced.hotline);
+    }
+    showToast('✅ Đã kết nối & đồng bộ mới nhất từ Supabase!');
+  }, [refreshRealtimeOrders, hotline, products, batches, showToast]);
+
+  const handleSelectNav = useCallback(
+    (nav: StorefrontNav) => {
+      setActiveNav(nav);
+      if (showAdminPanel) {
+        setAdminPanelRoute(false);
+      }
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [showAdminPanel, setAdminPanelRoute]
+  );
+
+  const handleInspectBatchFromModal = useCallback((batchCode: string) => {
+    setSelectedBatchCode(batchCode);
+    setActiveNav('passport');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const handleUpdateMakerPhoto = useCallback(
+    async (makerId: string, photoUrl: string) => {
+      const nextMakers = await seedMakerService.updatePhoto(makerId, photoUrl);
+      setSeedMakers(nextMakers);
+      if (photoUrl) {
+        showToast('Đã chèn ảnh thông tin người gieo hạt!');
+      } else {
+        showToast('Đã xóa ảnh thông tin.');
+      }
+    },
+    [showToast]
+  );
+
+  // Đồng bộ giỏ hàng luôn theo đúng tên & giá mới nhất đã được Admin bảo lưu
+  const syncedCart = useMemo(
+    () =>
+      cart.map((item) => {
+        const liveProduct = products.find((p) => p.id === item.product.id);
+        return liveProduct ? { ...item, product: liveProduct } : item;
+      }),
+    [cart, products]
+  );
+
+  const cartCount = useMemo(
+    () => syncedCart.reduce((sum, item) => sum + item.quantity, 0),
+    [syncedCart]
+  );
+
+  // Gộp đơn hàng Realtime (Supabase project_orders + hltx_orders_v1) với đơn mẫu cũ để Admin xem trọn vẹn
+  const combinedOrders = useMemo(() => {
+    const realtimeMapped = realtimeOrders.map(mapRealtimeOrderToAppOrder);
+    const seen = new Set(
+      realtimeMapped.map((o) => `${o.customerPhone}|${o.totalAmount}|${o.createdAt.slice(0, 16)}`)
+    );
+    const legacy = orders.filter(
+      (o) => !seen.has(`${o.customerPhone}|${o.totalAmount}|${o.createdAt.slice(0, 16)}`)
+    );
+    return [...realtimeMapped, ...legacy];
+  }, [realtimeOrders, orders]);
+
+  const realtimeModalOrders = useMemo(() => {
+    if (realtimeOrders.length > 0) return realtimeOrders;
+    return orders.map((o) => ({
+      id: toValidOrderUuid(o.id),
+      order_code: o.orderCode,
+      customer_name: o.customerName,
+      customer_phone: o.customerPhone,
+      customer_address: o.customerAddress,
+      customer_note: o.note,
+      items: o.items.map((it) => ({
+        id: it.productId,
+        name: it.productName,
+        packaging: it.packaging,
+        price: it.unitPrice,
+        qty: it.quantity,
+        subtotal: it.unitPrice * it.quantity,
+      })),
+      total_amount: o.totalAmount,
+      status: appStatusToRealtimeStatus(o.status),
+      tracking_code: o.trackingCode || null,
+      shipping_carrier: o.shippingCarrier || null,
+      created_at: o.createdAt,
+      updated_at: o.updatedAt || o.createdAt,
+    }));
+  }, [realtimeOrders, orders]);
+
+  const pendingOrderCount = useMemo(
+    () => realtimeModalOrders.filter((o) => isPendingOrderStatus(String(o.status))).length,
+    [realtimeModalOrders]
+  );
+
+  const lowStockCount = useMemo(
+    () => materials.filter((m) => m.quantity <= m.minThreshold).length,
+    [materials]
+  );
+
+  const pageBackgroundLayer = (
+    /* Lớp ảnh nền ẩn toàn trang - Đặt ngay đầu thẻ bao ngoài cùng trong App.tsx */
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
+    >
+      <div
+        className="w-full h-full bg-cover bg-center bg-no-repeat opacity-50 scale-105 transition-opacity duration-500"
+        style={{
+          backgroundImage: `url('${PAGE_BACKGROUND_IMAGE}')`,
+        }}
+      />
+      {/* Lớp phủ dịu mắt tông xanh lá mạ - kem giúp nổi bật chữ và thẻ sản phẩm */}
+      <div className="absolute inset-0 bg-gradient-to-b from-lime-50/30 via-white/25 to-emerald-50/35" />
+    </div>
+  );
+
+  if (loading) {
+    return (
+      <div className="relative min-h-screen flex items-center justify-center p-6">
+        {pageBackgroundLayer}
+        <div className="relative z-10 text-center space-y-2 bg-white/90 backdrop-blur-sm px-6 py-4 rounded-2xl border border-emerald-200/80 shadow-xs">
+          <p className="font-display text-xl font-bold text-[#2E7D32]">HẠT LÀNH TRÀNG XÁ</p>
+          <p className="text-xs text-[#526355]">Đang tải dữ liệu gian hàng...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const toastBanner = toastMessage ? (
+    <div
+      role="status"
+      className="fixed bottom-5 right-5 z-50 bg-[#1E5622] text-white px-4 py-3 rounded-xl shadow-xl border border-[#2E7D32] flex items-center gap-2.5 max-w-sm"
+    >
+      <CheckCircle2 className="w-4 h-4 text-[#E8F5E9] shrink-0" />
+      <p className="text-xs font-semibold leading-snug">{toastMessage}</p>
+    </div>
+  ) : null;
+
+  const adminRealtimeOverlays = session.authenticated ? (
+    <>
+      <RealtimeOrderAlertBanner
+        order={newOrderAlert}
+        onDismiss={() => setNewOrderAlert(null)}
+        onOpenOrders={() => setOrdersModalOpen(true)}
+      />
+      <AdminOrdersModal
+        open={ordersModalOpen}
+        orders={realtimeModalOrders}
+        isSyncing={isSyncingOrders}
+        supabaseConnected={Boolean(supabase)}
+        onClose={() => setOrdersModalOpen(false)}
+        onRefresh={() => {
+          refreshRealtimeOrders(false);
+        }}
+        onChangeStatus={handleChangeRealtimeStatus}
+        onSaveTrackingCode={handleSaveTrackingCode}
+        onRemoveOrder={handleDeleteOrder}
+        showToast={showToast}
+      />
+    </>
+  ) : null;
+
+  // Case 1: Authenticated Admin Dashboard
+  if (showAdminPanel && session.authenticated) {
+    return (
+      <>
+        {toastBanner}
+        {adminRealtimeOverlays}
+        <AdminLayout
+          activeTab={adminTab}
+          adminName={session.displayName}
+          onChangeTab={setAdminTab}
+          onExitAdmin={() => setAdminPanelRoute(false)}
+          onLogout={handleLogout}
+          onResetDemo={handleResetDemoData}
+          onExportHtml={handleExportStandaloneHtml}
+          isExportingHtml={exportingHtml}
+          onOpenOrdersModal={() => setOrdersModalOpen(true)}
+          pendingOrderCount={pendingOrderCount}
+          lowStockCount={lowStockCount}
+        >
+          {adminTab === 'overview' && (
+            <OverviewTab
+              orders={combinedOrders}
+              batches={batches}
+              materials={materials}
+              products={products}
+              onNavigateTab={setAdminTab}
+            />
+          )}
+
+          {adminTab === 'orders' && (
+            <OrdersTab
+              orders={combinedOrders}
+              products={products}
+              onUpdateStatus={handleUpdateOrderStatus}
+              onSaveTrackingCode={handleSaveTrackingCode}
+              onCreateManualOrder={handleCreateManualOrder}
+              onDeleteOrder={handleDeleteOrder}
+              showToast={showToast}
+            />
+          )}
+
+          {adminTab === 'inventory' && (
+            <InventoryBatchesTab
+              materials={materials}
+              products={products}
+              batches={batches}
+              onAdjustMaterial={handleAdjustMaterial}
+              onRestockMaterial={handleRestockMaterial}
+              onRecordBatch={handleRecordBatch}
+            />
+          )}
+
+          {adminTab === 'products' && (
+            <ProductsTab
+              products={products}
+              onCreateProduct={handleCreateProduct}
+              onUpdateProduct={handleUpdateProduct}
+              onDeleteProduct={handleDeleteProduct}
+            />
+          )}
+        </AdminLayout>
+      </>
+    );
+  }
+
+  // Case 2: Opened via ?admin=1 or ?edit=1 while NOT authenticated -> Full Login Gate
+  if (showAdminPanel && !session.authenticated) {
+    return (
+      <div className="relative min-h-screen text-[#14532D]">
+        {pageBackgroundLayer}
+        <div className="relative z-10">
+          {toastBanner}
+          <StorefrontHeader
+            activeNav={activeNav}
+            onSelectNav={handleSelectNav}
+            cartCount={cartCount}
+            isAuthenticated={false}
+            onOpenCart={() => {
+              setAdminPanelRoute(false);
+              setCartOpen(true);
+            }}
+            onRequestAdminAccess={() => setAdminPanelRoute(true)}
+            onLogout={handleLogout}
+            onSyncSupabase={handleSyncSupabaseNow}
+            onExportHtml={handleExportStandaloneHtml}
+            isExportingHtml={exportingHtml}
+          />
+          <AdminLoginView
+            mode="page"
+            onLogin={handleLogin}
+            onCancel={() => setAdminPanelRoute(false)}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // Case 3: Public Customer Storefront & Brand Portal
+  return (
+    <div className="relative min-h-screen text-[#14532D]">
+      {pageBackgroundLayer}
+      <div className="relative z-10">
+        {toastBanner}
+        {adminRealtimeOverlays}
+
+        <StorefrontHeader
+          activeNav={activeNav}
+          onSelectNav={handleSelectNav}
+          cartCount={cartCount}
+          isAuthenticated={session.authenticated}
+          onOpenCart={() => setCartOpen(true)}
+          onOpenOrderLookup={() => setOrderLookupOpen(true)}
+          onRequestAdminAccess={handleRequestAdminAccess}
+          onLogout={handleLogout}
+          onSyncSupabase={handleSyncSupabaseNow}
+          onExportHtml={handleExportStandaloneHtml}
+          isExportingHtml={exportingHtml}
+          pendingOrdersCount={pendingOrderCount}
+          onOpenOrdersModal={() => setOrdersModalOpen(true)}
+        />
+
+        <StorefrontView
+          activeNav={activeNav}
+          onSelectNav={handleSelectNav}
+          products={products}
+          batches={batches}
+          seedMakers={seedMakers}
+          isAuthenticated={session.authenticated}
+          selectedBatchCode={selectedBatchCode}
+          onSelectBatchCode={setSelectedBatchCode}
+          onAddToCart={handleQuickOrder}
+          onOpenProductDetail={setActiveProductDetail}
+          onUpdateMakerPhoto={handleUpdateMakerPhoto}
+          onRequestAdminAccess={handleRequestAdminAccess}
+          realtimeOrders={realtimeModalOrders}
+          onChangeOrderStatus={handleChangeRealtimeStatus}
+          onSaveOrderTrackingCode={handleSaveTrackingCode}
+          onRefreshOrders={() => refreshRealtimeOrders(false)}
+          hotline={hotline}
+          showToast={showToast}
+        />
+
+        <CustomerOrderNotifier
+          orders={realtimeModalOrders}
+          onOpenLookup={() => setOrderLookupOpen(true)}
+        />
+
+        <CustomerOrderLookupModal
+          isOpen={orderLookupOpen}
+          onClose={() => setOrderLookupOpen(false)}
+          sharedOrders={realtimeModalOrders}
+          showToast={showToast}
+        />
+
+        <CartDrawer
+          open={cartOpen}
+          items={syncedCart}
+          allProducts={products}
+          onClose={() => setCartOpen(false)}
+          onAddExtraProduct={handleAddExtraProduct}
+          onUpdateQty={handleUpdateCartQty}
+          onRemoveItem={handleRemoveCartItem}
+          onSubmitOrder={handleCustomerCheckout}
+          onOpenOrderLookup={() => {
+            setCartOpen(false);
+            setOrderLookupOpen(true);
+          }}
+        />
+
+        <ProductDetailModal
+          product={activeProductDetail}
+          onClose={() => setActiveProductDetail(null)}
+          onAddToCart={handleQuickOrder}
+          onInspectBatch={handleInspectBatchFromModal}
+        />
+
+        {loginModalOpen && (
+          <AdminLoginView
+            mode="modal"
+            onLogin={handleLogin}
+            onCancel={() => setLoginModalOpen(false)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

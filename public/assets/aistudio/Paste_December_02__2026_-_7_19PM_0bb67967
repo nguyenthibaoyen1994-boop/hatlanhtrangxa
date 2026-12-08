@@ -1,0 +1,2099 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Leaf,
+  ShoppingBag,
+  Plus,
+  Minus,
+  Trash2,
+  CheckCircle2,
+  Package,
+  ClipboardList,
+  QrCode,
+  Phone,
+  MapPin,
+  Sparkles,
+  AlertTriangle,
+  ArrowRight,
+  X,
+  Edit3,
+  Store,
+  Flame,
+  Award,
+  ShieldCheck,
+  BarChart3,
+  Lock,
+  LogOut,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Compass,
+  BookOpen,
+  Briefcase,
+  Palette,
+  ScanLine,
+  Check,
+  Shield
+} from 'lucide-react';
+
+// --- THÔNG TIN LIÊN HỆ & TÀI KHOẢN ADMIN ---
+const CONTACT_PHONE = '0817822301';
+
+const ADMIN_CREDENTIALS = {
+  usernames: ['hạt lành tràng xá', 'hat lanh trang xa', 'admin', 'baoyen'],
+  password: 'giatrivang'
+};
+
+const STORAGE_KEYS = {
+  AUTH: 'hltx_admin_auth_v1',
+  PRODUCTS: 'hltx_products_v6',
+  LOCKED_CATALOG: 'hltx_admin_locked_catalog_v1', // Bảo lưu vĩnh viễn tên & giá do Admin đặt
+  INGREDIENTS: 'hltx_ingredients_v6',
+  ORDERS: 'hltx_orders_v6'
+};
+
+const normalizeUsername = (str = '') =>
+  str.trim().toLowerCase().replace(/\s+/g, ' ');
+
+// --- KHO CÂU CHUYỆN & SỰ TÍCH CÁC LOẠI HẠT ---
+const SEED_STORIES = [
+  {
+    id: 'story-lac',
+    seedName: 'Lạc Đỏ Quê Nhà',
+    tag: 'Sự tích & Hồn cốt hạt đất',
+    title: 'Câu chuyện củ lạc đỏ vùi mình trong đất ấm',
+    legendOrigin:
+      'Dân gian vẫn nhắc đến nét đặc biệt của cây lạc: sau khi hoa nở vàng tươi trên giàn lá xanh, cuống hoa lại khéo léo cúi gập xuống, chui sâu vào lòng đất tơi xốp để kết trái. Người xưa ví đức tính ấy như sự khiêm nhường, âm thầm vun đắp ngọt bùi cho đời.',
+    meaning:
+      'Trên triền đồi và bãi đất ven chân núi Tràng Xá, hạt lạc đỏ có lớp vỏ lụa tím hồng mỏng, nhân chắc và đậm vị. Khi rang chín tới rồi giã cùng vừng hoặc nấu kẹo mạch nha, hương lạc lan tỏa ấm áp như tình người vùng cao.',
+    linkedCategory: 'Muối vừng'
+  },
+  {
+    id: 'story-vung',
+    seedName: 'Hạt Vừng (Mè Vàng & Mè Đen)',
+    tag: 'Truyền thuyết hạt nhỏ sức lớn',
+    title: 'Hạt vừng nhỏ bé và lời nhắc về sự chắt chiu',
+    legendOrigin:
+      'Trong kho tàng truyện kể dân gian, hạt vừng vốn nhỏ xíu, nằm gọn trong những quả nang mảnh mai nhưng lại chứa nguồn dầu thơm ngát. Người xưa dùng hình ảnh "hạt vừng" để nói về những điều tưởng nhỏ bé mà lại mở ra kho báu của sự kiên nhẫn và tỉ mỉ.',
+    meaning:
+      'Làm nên mẻ muối vừng ngon phải qua nhiều công đoạn: đãi sạch sạn cát, phơi nắng giòn rồi đảo đều tay trên lửa nhỏ cho hạt nổ lách tách, dậy mùi thơm thanh tao mà không bị cháy đắng.',
+    linkedCategory: 'Muối vừng'
+  },
+  {
+    id: 'story-do-den',
+    seedName: 'Đỗ Đen Xanh Lòng',
+    tag: 'Văn hóa ẩm thực & Sức khỏe',
+    title: 'Hạt đỗ đen mang "lòng ngọc xanh" mát lành',
+    legendOrigin:
+      'Theo quan niệm dân gian, sắc đen bên ngoài tượng trưng cho sự vững chãi của đất mẹ, còn lõi xanh ngọc bích bên trong gợi lên sức sống tươi mát, thanh khiết. Từ bao đời, hạt đỗ đen xanh lòng hiện diện trong những thức quà giải nhiệt, bồi bổ cho gia đình.',
+    meaning:
+      'Khi rang chín, hạ thổ và phối trộn cùng các loại hạt ngũ cốc, đỗ đen xanh lòng tạo nên vị bùi sâu, thanh mát, góp phần làm phong phú thêm giá trị dinh dưỡng của từng thìa bột ngũ cốc.',
+    linkedCategory: 'Ngũ cốc'
+  },
+  {
+    id: 'story-gao-nep',
+    seedName: 'Gạo Lứt & Nếp Quê',
+    tag: 'Hạt ngọc của đất trời',
+    title: 'Hạt lúa nếp dẻo thơm và mạch nha ngọt lành',
+    legendOrigin:
+      'Hạt lúa từ ngàn đời là "hạt ngọc" nuôi lớn bao thế hệ. Khi hạt nếp cái hòa quyện cùng mầm lúa mạch lên men tự nhiên tạo thành giọt mạch nha vàng óng, trong trẻo, người làm kẹo lạc có thêm chất kết dính thanh dịu mà không cần đường hóa học.',
+    meaning:
+      'Sự kết hợp giữa hạt lạc giòn rụm, vừng thơm và mạch nha dẻo quánh gợi nhắc những phiên chợ quê, những món quà vặt tuổi thơ mộc mạc mà khó quên.',
+    linkedCategory: 'Kẹo lạc'
+  },
+  {
+    id: 'story-hat-sen',
+    seedName: 'Hạt Sen & Đỗ Tương',
+    tag: 'Tinh hoa ngũ cốc',
+    title: 'Hạt sen thanh tịnh và đỗ tương đậm đà',
+    legendOrigin:
+      'Nếu đỗ tương (đậu nành) mang vẻ mộc mạc, giàu đạm nuôi dưỡng sức bền bỉ thì hạt sen lại gắn với sự an yên, thanh nhã của đầm quê. Hai nguồn hạt tưởng khác biệt khi hòa quyện trong ngũ cốc lại bổ trợ nhau trọn vẹn.',
+    meaning:
+      'Mỗi hũ bột ngũ cốc Hạt Lành Tràng Xá là sự giao thoa của nhiều loại hạt quê, hướng tới bữa sáng nhanh gọn, lành mạnh cho người bận rộn, học sinh và người lớn tuổi.',
+    linkedCategory: 'Ngũ cốc'
+  }
+];
+
+// --- DỮ LIỆU SẢN PHẨM KHỞI TẠO ---
+const INITIAL_PRODUCTS = [
+  {
+    id: 'sp-1',
+    name: 'Muối Vừng Ngũ Cốc Tràng Xá (Hũ 300g)',
+    category: 'Muối vừng',
+    price: 65000,
+    costPrice: 32000,
+    stock: 28,
+    weight: '300g',
+    ingredients: 'Lạc đỏ Tràng Xá (45%), vừng vàng quê (25%), hạt điều, óc chó, hạnh nhân, muối hầm thảo dược.',
+    batchCode: 'TX-MV-021226',
+    roastDate: '02/12/2026',
+    farmerHousehold: 'Hộ trồng lạc & vừng sạch xóm Đông Bo – Tràng Xá',
+    origin: 'Xã Tràng Xá, Võ Nhai, Thái Nguyên',
+    badge: 'Bán chạy nhất',
+    isActive: true,
+    priceSetByAdmin: false
+  },
+  {
+    id: 'sp-2',
+    name: 'Kẹo Lạc Giòn Tan Truyền Thống (Túi 300g)',
+    category: 'Kẹo lạc',
+    price: 55000,
+    costPrice: 26000,
+    stock: 35,
+    weight: '300g',
+    ingredients: 'Lạc nhân đỏ chọn lọc rang chín tới, vừng trắng thơm, mạch nha nếp cái, đường mía thô.',
+    batchCode: 'TX-KL-011226',
+    roastDate: '01/12/2026',
+    farmerHousehold: 'Vùng lạc đồi Tràng Xá & cơ sở nấu mạch nha thủ công',
+    origin: 'Xã Tràng Xá, Võ Nhai, Thái Nguyên',
+    badge: 'Giòn rụm ít ngọt',
+    isActive: true,
+    priceSetByAdmin: false
+  },
+  {
+    id: 'sp-3',
+    name: 'Bột Ngũ Cốc Dinh Dưỡng 12 Loại Hạt (Hũ 500g)',
+    category: 'Ngũ cốc',
+    price: 135000,
+    costPrice: 68000,
+    stock: 19,
+    weight: '500g',
+    ingredients: 'Đậu đen xanh lòng, đậu đỏ, đậu xanh, gạo lứt huyết rồng, vừng đen, hạt sen, óc chó, hạt chia.',
+    batchCode: 'TX-NC-301126',
+    roastDate: '30/11/2026',
+    farmerHousehold: 'Liên kết hộ canh tác đậu & ngũ cốc sạch Tràng Xá',
+    origin: 'Xã Tràng Xá, Võ Nhai, Thái Nguyên',
+    badge: 'Thuần tự nhiên 100%',
+    isActive: true,
+    priceSetByAdmin: false
+  },
+  {
+    id: 'sp-4',
+    name: 'Combo Quà Quê Hạt Lành (Muối vừng + Kẹo lạc)',
+    category: 'Combo quà',
+    price: 115000,
+    costPrice: 58000,
+    stock: 14,
+    weight: '600g',
+    ingredients: '1 Hũ Muối Vừng Ngũ Cốc 300g + 1 Túi Kẹo Lạc Truyền Thống 300g kèm túi giấy quà tặng.',
+    batchCode: 'TX-CB-021226',
+    roastDate: '02/12/2026',
+    farmerHousehold: 'Tuyển chọn từ các mẻ rang đặc trưng Tràng Xá',
+    origin: 'Xã Tràng Xá, Võ Nhai, Thái Nguyên',
+    badge: 'Quà biếu ý nghĩa',
+    isActive: true,
+    priceSetByAdmin: false
+  }
+];
+
+// Áp dụng tên & giá tiền đã được Admin bảo lưu để không bao giờ bị ghi đè hay thay đổi ngoài ý muốn
+const applyLockedAdminCatalog = (productList, lockedCatalogMap) => {
+  if (!Array.isArray(productList)) return INITIAL_PRODUCTS;
+  return productList.map((item) => {
+    const locked = lockedCatalogMap?.[item.id];
+    if (locked) {
+      return {
+        ...item,
+        name: locked.name,
+        price: Number(locked.price),
+        priceSetByAdmin: true
+      };
+    }
+    return item;
+  });
+};
+
+const INITIAL_INGREDIENTS = [
+  { id: 'nl-1', name: 'Lạc nhân đỏ Tràng Xá', unit: 'kg', stock: 18.5, unitCost: 58000, minAlert: 5 },
+  { id: 'nl-2', name: 'Vừng vàng đãi sạch', unit: 'kg', stock: 9.2, unitCost: 75000, minAlert: 3 },
+  { id: 'nl-3', name: 'Đậu đen xanh lòng & đậu quê', unit: 'kg', stock: 14.0, unitCost: 48000, minAlert: 4 },
+  { id: 'nl-4', name: 'Mạch nha nếp & Đường mía', unit: 'kg', stock: 8.0, unitCost: 35000, minAlert: 3 },
+  { id: 'nl-5', name: 'Hũ PET nắp nhôm + Tem QR', unit: 'bộ', stock: 42, unitCost: 4500, minAlert: 15 }
+];
+
+const INITIAL_ORDERS = [
+  {
+    id: 'DH-2601',
+    customerName: 'Chị Nguyễn Lan Hương',
+    phone: '0984 512 389',
+    address: 'TP. Thái Nguyên',
+    source: 'Zalo',
+    items: [
+      { productId: 'sp-1', name: 'Muối Vừng Ngũ Cốc Tràng Xá (Hũ 300g)', qty: 2, price: 65000, costPrice: 32000 }
+    ],
+    totalAmount: 130000,
+    totalCost: 64000,
+    status: 'completed',
+    note: 'Giao giờ hành chính',
+    createdAt: '02/12/2026 09:15'
+  }
+];
+
+const STATUS_MAP = {
+  pending: { label: 'Chờ xác nhận', badgeClass: 'bg-amber-100 text-amber-800 border-amber-200' },
+  processing: { label: 'Đang làm mẻ mới', badgeClass: 'bg-blue-100 text-blue-800 border-blue-200' },
+  shipping: { label: 'Đang giao hàng', badgeClass: 'bg-purple-100 text-purple-800 border-purple-200' },
+  completed: { label: 'Hoàn thành', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200' }
+};
+
+const formatVND = (amount) =>
+  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
+
+export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.AUTH) === 'true'
+  );
+  const [showAdminPanel, setShowAdminPanel] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('admin') === '1' || params.get('edit') === '1';
+    }
+    return false;
+  });
+
+  const [activeNav, setActiveNav] = useState('home');
+  const [selectedSeedStory, setSelectedSeedStory] = useState('Tất cả');
+
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  // Kho bảo lưu vĩnh viễn tên & giá sản phẩm do Admin thiết lập
+  const [lockedCatalog, setLockedCatalog] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.LOCKED_CATALOG);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [products, setProducts] = useState(() => {
+    let lockedMap = {};
+    try {
+      const rawLocked = localStorage.getItem(STORAGE_KEYS.LOCKED_CATALOG);
+      if (rawLocked) lockedMap = JSON.parse(rawLocked);
+      const saved = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+      const baseList = saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+      return applyLockedAdminCatalog(baseList, lockedMap);
+    } catch {
+      return INITIAL_PRODUCTS;
+    }
+  });
+
+  const [ingredients, setIngredients] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.INGREDIENTS);
+    return saved ? JSON.parse(saved) : INITIAL_INGREDIENTS;
+  });
+
+  const [orders, setOrders] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.ORDERS);
+    return saved ? JSON.parse(saved) : INITIAL_ORDERS;
+  });
+
+  // Luôn bảo lưu products & lockedCatalog bền vững
+  useEffect(() => {
+    const protectedProducts = applyLockedAdminCatalog(products, lockedCatalog);
+    localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(protectedProducts));
+  }, [products, lockedCatalog]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.LOCKED_CATALOG, JSON.stringify(lockedCatalog));
+  }, [lockedCatalog]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.INGREDIENTS, JSON.stringify(ingredients));
+  }, [ingredients]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+  }, [orders]);
+
+  const [selectedCategory, setSelectedCategory] = useState('Tất cả');
+  const [cart, setCart] = useState([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [qrInputCode, setQrInputCode] = useState('TX-MV-021226');
+  const [qrProduct, setQrProduct] = useState(null);
+  const [checkoutForm, setCheckoutForm] = useState({
+    customerName: '',
+    phone: '',
+    address: '',
+    note: ''
+  });
+  const [toastMessage, setToastMessage] = useState(null);
+
+  const [adminTab, setAdminTab] = useState('products');
+  const [orderFilter, setOrderFilter] = useState('all');
+  const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const [productModalData, setProductModalData] = useState(null);
+  const [manualOrder, setManualOrder] = useState({
+    customerName: '',
+    phone: '',
+    address: '',
+    source: 'Zalo',
+    productId: 'sp-1',
+    qty: 1,
+    note: ''
+  });
+  const [batchForm, setBatchForm] = useState({
+    productId: 'sp-1',
+    producedQty: 15,
+    peanutUsed: 2.5,
+    sesameUsed: 1.5,
+    otherUsed: 0.8,
+    jarsUsed: 15
+  });
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const handleAdminLogin = (e) => {
+    e.preventDefault();
+    if (
+      ADMIN_CREDENTIALS.usernames.includes(normalizeUsername(loginForm.username)) &&
+      loginForm.password.trim() === ADMIN_CREDENTIALS.password
+    ) {
+      setIsAuthenticated(true);
+      localStorage.setItem(STORAGE_KEYS.AUTH, 'true');
+      setIsLoginModalOpen(false);
+      setShowAdminPanel(true);
+      setLoginError('');
+      setLoginForm({ username: '', password: '' });
+      showToast('Chào mừng HẠT LÀNH TRÀNG XÁ đăng nhập thành công!');
+    } else {
+      setLoginError('Tên Admin hoặc mật khẩu đăng nhập chưa đúng!');
+    }
+  };
+
+  const handleAdminLogout = () => {
+    setIsAuthenticated(false);
+    setShowAdminPanel(false);
+    localStorage.removeItem(STORAGE_KEYS.AUTH);
+    showToast('Đã đăng xuất khỏi tài khoản Quản trị.');
+  };
+
+  const metrics = useMemo(() => {
+    const completedOrders = orders.filter((o) => o.status === 'completed');
+    const activeOrders = orders.filter((o) => o.status !== 'completed');
+    const completedRevenue = completedOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+    const completedCost = completedOrders.reduce((sum, o) => sum + (o.totalCost || 0), 0);
+    const completedProfit = completedRevenue - completedCost;
+    const totalExpectedRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+    const lowStockIngredients = ingredients.filter((i) => i.stock <= i.minAlert);
+
+    const categoryTotals = {};
+    orders.forEach((order) => {
+      order.items.forEach((item) => {
+        const prod = products.find((p) => p.id === item.productId);
+        const cat = prod ? prod.category : 'Khác';
+        categoryTotals[cat] = (categoryTotals[cat] || 0) + item.price * item.qty;
+      });
+    });
+
+    return {
+      completedRevenue,
+      completedProfit,
+      totalExpectedRevenue,
+      pendingCount: activeOrders.length,
+      completedCount: completedOrders.length,
+      lowStockIngredients,
+      categoryTotals
+    };
+  }, [orders, ingredients, products]);
+
+  // Khách hàng chỉ được thêm vào giỏ theo đúng giá & tên sản phẩm hiện hành do Admin đặt
+  const addToCart = (product) => {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.product.id === product.id
+            ? { ...item, product, qty: item.qty + 1 }
+            : item
+        );
+      }
+      return [...prev, { product, qty: 1 }];
+    });
+    setIsCartOpen(true);
+  };
+
+  const updateCartQty = (productId, delta) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.product.id === productId ? { ...item, qty: Math.max(0, item.qty + delta) } : item
+        )
+        .filter((item) => item.qty > 0)
+    );
+  };
+
+  const cartTotal = cart.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+
+  const handleCustomerCheckout = (e) => {
+    e.preventDefault();
+    if (cart.length === 0) return;
+
+    // Luôn lấy tên & giá mới nhất đã được Admin bảo lưu cho từng sản phẩm
+    const orderItems = cart.map((c) => {
+      const currentProd = products.find((p) => p.id === c.product.id) || c.product;
+      return {
+        productId: currentProd.id,
+        name: currentProd.name,
+        qty: c.qty,
+        price: Number(currentProd.price),
+        costPrice: Number(currentProd.costPrice)
+      };
+    });
+
+    const newOrderId = `DH-${Math.floor(2600 + Math.random() * 900)}`;
+    const totalAmount = orderItems.reduce((s, i) => s + i.price * i.qty, 0);
+    const newOrder = {
+      id: newOrderId,
+      customerName: checkoutForm.customerName,
+      phone: checkoutForm.phone,
+      address: checkoutForm.address,
+      source: 'Web Gian Hàng',
+      items: orderItems,
+      totalAmount,
+      totalCost: orderItems.reduce((s, i) => s + i.costPrice * i.qty, 0),
+      status: 'pending',
+      note: checkoutForm.note,
+      createdAt: new Date().toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    };
+
+    setProducts((prev) =>
+      prev.map((p) => {
+        const ordered = cart.find((c) => c.product.id === p.id);
+        return ordered ? { ...p, stock: Math.max(0, p.stock - ordered.qty) } : p;
+      })
+    );
+    setOrders((prev) => [newOrder, ...prev]);
+    setCart([]);
+    setCheckoutForm({ customerName: '', phone: '', address: '', note: '' });
+    setIsCartOpen(false);
+    showToast(`Đặt hàng thành công! Mã đơn: ${newOrderId}`);
+  };
+
+  // --- CHỈ ADMIN MỚI ĐƯỢC MỞ FORM THÊM / SỬA TÊN & GIÁ SẢN PHẨM ---
+  const openAddProductModal = () => {
+    if (!isAuthenticated) {
+      showToast('Chỉ tài khoản Admin mới được thêm sản phẩm & đặt giá.');
+      return;
+    }
+    const todayStr = new Date().toLocaleDateString('vi-VN');
+    setProductModalData({
+      isNew: true,
+      id: `sp-${Date.now()}`,
+      name: '',
+      category: 'Muối vừng',
+      price: 65000,
+      costPrice: 30000,
+      stock: 20,
+      weight: '300g',
+      ingredients: '',
+      batchCode: `TX-${todayStr.replace(/\//g, '').slice(0, 6)}`,
+      roastDate: todayStr,
+      farmerHousehold: 'Hộ sản xuất & vùng hạt sạch Tràng Xá',
+      origin: 'Xã Tràng Xá, Võ Nhai, Thái Nguyên',
+      badge: 'Mẻ rang mới',
+      isActive: true,
+      priceSetByAdmin: true
+    });
+  };
+
+  const handleSaveProductModal = (e) => {
+    e.preventDefault();
+    // Chặn tuyệt đối nếu không phải Admin
+    if (!isAuthenticated || !productModalData) return;
+
+    const cleanName = productModalData.name.trim();
+    const cleanPrice = Math.max(0, Number(productModalData.price) || 0);
+    if (!cleanName) return;
+
+    const updatedItem = {
+      ...productModalData,
+      name: cleanName,
+      price: cleanPrice,
+      costPrice: Math.max(0, Number(productModalData.costPrice) || 0),
+      stock: Math.max(0, Number(productModalData.stock) || 0),
+      priceSetByAdmin: true
+    };
+
+    // Bảo lưu vĩnh viễn tên & giá sản phẩm do Admin đặt
+    setLockedCatalog((prev) => {
+      const next = {
+        ...prev,
+        [updatedItem.id]: {
+          name: cleanName,
+          price: cleanPrice,
+          updatedAt: new Date().toISOString()
+        }
+      };
+      localStorage.setItem(STORAGE_KEYS.LOCKED_CATALOG, JSON.stringify(next));
+      return next;
+    });
+
+    if (productModalData.isNew) {
+      const { isNew, ...newProd } = updatedItem;
+      setProducts((prev) => [newProd, ...prev]);
+      showToast('Đã thêm sản phẩm & bảo lưu tên, giá bán vĩnh viễn!');
+    } else {
+      setProducts((prev) =>
+        prev.map((p) => (p.id === updatedItem.id ? updatedItem : p))
+      );
+      showToast('Đã sửa tên & giá bán — giá mới đã được bảo lưu không đổi!');
+    }
+    setProductModalData(null);
+  };
+
+  const handleToggleProductVisibility = (id) => {
+    if (!isAuthenticated) return;
+    setProducts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, isActive: !p.isActive } : p))
+    );
+  };
+
+  const handleDeleteProduct = (id, name) => {
+    if (!isAuthenticated) return;
+    if (window.confirm(`Xóa sản phẩm "${name}"?`)) {
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      setLockedCatalog((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        localStorage.setItem(STORAGE_KEYS.LOCKED_CATALOG, JSON.stringify(next));
+        return next;
+      });
+      showToast('Đã xóa sản phẩm.');
+    }
+  };
+
+  const handleStatusChange = (orderId, newStatus) => {
+    if (!isAuthenticated) return;
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
+    );
+  };
+
+  const handleAddManualOrder = (e) => {
+    e.preventDefault();
+    if (!isAuthenticated) return;
+    const prod = products.find((p) => p.id === manualOrder.productId);
+    if (!prod) return;
+    const qty = Number(manualOrder.qty) || 1;
+    const newOrder = {
+      id: `DH-${Math.floor(2600 + Math.random() * 900)}`,
+      customerName: manualOrder.customerName,
+      phone: manualOrder.phone,
+      address: manualOrder.address,
+      source: manualOrder.source,
+      items: [
+        {
+          productId: prod.id,
+          name: prod.name,
+          qty,
+          price: Number(prod.price),
+          costPrice: Number(prod.costPrice)
+        }
+      ],
+      totalAmount: Number(prod.price) * qty,
+      totalCost: Number(prod.costPrice) * qty,
+      status: 'processing',
+      note: manualOrder.note,
+      createdAt: new Date().toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    };
+    setProducts((prev) =>
+      prev.map((p) => (p.id === prod.id ? { ...p, stock: Math.max(0, p.stock - qty) } : p))
+    );
+    setOrders((prev) => [newOrder, ...prev]);
+    setIsNewOrderModalOpen(false);
+    setManualOrder({
+      customerName: '',
+      phone: '',
+      address: '',
+      source: 'Zalo',
+      productId: products[0]?.id || 'sp-1',
+      qty: 1,
+      note: ''
+    });
+    showToast('Đã thêm đơn hàng mới!');
+  };
+
+  const handleRecordProductionBatch = (e) => {
+    e.preventDefault();
+    if (!isAuthenticated) return;
+    const todayStr = new Date().toLocaleDateString('vi-VN');
+    const prefix = batchForm.productId === 'sp-1' ? 'MV' : batchForm.productId === 'sp-2' ? 'KL' : 'NC';
+    const newBatchCode = `TX-${prefix}-${todayStr.replace(/\//g, '').slice(0, 6)}`;
+
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === batchForm.productId
+          ? {
+              ...p,
+              stock: p.stock + Number(batchForm.producedQty),
+              roastDate: todayStr,
+              batchCode: newBatchCode
+            }
+          : p
+      )
+    );
+    setIngredients((prev) =>
+      prev.map((ing) => {
+        if (ing.id === 'nl-1') return { ...ing, stock: Math.max(0, +(ing.stock - Number(batchForm.peanutUsed)).toFixed(2)) };
+        if (ing.id === 'nl-2') return { ...ing, stock: Math.max(0, +(ing.stock - Number(batchForm.sesameUsed)).toFixed(2)) };
+        if (ing.id === 'nl-3') return { ...ing, stock: Math.max(0, +(ing.stock - Number(batchForm.otherUsed)).toFixed(2)) };
+        if (ing.id === 'nl-5') return { ...ing, stock: Math.max(0, ing.stock - Number(batchForm.jarsUsed)) };
+        return ing;
+      })
+    );
+    setIsBatchModalOpen(false);
+    showToast('Đã lưu mẻ rang & cập nhật kho!');
+  };
+
+  const handleAdjustIngredient = (id, delta) => {
+    if (!isAuthenticated) return;
+    setIngredients((prev) =>
+      prev.map((ing) =>
+        ing.id === id ? { ...ing, stock: Math.max(0, +(ing.stock + delta).toFixed(1)) } : ing
+      )
+    );
+  };
+
+  const visibleCustomerProducts = useMemo(() => {
+    const activeList = products.filter((p) => p.isActive);
+    return selectedCategory === 'Tất cả'
+      ? activeList
+      : activeList.filter((p) => p.category === selectedCategory);
+  }, [products, selectedCategory]);
+
+  const filteredStories = useMemo(() => {
+    if (selectedSeedStory === 'Tất cả') return SEED_STORIES;
+    return SEED_STORIES.filter((s) => s.seedName === selectedSeedStory);
+  }, [selectedSeedStory]);
+
+  const filteredOrders =
+    orderFilter === 'all' ? orders : orders.filter((o) => o.status === orderFilter);
+
+  const isAdminViewActive = isAuthenticated && showAdminPanel;
+
+  const navItems = [
+    { id: 'home', label: 'Trang chủ' },
+    { id: 'products', label: 'Sản phẩm' },
+    { id: 'passport', label: 'Passport' },
+    { id: 'qr', label: 'Quét QR' },
+    { id: 'map', label: 'Hạt Map' },
+    { id: 'story', label: 'Hạt Story' },
+    { id: 'pitch', label: 'Pitch' },
+    { id: 'brandhub', label: 'Brand Hub' }
+  ];
+
+  const handleLookupBatch = (code) => {
+    const found =
+      products.find((p) => p.batchCode.toLowerCase() === code.trim().toLowerCase()) ||
+      products[0];
+    setQrProduct(found);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F5F7F0] text-[#1E2E20] font-sans selection:bg-emerald-200">
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 bg-[#234E2E] text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-2.5">
+          <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0" />
+          <p className="font-semibold text-sm">{toastMessage}</p>
+        </div>
+      )}
+
+      {/* THANH ĐIỀU HƯỚNG */}
+      <header className="sticky top-0 z-40 bg-[#F8FAF4]/95 backdrop-blur-md border-b border-emerald-900/10">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <button
+            onClick={() => {
+              setShowAdminPanel(false);
+              setActiveNav('home');
+            }}
+            className="flex items-center gap-3 text-left shrink-0"
+          >
+            <div className="w-10 h-10 rounded-full bg-[#2B5938] text-white flex items-center justify-center font-extrabold text-sm tracking-tight shadow-xs">
+              HL
+            </div>
+            <div>
+              <p className="font-extrabold text-sm sm:text-base tracking-tight text-[#1E3A24] leading-none">
+                HẠT LÀNH TRÀNG XÁ
+              </p>
+              <p className="text-[10px] font-bold tracking-wider uppercase text-[#6B7C68] mt-1">
+                TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {CONTACT_PHONE}
+              </p>
+            </div>
+          </button>
+
+          {!isAdminViewActive ? (
+            <nav className="hidden lg:flex items-center gap-1">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveNav(item.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                    activeNav === item.id
+                      ? 'bg-[#DCE8DC] text-[#1E3A24]'
+                      : 'text-[#374739] hover:bg-emerald-900/5'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          ) : (
+            <div className="hidden md:flex items-center gap-1.5 bg-white p-1 rounded-full border border-emerald-900/10">
+              {[
+                { id: 'products', label: 'Tên & Giá SP', icon: Edit3 },
+                { id: 'orders', label: `Đơn hàng (${orders.length})`, icon: ClipboardList },
+                { id: 'inventory', label: 'Kho & Mẻ rang', icon: Package },
+                { id: 'overview', label: 'Doanh thu & Lãi', icon: BarChart3 }
+              ].map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setAdminTab(t.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                      adminTab === t.id
+                        ? 'bg-[#2B5938] text-white'
+                        : 'text-[#374739] hover:bg-emerald-50'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 shrink-0">
+            {!isAdminViewActive && (
+              <button
+                onClick={() => setIsCartOpen(true)}
+                className="relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-emerald-900/15 text-[#1E3A24] hover:bg-emerald-50 transition"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-[#2B5938]" />
+                <span>Giỏ</span>
+                {cartCount > 0 && (
+                  <span className="bg-[#2B5938] text-white text-[10px] px-1.5 py-0.5 rounded-full">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {isAuthenticated ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setShowAdminPanel(!showAdminPanel)}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-emerald-900/20 text-[#1E3A24] hover:bg-emerald-50 transition"
+                >
+                  {showAdminPanel ? 'Gian hàng' : 'Admin'}
+                </button>
+                <button
+                  onClick={handleAdminLogout}
+                  title="Đăng xuất"
+                  className="p-1.5 rounded-full bg-stone-200/70 hover:bg-rose-100 text-stone-700 hover:text-rose-700 transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setIsLoginModalOpen(true)}
+                className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white border border-emerald-900/20 text-[#1E3A24] hover:bg-emerald-50 transition"
+              >
+                Admin
+              </button>
+            )}
+          </div>
+        </div>
+
+        {!isAdminViewActive && (
+          <div className="flex lg:hidden items-center gap-1 overflow-x-auto px-4 pb-2.5 no-scrollbar">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setActiveNav(item.id)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                  activeNav === item.id
+                    ? 'bg-[#DCE8DC] text-[#1E3A24]'
+                    : 'bg-white/80 text-[#374739]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+
+      {/* FORM ĐĂNG NHẬP ADMIN */}
+      {showAdminPanel && !isAuthenticated ? (
+        <main className="max-w-md mx-auto px-4 py-16">
+          <form
+            onSubmit={handleAdminLogin}
+            className="bg-white rounded-3xl p-7 border border-emerald-900/10 shadow-xl space-y-4"
+          >
+            <div className="text-center space-y-1.5">
+              <div className="w-12 h-12 rounded-2xl bg-[#E5EFE5] text-[#2B5938] flex items-center justify-center mx-auto">
+                <Lock className="w-6 h-6" />
+              </div>
+              <h2 className="text-xl font-extrabold text-[#1E3A24]">Đăng Nhập Quản Trị Viên</h2>
+              <p className="text-xs text-stone-500">
+                Chỉ Admin <strong>HẠT LÀNH TRÀNG XÁ</strong> mới được đặt & sửa tên, giá sản phẩm
+              </p>
+            </div>
+
+            {loginError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold p-3 rounded-xl text-center">
+                {loginError}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Tên Admin</label>
+                <input
+                  required
+                  type="text"
+                  placeholder="HẠT LÀNH TRÀNG XÁ"
+                  value={loginForm.username}
+                  onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:border-[#2B5938] outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Mật khẩu đăng nhập</label>
+                <div className="relative">
+                  <input
+                    required
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Nhập mật khẩu đăng nhập"
+                    value={loginForm.password}
+                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:border-[#2B5938] outline-none pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-2.5 text-stone-400 hover:text-stone-600"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-[#2B5938] hover:bg-[#21462B] text-white font-bold py-3 rounded-xl text-sm transition"
+            >
+              Đăng Nhập Hệ Thống
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowAdminPanel(false)}
+              className="w-full text-xs text-stone-500 hover:text-[#1E3A24] font-medium pt-1"
+            >
+              ← Quay lại trang chủ
+            </button>
+          </form>
+        </main>
+      ) : !isAdminViewActive ? (
+        /* =====================================================================
+           GIAO DIỆN CHÍNH CHO KHÁCH HÀNG (CHỈ XEM TÊN/GIÁ CỐ ĐỊNH & ĐẶT HÀNG)
+           ===================================================================== */
+        <main className="max-w-6xl mx-auto px-4 pt-6 pb-16 space-y-12">
+          {(activeNav === 'home' || activeNav === 'products') && (
+            <section className="grid lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-6 space-y-4">
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E6EFE6] text-[#2B5938] text-[11px] font-bold tracking-wider uppercase">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  DỰ ÁN KHỞI NGHIỆP • TRÀNG XÁ, THÁI NGUYÊN
+                </div>
+
+                <h2
+                  style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}
+                  className="text-5xl sm:text-6xl italic font-bold text-[#4C7A34] leading-[1.03] tracking-tight"
+                >
+                  Hạt Lành <br />
+                  Tràng Xá
+                </h2>
+
+                <p className="text-xs font-extrabold tracking-widest uppercase text-[#374739] pt-1">
+                  TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG
+                </p>
+
+                <p className="text-sm sm:text-base text-[#4B5B4D] leading-relaxed max-w-xl">
+                  <strong>Hạt Lành Tràng Xá</strong> là dự án khởi nghiệp phát triển giá trị từ lạc đỏ, vừng vàng, đỗ quê và các loại hạt sạch vùng cao Tràng Xá (Thái Nguyên) thành <strong>Muối vừng ngũ cốc</strong>, <strong>Kẹo lạc giòn tan</strong> và <strong>Bột ngũ cốc dinh dưỡng</strong> — kết nối sản phẩm bản địa với câu chuyện con người, công nghệ truy xuất và lối sống xanh.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    onClick={() => setActiveNav('products')}
+                    className="inline-flex items-center gap-2 bg-[#2B5938] hover:bg-[#20452A] text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-sm transition"
+                  >
+                    <span>Khám phá Hạt Lành</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    onClick={() => setActiveNav('story')}
+                    className="inline-flex items-center gap-2 bg-white hover:bg-[#F0F5EE] text-[#1E3A24] border border-emerald-900/15 font-semibold text-sm px-5 py-3 rounded-xl transition"
+                  >
+                    <BookOpen className="w-4 h-4 text-[#2B5938]" />
+                    <span>Sự tích các loại hạt</span>
+                  </button>
+
+                  <a
+                    href={`tel:${CONTACT_PHONE}`}
+                    className="inline-flex items-center gap-2 bg-[#FFF8E7] hover:bg-amber-100 text-[#1E3A24] border border-amber-300 font-bold text-sm px-4 py-3 rounded-xl transition"
+                  >
+                    <Phone className="w-4 h-4 text-amber-700" />
+                    <span>SĐT: {CONTACT_PHONE}</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 relative pt-2 pb-6 sm:pb-4">
+                <div className="rounded-3xl overflow-hidden border border-emerald-900/15 bg-gradient-to-br from-[#D7E6D2] via-[#EBF2E4] to-[#C8D9B8] p-6 sm:p-8 shadow-md min-h-[300px] flex flex-col justify-between relative">
+                  <div className="flex items-center justify-between">
+                    <span className="px-3 py-1 rounded-full bg-white/85 text-[#2B5938] text-[11px] font-bold">
+                      100% Hạt Quê • Không Chất Bảo Quản
+                    </span>
+                    <span className="text-xs font-bold text-[#2B5938] bg-amber-100/90 px-3 py-1 rounded-full border border-amber-200">
+                      Tràng Xá • Thái Nguyên
+                    </span>
+                  </div>
+
+                  <div className="my-6 text-center space-y-1.5">
+                    <p className="text-xs font-bold uppercase tracking-widest text-[#3D6137]">
+                      Đặc Sản Thủ Công Bản Địa
+                    </p>
+                    <p
+                      style={{ fontFamily: "'Georgia', serif" }}
+                      className="text-3xl sm:text-4xl font-extrabold text-[#3B2314]"
+                    >
+                      Muối Vừng • Kẹo Lạc • Ngũ Cốc
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#4B5B4D] max-w-md mx-auto">
+                      Rang xay mẻ nhỏ mỗi ngày từ lạc đỏ, vừng vàng, đậu quê và các loại hạt dinh dưỡng.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#374739]">
+                    <span>✓ Rang mới giữ vị bùi ngậy</span>
+                    <span>✓ SĐT đặt hàng: {CONTACT_PHONE}</span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setActiveNav('passport')}
+                  className="mt-3 sm:mt-0 sm:absolute sm:-top-2 sm:-right-2 bg-white rounded-2xl px-4 py-3 shadow-lg border border-emerald-900/10 flex items-center gap-3 text-left hover:scale-[1.02] transition"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-[#EDF3EC] text-[#2B5938] flex items-center justify-center shrink-0">
+                    <QrCode className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#6B7C68]">
+                      HẠT PASSPORT
+                    </p>
+                    <p className="text-xs sm:text-sm font-bold text-[#1E3A24]">
+                      Quét để truy xuất
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => setActiveNav('map')}
+                  className="mt-3 sm:mt-0 sm:absolute sm:-bottom-3 sm:left-4 bg-white rounded-2xl px-4 py-3 shadow-lg border border-emerald-900/10 text-left hover:scale-[1.02] transition"
+                >
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#6B7C68]">
+                    NGUỒN GỐC
+                  </p>
+                  <p className="text-sm font-extrabold text-[#1E3A24]">Tràng Xá</p>
+                  <p className="text-[11px] text-[#5B6B5C]">
+                    Vùng đất • con người • câu chuyện
+                  </p>
+                </button>
+              </div>
+            </section>
+          )}
+
+          <section className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-emerald-900/10">
+            {[
+              { id: 'story', title: 'STORY', desc: 'Sự tích & câu chuyện hạt' },
+              { id: 'qr', title: 'TRACE', desc: 'Truy xuất' },
+              { id: 'map', title: 'MAP', desc: 'Vùng nguyên liệu' },
+              { id: 'pitch', title: 'GREEN', desc: 'Giá trị xanh' }
+            ].map((col) => (
+              <button
+                key={col.title}
+                onClick={() => setActiveNav(col.id)}
+                className="text-left p-2 rounded-xl hover:bg-white/70 transition"
+              >
+                <p className="text-[11px] font-extrabold tracking-widest uppercase text-[#5C6E5D]">
+                  {col.title}
+                </p>
+                <p className="text-sm font-bold text-[#1E3A24] mt-0.5">{col.desc}</p>
+              </button>
+            ))}
+          </section>
+
+          {/* GIAN HÀNG SẢN PHẨM KHÁCH ĐẶT (CHỈ ĐỌC TÊN & GIÁ DO ADMIN ĐẶT) */}
+          {(activeNav === 'home' || activeNav === 'products') && (
+            <section className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <h3 className="text-2xl font-extrabold text-[#1E3A24]">
+                    Gian Hàng Hạt Lành Tràng Xá
+                  </h3>
+                  <p className="text-sm text-[#5B6B5C] mt-0.5">
+                    Đặt hàng trực tiếp trên web hoặc gọi SĐT liên hệ <strong>{CONTACT_PHONE}</strong>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {['Tất cả', 'Muối vừng', 'Kẹo lạc', 'Ngũ cốc', 'Combo quà'].map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                        selectedCategory === cat
+                          ? 'bg-[#2B5938] text-white'
+                          : 'bg-white text-[#374739] border border-emerald-900/10 hover:bg-emerald-50'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-6">
+                {visibleCustomerProducts.map((product) => (
+                  <div
+                    key={product.id}
+                    className="bg-white rounded-3xl border border-emerald-900/10 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div>
+                          <span className="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E6EFE6] text-[#2B5938] mb-1.5">
+                            {product.badge} • {product.weight}
+                          </span>
+                          <h4 className="font-bold text-lg text-[#1E3A24]">{product.name}</h4>
+                        </div>
+                      </div>
+
+                      <p className="text-xs sm:text-sm text-[#4B5B4D] bg-[#F8FAF4] rounded-2xl p-3 leading-relaxed">
+                        <strong>Thành phần:</strong> {product.ingredients}
+                      </p>
+
+                      <div className="mt-3 flex items-center justify-between text-xs text-[#5B6B5C]">
+                        <span>
+                          Mẻ <strong>{product.batchCode}</strong> ({product.roastDate})
+                        </span>
+                        <button
+                          onClick={() => setQrProduct(product)}
+                          className="inline-flex items-center gap-1 font-bold text-[#2B5938] underline underline-offset-2"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          Passport QR
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs text-stone-500">
+                          {product.stock > 0 ? `Còn ${product.stock} phần` : 'Tạm hết mẻ'}
+                        </p>
+                        <p className="text-xl font-extrabold text-[#2B5938]">
+                          {formatVND(product.price)}
+                        </p>
+                      </div>
+
+                      <button
+                        disabled={product.stock === 0}
+                        onClick={() => addToCart(product)}
+                        className="inline-flex items-center gap-1.5 bg-[#2B5938] hover:bg-[#20452A] disabled:bg-stone-300 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Đặt hàng</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(activeNav === 'home' || activeNav === 'story') && (
+            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-900/10 shadow-xs space-y-6">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#2B5938]">
+                    <BookOpen className="w-4 h-4" />
+                    <span>HẠT STORY • SỰ TÍCH & CÂU CHUYỆN CÁC LOẠI HẠT</span>
+                  </div>
+                  <h3 className="text-2xl font-extrabold text-[#1E3A24] mt-1">
+                    Câu Chuyện Đặc Sắc Phía Sau Mỗi Loại Hạt
+                  </h3>
+                  <p className="text-sm text-[#5B6B5C] mt-1">
+                    Khám phá nét đẹp văn hóa dân gian, sự tích và giá trị quê hương của từng hạt làm nên đặc sản Hạt Lành Tràng Xá.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    'Tất cả',
+                    'Lạc Đỏ Quê Nhà',
+                    'Hạt Vừng (Mè Vàng & Mè Đen)',
+                    'Đỗ Đen Xanh Lòng',
+                    'Gạo Lứt & Nếp Quê',
+                    'Hạt Sen & Đỗ Tương'
+                  ].map((seed) => (
+                    <button
+                      key={seed}
+                      onClick={() => setSelectedSeedStory(seed)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                        selectedSeedStory === seed
+                          ? 'bg-[#2B5938] text-white'
+                          : 'bg-[#F8FAF4] text-[#374739] border border-emerald-900/10 hover:bg-[#E6EFE6]'
+                      }`}
+                    >
+                      {seed}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {filteredStories.map((story) => (
+                  <article
+                    key={story.id}
+                    className="rounded-2xl bg-[#F8FAF4] border border-emerald-900/10 p-5 flex flex-col justify-between space-y-4"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#E6EFE6] text-[#2B5938]">
+                          {story.seedName}
+                        </span>
+                        <span className="text-[11px] font-semibold text-amber-800">
+                          {story.tag}
+                        </span>
+                      </div>
+
+                      <h4 className="font-bold text-base text-[#1E3A24] leading-snug">
+                        {story.title}
+                      </h4>
+
+                      <div className="space-y-2 text-xs sm:text-sm text-[#4B5B4D] leading-relaxed">
+                        <p>
+                          <strong className="text-[#1E3A24]">Sự tích & truyền kể:</strong>{' '}
+                          {story.legendOrigin}
+                        </p>
+                        <p>
+                          <strong className="text-[#1E3A24]">Hương vị Tràng Xá:</strong>{' '}
+                          {story.meaning}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-emerald-900/10 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-[#5B6B5C]">
+                        Nhóm: {story.linkedCategory}
+                      </span>
+                      <button
+                        onClick={() => {
+                          setSelectedCategory(story.linkedCategory);
+                          setActiveNav('products');
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#2B5938] hover:underline"
+                      >
+                        <span>Xem sản phẩm</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(activeNav === 'passport' || activeNav === 'qr') && (
+            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-900/10 shadow-xs space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#2B5938]">
+                    HẠT PASSPORT & TRUY XUẤT QR
+                  </span>
+                  <h3 className="text-2xl font-extrabold text-[#1E3A24] mt-1">
+                    Hộ Chiếu Số Truy Xuất Từng Mẻ Hạt
+                  </h3>
+                  <p className="text-sm text-[#5B6B5C] mt-1">
+                    Nhập hoặc chọn mã mẻ trên bao bì để xem ngày rang, hộ nguyên liệu và thành phần.
+                  </p>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={qrInputCode}
+                    onChange={(e) => setQrInputCode(e.target.value)}
+                    placeholder="Nhập mã mẻ (VD: TX-MV-021226)"
+                    className="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm font-mono outline-none focus:border-[#2B5938]"
+                  />
+                  <button
+                    onClick={() => handleLookupBatch(qrInputCode)}
+                    className="inline-flex items-center gap-1.5 bg-[#2B5938] text-white px-4 py-2.5 rounded-xl text-sm font-bold"
+                  >
+                    <ScanLine className="w-4 h-4" />
+                    Tra cứu
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {products.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => {
+                      setQrInputCode(p.batchCode);
+                      setQrProduct(p);
+                    }}
+                    className="p-4 rounded-2xl bg-[#F8FAF4] hover:bg-[#EBF2E4] border border-emerald-900/10 text-left transition"
+                  >
+                    <p className="font-mono text-xs font-extrabold text-[#2B5938]">{p.batchCode}</p>
+                    <p className="font-bold text-sm text-[#1E3A24] mt-1 line-clamp-1">{p.name}</p>
+                    <p className="text-xs text-[#5B6B5C] mt-1">Rang: {p.roastDate}</p>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {activeNav === 'map' && (
+            <section className="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-900/10 shadow-xs space-y-5">
+              <div className="flex items-center gap-2 text-[#2B5938] font-extrabold text-xs uppercase tracking-wider">
+                <Compass className="w-4 h-4" />
+                <span>HẠT MAP • VÙNG NGUYÊN LIỆU TRÀNG XÁ</span>
+              </div>
+              <h3 className="text-2xl font-extrabold text-[#1E3A24]">
+                Bản Đồ Vùng Hạt Sạch Xã Tràng Xá, Thái Nguyên
+              </h3>
+              <div className="grid md:grid-cols-3 gap-4 text-sm">
+                <div className="p-4 rounded-2xl bg-[#F8FAF4] border border-emerald-900/10">
+                  <p className="font-bold text-[#1E3A24]">Vùng lạc đỏ & vừng vàng</p>
+                  <p className="text-xs text-[#5B6B5C] mt-1">
+                    Canh tác theo hướng an toàn tại các xóm vùng cao Tràng Xá, cho hạt chắc, giàu dầu bùi.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-[#F8FAF4] border border-emerald-900/10">
+                  <p className="font-bold text-[#1E3A24]">Vùng đậu quê & ngũ cốc</p>
+                  <p className="text-xs text-[#5B6B5C] mt-1">
+                    Đậu đen xanh lòng, đậu đỏ, gạo lứt tuyển chọn kỹ lưỡng trước khi rang hạ thổ và xay mịn.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-[#F8FAF4] border border-emerald-900/10">
+                  <p className="font-bold text-[#1E3A24]">Xưởng rang thủ công & đóng gói</p>
+                  <p className="text-xs text-[#5B6B5C] mt-1">
+                    Kiểm soát nhiệt độ rang từng mẻ nhỏ, đóng hũ/túi kín khí và dán mã QR truy xuất.
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {(activeNav === 'pitch' || activeNav === 'brandhub') && (
+            <section className="grid md:grid-cols-2 gap-6">
+              <div className="bg-white rounded-3xl p-6 border border-emerald-900/10 shadow-xs space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#2B5938]">
+                  <Briefcase className="w-4 h-4" />
+                  <span>PITCH DECK • MÔ HÌNH KHỞI NGHIỆP</span>
+                </div>
+                <h3 className="text-xl font-extrabold text-[#1E3A24]">
+                  Hạt Lành Tràng Xá – Gieo Giá Trị Vàng
+                </h3>
+                <ul className="space-y-2 text-sm text-[#4B5B4D]">
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#2B5938]" />
+                    <span>3 dòng sản phẩm cốt lõi: Muối vừng ngũ cốc, Kẹo lạc, Bột ngũ cốc.</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#2B5938]" />
+                    <span>Kết hợp bán lẻ, quà biếu địa phương và quản lý kho – giá vốn – đơn hàng.</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#2B5938]" />
+                    <span>Minh bạch nguồn gốc qua Hộ chiếu số & mã QR từng mẻ.</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="bg-white rounded-3xl p-6 border border-emerald-900/10 shadow-xs space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-[#2B5938]">
+                  <Palette className="w-4 h-4" />
+                  <span>BRAND HUB • BỘ NHẬN DIỆN THƯƠNG HIỆU</span>
+                </div>
+                <h3 className="text-xl font-extrabold text-[#1E3A24]">
+                  Ngôn Ngữ Hình Ảnh & Giá Trị Cốt Lõi
+                </h3>
+                <p className="text-sm text-[#4B5B4D] leading-relaxed">
+                  Tông xanh lá rừng Tràng Xá (<strong>#2B5938</strong>), nền kem hạt lành (<strong>#F5F7F0</strong>) và sắc vàng giá trị nông sản. Cam kết 3 không: không chất bảo quản, không phẩm màu tổng hợp, không hương liệu nhân tạo.
+                </p>
+              </div>
+            </section>
+          )}
+
+          {/* FOOTER */}
+          <footer className="bg-[#234E2E] text-emerald-50 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h4 className="font-extrabold text-lg text-white">
+                HẠT LÀNH TRÀNG XÁ — Gieo Giá Trị Vàng
+              </h4>
+              <p className="text-xs sm:text-sm text-emerald-200 flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-amber-300 shrink-0" />
+                Xã Tràng Xá, huyện Võ Nhai, tỉnh Thái Nguyên
+              </p>
+              <p className="text-xs sm:text-sm text-amber-200 font-bold flex items-center gap-1.5">
+                <Phone className="w-4 h-4 text-amber-300 shrink-0" />
+                SĐT liên hệ: {CONTACT_PHONE}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <a
+                href={`tel:${CONTACT_PHONE}`}
+                className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-500 text-[#1E3A24] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition"
+              >
+                <Phone className="w-4 h-4" />
+                Gọi {CONTACT_PHONE}
+              </a>
+              <button
+                onClick={() =>
+                  isAuthenticated ? setShowAdminPanel(true) : setIsLoginModalOpen(true)
+                }
+                title="Đăng nhập Admin HẠT LÀNH TRÀNG XÁ"
+                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-200 transition"
+              >
+                <Lock className="w-4 h-4" />
+              </button>
+            </div>
+          </footer>
+        </main>
+      ) : (
+        /* =====================================================================
+           GIAO DIỆN QUẢN TRỊ ĐỘC QUYỀN CỦA TÀI KHOẢN "HẠT LÀNH TRÀNG XÁ"
+           ===================================================================== */
+        <main className="max-w-6xl mx-auto px-4 py-6 pb-20 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2B5938] bg-[#E6EFE6] px-3 py-1 rounded-full">
+                <KeyRound className="w-3.5 h-3.5" />
+                Tài khoản Admin: HẠT LÀNH TRÀNG XÁ • SĐT: {CONTACT_PHONE}
+              </span>
+              <h2 className="text-2xl font-extrabold text-[#1E3A24] mt-1">
+                Quản Lý Tên & Giá Sản Phẩm Bảo Lưu
+              </h2>
+            </div>
+
+            <div className="flex md:hidden flex-wrap gap-1.5">
+              {[
+                { id: 'products', label: 'Tên & Giá SP' },
+                { id: 'orders', label: `Đơn (${orders.length})` },
+                { id: 'inventory', label: 'Kho & Mẻ rang' },
+                { id: 'overview', label: 'Doanh thu & Lãi' }
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setAdminTab(t.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                    adminTab === t.id
+                      ? 'bg-[#2B5938] text-white'
+                      : 'bg-white text-[#374739] border border-stone-200'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {adminTab === 'products' && (
+            <div className="bg-white rounded-3xl border border-emerald-900/10 shadow-xs overflow-hidden">
+              <div className="p-5 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-[#1E3A24] text-base flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#2B5938]" />
+                    <span>Bảng Tên & Giá Sản Phẩm (Bảo Lưu Vĩnh Viễn Do Admin Đặt)</span>
+                  </h3>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Chỉ Admin mới được đặt/sửa tên sản phẩm và giá tiền; sau khi lưu sẽ được bảo lưu không thay đổi.
+                  </p>
+                </div>
+                <button
+                  onClick={openAddProductModal}
+                  className="inline-flex items-center gap-1.5 bg-[#2B5938] hover:bg-[#20452A] text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold"
+                >
+                  <Plus className="w-4 h-4" />
+                  Thêm sản phẩm & Đặt giá
+                </button>
+              </div>
+
+              <div className="divide-y divide-stone-100">
+                {products.map((prod) => (
+                  <div
+                    key={prod.id}
+                    className={`p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+                      !prod.isActive ? 'bg-stone-50 opacity-75' : ''
+                    }`}
+                  >
+                    <div className="space-y-1 max-w-2xl">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#E6EFE6] text-[#2B5938]">
+                          {prod.category} • {prod.weight}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-900/10 text-[#1E3A24]">
+                          <Lock className="w-3 h-3" />
+                          Đã bảo lưu tên & giá Admin
+                        </span>
+                        {!prod.isActive && (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-stone-200 text-stone-700">
+                            Đang ẩn
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="font-bold text-stone-900 text-base">{prod.name}</h4>
+                      <div className="flex flex-wrap gap-4 pt-1 text-xs">
+                        <span className="text-[#2B5938] font-extrabold text-sm">
+                          Giá bán: {formatVND(prod.price)}
+                        </span>
+                        <span className="text-stone-500">Giá vốn: {formatVND(prod.costPrice)}</span>
+                        <span className="text-amber-700 font-bold">
+                          Lãi/sp: {formatVND(prod.price - prod.costPrice)}
+                        </span>
+                        <span className="text-stone-700 font-semibold">Tồn: {prod.stock}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => setProductModalData({ ...prod, isNew: false })}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-xs font-bold"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        Sửa tên & giá
+                      </button>
+                      <button
+                        onClick={() => handleToggleProductVisibility(prod.id)}
+                        className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700"
+                      >
+                        {prod.isActive ? 'Ẩn' : 'Hiện'}
+                      </button>
+                      <button
+                        onClick={() => handleDeleteProduct(prod.id, prod.name)}
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {adminTab === 'orders' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'all', label: 'Tất cả' },
+                    { id: 'pending', label: 'Chờ xác nhận' },
+                    { id: 'processing', label: 'Đang làm mẻ mới' },
+                    { id: 'shipping', label: 'Đang giao' },
+                    { id: 'completed', label: 'Hoàn thành' }
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      onClick={() => setOrderFilter(st.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
+                        orderFilter === st.id
+                          ? 'bg-[#2B5938] text-white'
+                          : 'bg-white border border-stone-200 text-stone-600'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setIsNewOrderModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 bg-[#2B5938] text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold"
+                >
+                  <Plus className="w-4 h-4" />
+                  Thêm đơn Zalo / FB
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {filteredOrders.map((order) => (
+                  <div
+                    key={order.id}
+                    className="bg-white rounded-2xl border border-emerald-900/10 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-[#1E3A24] text-sm">{order.id}</span>
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-stone-100 text-stone-600">
+                          {order.source}
+                        </span>
+                        <span className="text-xs text-stone-400">{order.createdAt}</span>
+                      </div>
+                      <p className="font-bold text-sm text-stone-800">
+                        {order.customerName} — <span className="text-[#2B5938]">{order.phone}</span>
+                      </p>
+                      <p className="text-xs text-stone-500">Địa chỉ: {order.address}</p>
+                      {order.items.map((item, idx) => (
+                        <p key={idx} className="text-xs text-stone-700">
+                          • {item.name} <strong>x{item.qty}</strong> ({formatVND(item.price * item.qty)})
+                        </p>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center md:flex-col md:items-end justify-between gap-3">
+                      <div className="text-left md:text-right">
+                        <p className="text-lg font-extrabold text-[#2B5938]">
+                          {formatVND(order.totalAmount)}
+                        </p>
+                        <p className="text-[11px] text-amber-700 font-semibold">
+                          Lãi: {formatVND(order.totalAmount - (order.totalCost || 0))}
+                        </p>
+                      </div>
+                      <select
+                        value={order.status}
+                        onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                        className={`text-xs font-bold px-3 py-2 rounded-xl border ${
+                          STATUS_MAP[order.status]?.badgeClass
+                        }`}
+                      >
+                        <option value="pending">Chờ xác nhận</option>
+                        <option value="processing">Đang làm mẻ mới</option>
+                        <option value="shipping">Đang giao hàng</option>
+                        <option value="completed">Hoàn thành</option>
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {adminTab === 'inventory' && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#E6EFE6] p-4 rounded-2xl">
+                <div>
+                  <h3 className="font-bold text-[#1E3A24] text-base">
+                    Kho Lạc, Vừng, Đậu & Bao Bì
+                  </h3>
+                  <p className="text-xs text-[#4B5B4D]">
+                    Ghi nhận mẻ rang để tự động trừ nguyên liệu và cộng thành phẩm
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsBatchModalOpen(true)}
+                  className="inline-flex items-center gap-2 bg-[#2B5938] text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shrink-0"
+                >
+                  <Flame className="w-4 h-4 text-amber-300" />
+                  Ghi nhận mẻ rang mới
+                </button>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {ingredients.map((ing) => {
+                  const isLow = ing.stock <= ing.minAlert;
+                  return (
+                    <div
+                      key={ing.id}
+                      className={`bg-white p-4 rounded-2xl border ${
+                        isLow ? 'border-rose-300' : 'border-emerald-900/10'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-bold text-sm text-stone-800">{ing.name}</h4>
+                        {isLow && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">
+                            <AlertTriangle className="w-3 h-3" />
+                            Sắp hết
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-stone-500 mt-1">
+                        Giá nhập: {formatVND(ing.unitCost)} / {ing.unit}
+                      </p>
+                      <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between">
+                        <span className="text-base font-extrabold text-[#1E3A24]">
+                          {ing.stock} {ing.unit}
+                        </span>
+                        <div className="flex gap-1.5">
+                          <button
+                            onClick={() => handleAdjustIngredient(ing.id, -0.5)}
+                            className="w-8 h-8 rounded-lg bg-stone-100 font-bold"
+                          >
+                            -
+                          </button>
+                          <button
+                            onClick={() => handleAdjustIngredient(ing.id, 1)}
+                            className="w-8 h-8 rounded-lg bg-[#E6EFE6] text-[#2B5938] font-bold"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {adminTab === 'overview' && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-emerald-900/10">
+                <p className="text-xs text-stone-500">Doanh thu hoàn thành</p>
+                <p className="text-xl font-extrabold text-[#2B5938] mt-1">
+                  {formatVND(metrics.completedRevenue)}
+                </p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-emerald-900/10">
+                <p className="text-xs text-stone-500">Lợi nhuận ròng</p>
+                <p className="text-xl font-extrabold text-amber-700 mt-1">
+                  {formatVND(metrics.completedProfit)}
+                </p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-emerald-900/10">
+                <p className="text-xs text-stone-500">Đơn đang xử lý</p>
+                <p className="text-xl font-extrabold text-blue-800 mt-1">
+                  {metrics.pendingCount} đơn
+                </p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-emerald-900/10">
+                <p className="text-xs text-stone-500">Nguyên liệu sắp hết</p>
+                <p className="text-xl font-extrabold text-rose-700 mt-1">
+                  {metrics.lowStockIngredients.length} mục
+                </p>
+              </div>
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* MODAL ĐĂNG NHẬP */}
+      {isLoginModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleAdminLogin}
+            className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <h3 className="font-bold text-[#1E3A24] text-base flex items-center gap-2">
+                <Lock className="w-4 h-4 text-[#2B5938]" />
+                Đăng Nhập Admin
+              </h3>
+              <button type="button" onClick={() => setIsLoginModalOpen(false)}>
+                <X className="w-5 h-5 text-stone-400" />
+              </button>
+            </div>
+            {loginError && (
+              <p className="text-xs font-semibold text-rose-700 bg-rose-50 p-2.5 rounded-xl">
+                {loginError}
+              </p>
+            )}
+            <input
+              required
+              type="text"
+              placeholder="Tên Admin: HẠT LÀNH TRÀNG XÁ"
+              value={loginForm.username}
+              onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+              className="w-full p-2.5 rounded-xl border border-stone-200 text-sm"
+            />
+            <input
+              required
+              type="password"
+              placeholder="Mật khẩu đăng nhập"
+              value={loginForm.password}
+              onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+              className="w-full p-2.5 rounded-xl border border-stone-200 text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full bg-[#2B5938] hover:bg-[#20452A] text-white font-bold py-3 rounded-xl text-sm"
+            >
+              Đăng Nhập
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL THÊM / SỬA TÊN & GIÁ SẢN PHẨM (CHỈ MỞ KHI ĐÃ XÁC THỰC ADMIN) */}
+      {isAuthenticated && productModalData && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSaveProductModal}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-3 text-sm my-auto"
+          >
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <h3 className="font-bold text-[#1E3A24] text-base">
+                {productModalData.isNew
+                  ? 'Thêm Sản Phẩm & Đặt Giá (Bảo Lưu)'
+                  : 'Sửa Tên & Giá Bán (Bảo Lưu Vĩnh Viễn)'}
+              </h3>
+              <button type="button" onClick={() => setProductModalData(null)}>
+                <X className="w-5 h-5 text-stone-400" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-stone-600 mb-1">
+                Tên sản phẩm (Chỉ Admin được sửa & bảo lưu) *
+              </label>
+              <input
+                required
+                value={productModalData.name}
+                onChange={(e) => setProductModalData({ ...productModalData, name: e.target.value })}
+                className="w-full p-2.5 rounded-xl border border-stone-200 font-semibold"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Nhóm hàng</label>
+                <select
+                  value={productModalData.category}
+                  onChange={(e) =>
+                    setProductModalData({ ...productModalData, category: e.target.value })
+                  }
+                  className="w-full p-2.5 rounded-xl border border-stone-200"
+                >
+                  <option value="Muối vừng">Muối vừng</option>
+                  <option value="Kẹo lạc">Kẹo lạc</option>
+                  <option value="Ngũ cốc">Ngũ cốc</option>
+                  <option value="Combo quà">Combo quà</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Quy cách</label>
+                <input
+                  value={productModalData.weight}
+                  onChange={(e) =>
+                    setProductModalData({ ...productModalData, weight: e.target.value })
+                  }
+                  className="w-full p-2.5 rounded-xl border border-stone-200"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Nhãn</label>
+                <input
+                  value={productModalData.badge}
+                  onChange={(e) =>
+                    setProductModalData({ ...productModalData, badge: e.target.value })
+                  }
+                  className="w-full p-2.5 rounded-xl border border-stone-200"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 bg-[#F8FAF4] p-3 rounded-2xl">
+              <div>
+                <label className="block text-xs font-bold text-[#2B5938] mb-1">
+                  Giá tiền bán (đ) *
+                </label>
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step="1000"
+                  value={productModalData.price}
+                  onChange={(e) =>
+                    setProductModalData({ ...productModalData, price: Number(e.target.value) })
+                  }
+                  className="w-full p-2 rounded-xl border border-[#2B5938]/40 bg-white font-extrabold text-[#2B5938]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Giá vốn (đ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  value={productModalData.costPrice}
+                  onChange={(e) =>
+                    setProductModalData({ ...productModalData, costPrice: Number(e.target.value) })
+                  }
+                  className="w-full p-2 rounded-xl border border-stone-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Tồn kho</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={productModalData.stock}
+                  onChange={(e) =>
+                    setProductModalData({ ...productModalData, stock: Number(e.target.value) })
+                  }
+                  className="w-full p-2 rounded-xl border border-stone-200 bg-white"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-stone-600 mb-1">Thành phần *</label>
+              <textarea
+                required
+                rows="2"
+                value={productModalData.ingredients}
+                onChange={(e) =>
+                  setProductModalData({ ...productModalData, ingredients: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-stone-200"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Mã mẻ QR</label>
+                <input
+                  value={productModalData.batchCode}
+                  onChange={(e) =>
+                    setProductModalData({ ...productModalData, batchCode: e.target.value })
+                  }
+                  className="w-full p-2.5 rounded-xl border border-stone-200"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Ngày rang</label>
+                <input
+                  value={productModalData.roastDate}
+                  onChange={(e) =>
+                    setProductModalData({ ...productModalData, roastDate: e.target.value })
+                  }
+                  className="w-full p-2.5 rounded-xl border border-stone-200"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="w-full bg-[#2B5938] hover:bg-[#20452A] text-white font-bold py-3 rounded-xl"
+            >
+              Lưu & Bảo Lưu Tên, Giá Vĩnh Viễn
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL PASSPORT QR */}
+      {qrProduct && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <div className="flex items-center gap-2 font-bold text-[#2B5938]">
+                <QrCode className="w-5 h-5" />
+                <span>Hộ Chiếu Số Truy Xuất Hạt Lành</span>
+              </div>
+              <button onClick={() => setQrProduct(null)}>
+                <X className="w-5 h-5 text-stone-400" />
+              </button>
+            </div>
+            <div className="bg-[#F8FAF4] border border-emerald-900/10 rounded-2xl p-4 text-center">
+              <p className="text-[11px] font-bold uppercase text-[#2B5938]">
+                HẠT LÀNH TRÀNG XÁ • GIEO GIÁ TRỊ VÀNG
+              </p>
+              <p className="font-extrabold text-base text-[#1E3A24] mt-1">{qrProduct.name}</p>
+              <span className="inline-block mt-2 px-3 py-1 rounded-full bg-white font-mono font-bold text-xs border border-stone-200">
+                MÃ MẺ: {qrProduct.batchCode}
+              </span>
+            </div>
+            <div className="space-y-1.5 text-xs sm:text-sm text-[#374739]">
+              <p><strong>Giá bán:</strong> {formatVND(qrProduct.price)}</p>
+              <p><strong>Ngày rang:</strong> {qrProduct.roastDate}</p>
+              <p><strong>Vùng nguyên liệu:</strong> {qrProduct.farmerHousehold} ({qrProduct.origin})</p>
+              <p><strong>Thành phần:</strong> {qrProduct.ingredients}</p>
+              <p><strong>SĐT hỗ trợ:</strong> {CONTACT_PHONE}</p>
+            </div>
+            <button
+              onClick={() => setQrProduct(null)}
+              className="w-full bg-[#2B5938] text-white font-bold py-2.5 rounded-xl text-sm"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL GIỎ HÀNG */}
+      {isCartOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-md bg-white h-full flex flex-col justify-between shadow-2xl">
+            <div className="p-5 bg-[#234E2E] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2 font-bold">
+                <ShoppingBag className="w-5 h-5 text-amber-300" />
+                <span>Giỏ Hàng ({cartCount})</span>
+              </div>
+              <button onClick={() => setIsCartOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {cart.length === 0 ? (
+                <p className="text-center text-sm text-stone-400 py-12">Giỏ hàng đang trống.</p>
+              ) : (
+                <>
+                  {cart.map(({ product, qty }) => {
+                    const currentProd = products.find((p) => p.id === product.id) || product;
+                    return (
+                      <div
+                        key={product.id}
+                        className="flex items-center justify-between gap-3 bg-[#F8FAF4] p-3 rounded-2xl"
+                      >
+                        <div>
+                          <p className="font-bold text-xs sm:text-sm">{currentProd.name}</p>
+                          <p className="text-xs font-bold text-[#2B5938] mt-0.5">
+                            {formatVND(currentProd.price * qty)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => updateCartQty(product.id, -1)}
+                            className="w-7 h-7 rounded-lg bg-stone-200 flex items-center justify-center"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="text-sm font-bold w-4 text-center">{qty}</span>
+                          <button
+                            onClick={() => updateCartQty(product.id, 1)}
+                            className="w-7 h-7 rounded-lg bg-[#2B5938] text-white flex items-center justify-center"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <form id="checkout-form" onSubmit={handleCustomerCheckout} className="space-y-3 pt-3 border-t">
+                    <div className="flex items-center justify-between">
+                      <p className="font-bold text-sm text-[#1E3A24]">Thông tin đặt hàng</p>
+                      <span className="text-xs font-semibold text-[#2B5938]">
+                        Hotline: {CONTACT_PHONE}
+                      </span>
+                    </div>
+                    <input
+                      required
+                      placeholder="Họ và tên *"
+                      value={checkoutForm.customerName}
+                      onChange={(e) => setCheckoutForm({ ...checkoutForm, customerName: e.target.value })}
+                      className="w-full p-2.5 rounded-xl border border-stone-200 text-sm"
+                    />
+                    <input
+                      required
+                      type="tel"
+                      placeholder="Số điện thoại *"
+                      value={checkoutForm.phone}
+                      onChange={(e) => setCheckoutForm({ ...checkoutForm, phone: e.target.value })}
+                      className="w-full p-2.5 rounded-xl border border-stone-200 text-sm"
+                    />
+                    <input
+                      required
+                      placeholder="Địa chỉ nhận hàng *"
+                      value={checkoutForm.address}
+                      onChange={(e) => setCheckoutForm({ ...checkoutForm, address: e.target.value })}
+                      className="w-full p-2.5 rounded-xl border border-stone-200 text-sm"
+                    />
+                    <input
+                      placeholder="Ghi chú"
+                      value={checkoutForm.note}
+                      onChange={(e) => setCheckoutForm({ ...checkoutForm, note: e.target.value })}
+                      className="w-full p-2.5 rounded-xl border border-stone-200 text-sm"
+                    />
+                  </form>
+                </>
+              )}
+            </div>
+
+            {cart.length > 0 && (
+              <div className="p-5 border-t bg-stone-50">
+                <div className="flex justify-between items-center mb-3">
+                  <span className="text-sm text-stone-600">Tổng tiền:</span>
+                  <span className="text-xl font-extrabold text-[#2B5938]">{formatVND(cartTotal)}</span>
+                </div>
+                <button
+                  type="submit"
+                  form="checkout-form"
+                  className="w-full bg-[#2B5938] hover:bg-[#20452A] text-white font-bold py-3 rounded-xl text-sm"
+                >
+                  Xác Nhận Đặt Hàng
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL MẺ RANG & ĐƠN THỦ CÔNG */}
+      {isAuthenticated && isBatchModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleRecordProductionBatch}
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-3 text-sm"
+          >
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="font-bold text-[#1E3A24] text-base">Ghi Nhận Mẻ Rang Mới</h3>
+              <button type="button" onClick={() => setIsBatchModalOpen(false)}>
+                <X className="w-5 h-5 text-stone-400" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-stone-600 mb-1">Sản phẩm</label>
+              <select
+                value={batchForm.productId}
+                onChange={(e) => setBatchForm({ ...batchForm, productId: e.target.value })}
+                className="w-full p-2.5 rounded-xl border border-stone-200"
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Số phần thu được</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={batchForm.producedQty}
+                  onChange={(e) => setBatchForm({ ...batchForm, producedQty: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-stone-200"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-600 mb-1">Hũ/Tem
