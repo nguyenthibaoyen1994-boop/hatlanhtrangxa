@@ -52,6 +52,18 @@ import {
   seedMakerService,
 } from './services/dataService';
 import {
+  deleteProductPricingRow,
+  fetchProductPricing,
+  fetchProjectFinance,
+  mergePricingIntoProducts,
+  ProjectFinanceSettings,
+  readLocalFinanceSettings,
+  subscribeFinanceAndPricingRealtime,
+  upsertProductPricingRows,
+  upsertProjectFinance,
+  writeLocalFinanceSettings,
+} from './services/financeSyncService';
+import {
   CLOUD_SAVED_TOAST,
   loadOrSeedSiteContent,
   subscribeSiteContentRealtime,
@@ -121,6 +133,9 @@ export default function App() {
   const [batches, setBatches] = useState<ProductionBatch[]>([]);
   const [seedMakers, setSeedMakers] = useState<SeedMaker[]>([]);
   const [hotline, setHotline] = useState<string>(CONTACT_PHONE);
+  const [financeSettings, setFinanceSettings] = useState<ProjectFinanceSettings>(() =>
+    readLocalFinanceSettings()
+  );
   const [loading, setLoading] = useState<boolean>(true);
 
   // Storefront interactive state
@@ -178,8 +193,10 @@ export default function App() {
       }));
 
       if (!mounted) return;
+      let latestProducts = data.products;
       if (Array.isArray(synced.products) && synced.products.length > 0) {
         productService.syncFromCloud(synced.products);
+        latestProducts = synced.products;
         setProducts(synced.products);
       }
       if (Array.isArray(synced.batches) && synced.batches.length > 0) {
@@ -188,6 +205,35 @@ export default function App() {
       }
       if (synced.hotline) {
         setHotline(synced.hotline);
+      }
+
+      const syncedRecord = synced as Record<string, unknown>;
+      if (syncedRecord.projectFinance && typeof syncedRecord.projectFinance === 'object') {
+        const pf = syncedRecord.projectFinance as Partial<ProjectFinanceSettings>;
+        const mergedSiteFinance: ProjectFinanceSettings = {
+          initialCapital: Math.max(0, Math.round(Number(pf.initialCapital) || 0)),
+          extraCost: Math.max(0, Math.round(Number(pf.extraCost) || 0)),
+          capitalNote: String(pf.capitalNote || ''),
+          updatedAt: pf.updatedAt,
+        };
+        writeLocalFinanceSettings(mergedSiteFinance);
+        setFinanceSettings(mergedSiteFinance);
+      }
+
+      // Đồng bộ vốn đầu tư ban đầu (public.project_finance) và bảng giá/tồn (public.product_pricing)
+      const [finRes, pricingRes] = await Promise.all([
+        fetchProjectFinance(),
+        fetchProductPricing(),
+      ]);
+      if (!mounted) return;
+      setFinanceSettings(finRes.settings);
+      if (pricingRes.rows.length > 0) {
+        const mergedWithPricing = mergePricingIntoProducts(latestProducts, pricingRes.rows);
+        productService.syncFromCloud(mergedWithPricing);
+        setProducts(mergedWithPricing);
+      } else if (pricingRes.fromCloud && latestProducts.length > 0) {
+        // Bảng product_pricing đã sẵn sàng nhưng còn trống -> tự động đồng bộ danh mục hiện tại lên
+        void upsertProductPricingRows(latestProducts);
       }
     });
 
@@ -205,11 +251,41 @@ export default function App() {
       if (remote.hotline) {
         setHotline(remote.hotline);
       }
+      const remoteRec = remote as Record<string, unknown>;
+      if (remoteRec.projectFinance && typeof remoteRec.projectFinance === 'object') {
+        const pf = remoteRec.projectFinance as Partial<ProjectFinanceSettings>;
+        const nextFin: ProjectFinanceSettings = {
+          initialCapital: Math.max(0, Math.round(Number(pf.initialCapital) || 0)),
+          extraCost: Math.max(0, Math.round(Number(pf.extraCost) || 0)),
+          capitalNote: String(pf.capitalNote || ''),
+          updatedAt: pf.updatedAt,
+        };
+        writeLocalFinanceSettings(nextFin);
+        setFinanceSettings(nextFin);
+      }
     });
+
+    // Lắng nghe Realtime trên 2 bảng `project_finance` và `product_pricing`
+    const unsubscribeFinance = subscribeFinanceAndPricingRealtime(
+      (nextSettings) => {
+        if (!mounted) return;
+        setFinanceSettings(nextSettings);
+      },
+      async () => {
+        const pricingRes = await fetchProductPricing();
+        if (!mounted || pricingRes.rows.length === 0) return;
+        setProducts((prev) => {
+          const merged = mergePricingIntoProducts(prev, pricingRes.rows);
+          productService.syncFromCloud(merged);
+          return merged;
+        });
+      }
+    );
 
     return () => {
       mounted = false;
       unsubscribeRealtime();
+      unsubscribeFinance();
     };
   }, [initialUrl.batchCode]);
 
@@ -547,9 +623,12 @@ export default function App() {
       }
       const nextProducts = await productService.create(payload);
       setProducts(nextProducts);
-      const cloudRes = await upsertSiteContentPatch({ products: nextProducts });
+      const [cloudRes, pricingRes] = await Promise.all([
+        upsertSiteContentPatch({ products: nextProducts }),
+        upsertProductPricingRows(nextProducts),
+      ]);
       showToast(
-        cloudRes.ok
+        cloudRes.ok || pricingRes.ok
           ? CLOUD_SAVED_TOAST
           : 'Đã thêm sản phẩm & bảo lưu cục bộ (chưa đồng bộ đám mây).'
       );
@@ -565,9 +644,12 @@ export default function App() {
       }
       const nextProducts = await productService.update(id, patch);
       setProducts(nextProducts);
-      const cloudRes = await upsertSiteContentPatch({ products: nextProducts });
+      const [cloudRes, pricingRes] = await Promise.all([
+        upsertSiteContentPatch({ products: nextProducts }),
+        upsertProductPricingRows(nextProducts),
+      ]);
       showToast(
-        cloudRes.ok
+        cloudRes.ok || pricingRes.ok
           ? CLOUD_SAVED_TOAST
           : 'Đã cập nhật sản phẩm cục bộ (chưa đồng bộ đám mây).'
       );
@@ -580,11 +662,44 @@ export default function App() {
       if (!session.authenticated) return;
       const nextProducts = await productService.remove(id);
       setProducts(nextProducts);
-      const cloudRes = await upsertSiteContentPatch({ products: nextProducts });
+      const [cloudRes] = await Promise.all([
+        upsertSiteContentPatch({ products: nextProducts }),
+        deleteProductPricingRow(id),
+      ]);
       showToast(cloudRes.ok ? CLOUD_SAVED_TOAST : 'Đã xóa sản phẩm khỏi hệ thống.');
     },
     [session.authenticated, showToast]
   );
+
+  const handleSaveFinanceSettings = useCallback(
+    async (input: ProjectFinanceSettings) => {
+      if (!session.authenticated) return;
+      const res = await upsertProjectFinance(input);
+      setFinanceSettings(res.settings);
+      const totalCap = res.settings.initialCapital + res.settings.extraCost;
+      showToast(
+        res.ok
+          ? `✅ Đã lưu thiết lập vốn (Tổng vốn ${totalCap.toLocaleString('vi-VN')} đ) lên Supabase!`
+          : `Đã lưu cục bộ (Tổng vốn ${totalCap.toLocaleString('vi-VN')} đ) — kiểm tra kết nối Supabase.`
+      );
+    },
+    [session.authenticated, showToast]
+  );
+
+  const handleSyncPricingTable = useCallback(async () => {
+    if (!session.authenticated) return;
+    const [pricingRes, siteRes] = await Promise.all([
+      upsertProductPricingRows(products),
+      upsertSiteContentPatch({ products }),
+    ]);
+    showToast(
+      pricingRes.ok
+        ? '✅ Đã đồng bộ toàn bộ giá bán, giá vốn & tồn kho lên bảng product_pricing (Supabase)!'
+        : siteRes.ok
+          ? 'Đã đồng bộ qua site_content — hãy chạy SQL tạo bảng product_pricing trên Supabase để lưu bảng riêng.'
+          : 'Không thể đồng bộ bảng giá lúc này. Vui lòng kiểm tra kết nối Supabase.'
+    );
+  }, [session.authenticated, products, showToast]);
 
   const handleResetDemoData = useCallback(async () => {
     if (!session.authenticated) return;
@@ -856,6 +971,10 @@ export default function App() {
           {adminTab === 'products' && (
             <ProductsTab
               products={products}
+              orders={combinedOrders}
+              financeSettings={financeSettings}
+              onSaveFinanceSettings={handleSaveFinanceSettings}
+              onSyncPricingTable={handleSyncPricingTable}
               onCreateProduct={handleCreateProduct}
               onUpdateProduct={handleUpdateProduct}
               onDeleteProduct={handleDeleteProduct}

@@ -2,13 +2,18 @@ import React, { useState } from 'react';
 import { Edit3, Eye, EyeOff, Lock, Plus, Shield, Trash2, Upload, X } from 'lucide-react';
 import { CATEGORY_LABELS, PRODUCT_IMAGE_OPTIONS } from '../../data/seedData';
 import { formatDateVN, formatVND } from '../../services/dataService';
-import { Product, ProductCategory } from '../../types';
+import { ProjectFinanceSettings } from '../../services/financeSyncService';
+import { Order, Product, ProductCategory } from '../../types';
 import { compressImageForCloud } from '../../utils/imageCompression';
 import { SafeImage } from '../common/SafeImage';
 import { AdminInventoryStats } from './AdminInventoryStats';
 
 interface ProductsTabProps {
   products: Product[];
+  orders?: Order[];
+  financeSettings?: ProjectFinanceSettings;
+  onSaveFinanceSettings?: (settings: ProjectFinanceSettings) => Promise<void>;
+  onSyncPricingTable?: () => Promise<void>;
   onCreateProduct: (payload: Omit<Product, 'id'>) => Promise<void>;
   onUpdateProduct: (id: string, patch: Partial<Product>) => Promise<void>;
   onDeleteProduct: (id: string) => Promise<void>;
@@ -54,6 +59,10 @@ const EMPTY_FORM: ProductFormState = {
 
 export function ProductsTab({
   products,
+  orders = [],
+  financeSettings,
+  onSaveFinanceSettings,
+  onSyncPricingTable,
   onCreateProduct,
   onUpdateProduct,
   onDeleteProduct,
@@ -154,7 +163,14 @@ export function ProductsTab({
       </div>
 
       {/* KHỐI THỐNG KÊ TỰ ĐỘNG NẰM NGAY TRONG TAB SẢN PHẨM */}
-      <AdminInventoryStats products={products} />
+      <AdminInventoryStats
+        products={products}
+        orders={orders}
+        financeSettings={financeSettings}
+        onSaveFinanceSettings={onSaveFinanceSettings}
+        onQuickSaveProduct={(productId, patch) => onUpdateProduct(productId, patch)}
+        onSyncPricingTable={onSyncPricingTable}
+      />
 
       {/* 1. GIAO DIỆN BẢNG TRÊN MÁY TÍNH */}
       <div className="hidden md:block bg-white rounded-2xl border border-[#2E7D32]/15 overflow-hidden">
