@@ -1,46 +1,63 @@
 import React, { useEffect, useState } from 'react';
 
-const COUNTER_NAMESPACE = 'hat-lanh-trang-xa-2026';
-const COUNTER_KEY = 'luot-truy-cap';
-const FALLBACK_STORAGE_KEY = 'hlt_visits';
-const FALLBACK_BASE_COUNT = 128;
+const COUNTER_NAMESPACE = 'hat-lanh-trang-xa-thai-nguyen';
+const COUNTER_KEY = 'tong-luot-truy-cap';
+const SESSION_FLAG_KEY = 'hlt_session_counted';
+const OFFLINE_COUNT_KEY = 'hlt_offline_count';
 
 let inFlightVisitPromise: Promise<number> | null = null;
 
 function fetchVisitCountOnce(): Promise<number> {
   if (!inFlightVisitPromise) {
-    inFlightVisitPromise = fetch(
-      `https://api.counterapi.dev/v1/${COUNTER_NAMESPACE}/${COUNTER_KEY}/up`
-    )
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+    let hasVisited = false;
+    try {
+      hasVisited = Boolean(window.sessionStorage.getItem(SESSION_FLAG_KEY));
+    } catch {
+      hasVisited = false;
+    }
+
+    const apiUrl = hasVisited
+      ? `https://api.counterapi.dev/v1/${COUNTER_NAMESPACE}/${COUNTER_KEY}`
+      : `https://api.counterapi.dev/v1/${COUNTER_NAMESPACE}/${COUNTER_KEY}/up`;
+
+    inFlightVisitPromise = fetch(apiUrl)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
         }
-        return response.json() as Promise<{ count?: unknown }>;
+        return res.json() as Promise<{ count?: unknown }>;
       })
       .then((data) => {
         const count = Number(data?.count);
         if (!Number.isFinite(count) || count < 0) {
           throw new Error('Invalid count payload');
         }
+        const cleanCount = Math.floor(count);
         try {
-          window.localStorage.setItem(FALLBACK_STORAGE_KEY, String(count));
+          window.localStorage.setItem(OFFLINE_COUNT_KEY, String(cleanCount));
+          if (!hasVisited) {
+            window.sessionStorage.setItem(SESSION_FLAG_KEY, 'true');
+          }
         } catch {
           // ignore storage errors
         }
-        return Math.floor(count);
+        return cleanCount;
       })
       .catch(() => {
-        let localCount = FALLBACK_BASE_COUNT;
+        let fallbackCount = 1;
         try {
-          const saved = window.localStorage.getItem(FALLBACK_STORAGE_KEY);
-          const parsed = parseInt(saved || String(FALLBACK_BASE_COUNT), 10);
-          localCount = (Number.isFinite(parsed) ? parsed : FALLBACK_BASE_COUNT) + 1;
-          window.localStorage.setItem(FALLBACK_STORAGE_KEY, String(localCount));
+          const raw = window.localStorage.getItem(OFFLINE_COUNT_KEY) || '1';
+          const parsed = parseInt(raw, 10);
+          fallbackCount = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+          if (!hasVisited) {
+            fallbackCount += 1;
+            window.localStorage.setItem(OFFLINE_COUNT_KEY, String(fallbackCount));
+            window.sessionStorage.setItem(SESSION_FLAG_KEY, 'true');
+          }
         } catch {
-          localCount = FALLBACK_BASE_COUNT + 1;
+          fallbackCount = hasVisited ? 1 : 2;
         }
-        return localCount;
+        return fallbackCount;
       });
   }
   return inFlightVisitPromise;

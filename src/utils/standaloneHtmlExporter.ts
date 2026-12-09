@@ -2261,35 +2261,49 @@ function App() {
     };
   }, [supabaseClient]);
 
-  // Bộ đếm lượt truy cập thực tế qua CounterAPI (kèm dự phòng localStorage hlt_visits)
+  // Bộ đếm lượt truy cập thực tế qua CounterAPI (chống cộng lặp trong cùng phiên bằng sessionStorage)
   useEffect(() => {
     let active = true;
-    const namespace = 'hat-lanh-trang-xa-2026';
-    const key = 'luot-truy-cap';
+    const namespace = 'hat-lanh-trang-xa-thai-nguyen';
+    const key = 'tong-luot-truy-cap';
 
-    fetch('https://api.counterapi.dev/v1/' + namespace + '/' + key + '/up')
-      .then((response) => {
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        return response.json();
+    let hasVisited = false;
+    try { hasVisited = Boolean(sessionStorage.getItem('hlt_session_counted')); } catch (e) {}
+
+    const apiUrl = hasVisited
+      ? 'https://api.counterapi.dev/v1/' + namespace + '/' + key
+      : 'https://api.counterapi.dev/v1/' + namespace + '/' + key + '/up';
+
+    fetch(apiUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
       })
       .then((data) => {
         const count = Number(data && data.count);
         if (!Number.isFinite(count) || count < 0) throw new Error('Invalid count');
         const clean = Math.floor(count);
-        try { localStorage.setItem('hlt_visits', String(clean)); } catch (e) {}
+        try {
+          localStorage.setItem('hlt_offline_count', String(clean));
+          if (!hasVisited) sessionStorage.setItem('hlt_session_counted', 'true');
+        } catch (e) {}
         if (active) setVisitCount(clean);
       })
       .catch(() => {
-        let localCount = 128;
+        let fallbackCount = 1;
         try {
-          const saved = localStorage.getItem('hlt_visits') || '128';
+          const saved = localStorage.getItem('hlt_offline_count') || '1';
           const parsed = parseInt(saved, 10);
-          localCount = (Number.isFinite(parsed) ? parsed : 128) + 1;
-          localStorage.setItem('hlt_visits', String(localCount));
+          fallbackCount = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+          if (!hasVisited) {
+            fallbackCount += 1;
+            localStorage.setItem('hlt_offline_count', String(fallbackCount));
+            sessionStorage.setItem('hlt_session_counted', 'true');
+          }
         } catch (e) {
-          localCount = 129;
+          fallbackCount = hasVisited ? 1 : 2;
         }
-        if (active) setVisitCount(localCount);
+        if (active) setVisitCount(fallbackCount);
       });
 
     return () => { active = false; };
