@@ -2837,53 +2837,201 @@ function App() {
     };
   }, [supabaseClient]);
 
-  // Bộ đếm lượt truy cập thực tế qua CounterAPI (chống cộng lặp trong cùng phiên bằng sessionStorage)
+  // Bộ đếm tổng lượt truy cập thật toàn cầu lưu vĩnh viễn trên Supabase (site_content: visitor_counter)
   useEffect(() => {
     let active = true;
-    const namespace = 'hat-lanh-trang-xa-thai-nguyen';
-    const key = 'tong-luot-truy-cap';
+    const VISITOR_ROW_ID = 'visitor_counter';
+    const SESSION_KEY = 'hlt_session_counted_v2';
+    const CACHE_KEY = 'hlt_global_visit_cache_v2';
+    const MAX_RETRIES = 6;
 
-    let hasVisited = false;
-    try { hasVisited = Boolean(sessionStorage.getItem('hlt_session_counted')); } catch (e) {}
+    const extractTotal = (contentData) => {
+      const rawCount = Number((contentData && (contentData.count !== undefined ? contentData.count : contentData.totalVisits)) || 0);
+      const rawOffset = Number((contentData && contentData.baseOffset) || 0);
+      const count = Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 0;
+      const baseOffset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
+      return { count, baseOffset, total: count + baseOffset };
+    };
 
-    const apiUrl = hasVisited
-      ? 'https://api.counterapi.dev/v1/' + namespace + '/' + key
-      : 'https://api.counterapi.dev/v1/' + namespace + '/' + key + '/up';
+    const readCached = () => {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        const parsed = raw ? parseInt(raw, 10) : NaN;
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    };
 
-    fetch(apiUrl)
-      .then((res) => {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then((data) => {
-        const count = Number(data && data.count);
-        if (!Number.isFinite(count) || count < 0) throw new Error('Invalid count');
-        const clean = Math.floor(count);
-        try {
-          localStorage.setItem('hlt_offline_count', String(clean));
-          if (!hasVisited) sessionStorage.setItem('hlt_session_counted', 'true');
-        } catch (e) {}
-        if (active) setVisitCount(clean);
+    const saveCached = (val) => {
+      if (!Number.isFinite(val) || val <= 0) return;
+      try { localStorage.setItem(CACHE_KEY, String(Math.floor(val))); } catch (e) {}
+    };
+
+    const cachedInitial = readCached();
+    if (cachedInitial !== null && active) {
+      setVisitCount(cachedInitial);
+    }
+
+    const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    const syncGlobalVisits = async () => {
+      const cleanUrl = normalizeSupabaseUrlStandalone((supabaseConfig && supabaseConfig.url) || DEFAULT_SUPABASE_URL_EMBED);
+      const cleanKey = String((supabaseConfig && supabaseConfig.anonKey) || '').trim() || DEFAULT_SUPABASE_ANON_KEY_EMBED;
+      if (!cleanUrl || !cleanKey) throw new Error('Missing Supabase config');
+
+      let hasCounted = false;
+      try { hasCounted = sessionStorage.getItem(SESSION_KEY) === '1'; } catch (e) {}
+
+      const restBase = cleanUrl + '/rest/v1/site_content';
+      const headers = {
+        apikey: cleanKey,
+        Authorization: 'Bearer ' + cleanKey,
+        'Content-Type': 'application/json',
+      };
+
+      for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
+        const readRes = await fetch(
+          restBase + '?id=eq.' + VISITOR_ROW_ID + '&select=id,content_data,updated_at',
+          { headers, cache: 'no-store' }
+        );
+        if (!readRes.ok) throw new Error('HTTP ' + readRes.status);
+        const rows = await readRes.json();
+        const row = Array.isArray(rows) ? rows[0] : null;
+
+        if (!row) {
+          const nowIso = new Date().toISOString();
+          const createRes = await fetch(restBase, {
+            method: 'POST',
+            headers: Object.assign({}, headers, {
+              Prefer: 'resolution=ignore-duplicates,return=representation',
+            }),
+            body: JSON.stringify({
+              id: VISITOR_ROW_ID,
+              content_data: {
+                count: 1,
+                baseOffset: 0,
+                totalVisits: 1,
+                lastVisitedAt: nowIso,
+                updatedAt: nowIso,
+              },
+              updated_at: nowIso,
+            }),
+          });
+          if (createRes.ok) {
+            const created = await createRes.json();
+            if (Array.isArray(created) && created.length > 0) {
+              try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
+              saveCached(1);
+              return 1;
+            }
+          }
+          await waitMs(50 + Math.floor(Math.random() * 90));
+          continue;
+        }
+
+        const parsed = extractTotal(row.content_data);
+        if (hasCounted) {
+          const clean = Math.max(1, parsed.total);
+          saveCached(clean);
+          return clean;
+        }
+
+        const nextCount = parsed.count + 1;
+        const nextTotal = nextCount + parsed.baseOffset;
+        const prevUpdatedAt = row.updated_at || '';
+        let nextIso = new Date().toISOString();
+        if (nextIso === prevUpdatedAt) {
+          nextIso = new Date(Date.now() + 1).toISOString();
+        }
+
+        const nextContent = Object.assign({}, row.content_data || {}, {
+          count: nextCount,
+          baseOffset: parsed.baseOffset,
+          totalVisits: nextTotal,
+          lastVisitedAt: nextIso,
+          updatedAt: nextIso,
+        });
+
+        const patchUrl = prevUpdatedAt
+          ? restBase + '?id=eq.' + VISITOR_ROW_ID + '&updated_at=eq.' + encodeURIComponent(prevUpdatedAt)
+          : restBase + '?id=eq.' + VISITOR_ROW_ID;
+
+        const patchRes = await fetch(patchUrl, {
+          method: 'PATCH',
+          headers: Object.assign({}, headers, { Prefer: 'return=representation' }),
+          body: JSON.stringify({
+            content_data: nextContent,
+            updated_at: nextIso,
+          }),
+        });
+        if (!patchRes.ok) throw new Error('PATCH HTTP ' + patchRes.status);
+
+        const updatedRows = await patchRes.json();
+        if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+          try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
+          saveCached(nextTotal);
+          return nextTotal;
+        }
+
+        await waitMs(45 + Math.floor(Math.random() * 95));
+      }
+
+      const finalRead = await fetch(
+        restBase + '?id=eq.' + VISITOR_ROW_ID + '&select=id,content_data,updated_at',
+        { headers, cache: 'no-store' }
+      );
+      if (finalRead.ok) {
+        const finalRows = await finalRead.json();
+        if (Array.isArray(finalRows) && finalRows[0]) {
+          const finalTotal = Math.max(1, extractTotal(finalRows[0].content_data).total);
+          saveCached(finalTotal);
+          return finalTotal;
+        }
+      }
+      throw new Error('Visitor sync retries exhausted');
+    };
+
+    if (!window.__HLTX_VISIT_SYNC_PROMISE__) {
+      window.__HLTX_VISIT_SYNC_PROMISE__ = syncGlobalVisits();
+    }
+
+    window.__HLTX_VISIT_SYNC_PROMISE__
+      .then((total) => {
+        if (active) setVisitCount(total);
       })
       .catch(() => {
-        let fallbackCount = 1;
-        try {
-          const saved = localStorage.getItem('hlt_offline_count') || '1';
-          const parsed = parseInt(saved, 10);
-          fallbackCount = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
-          if (!hasVisited) {
-            fallbackCount += 1;
-            localStorage.setItem('hlt_offline_count', String(fallbackCount));
-            sessionStorage.setItem('hlt_session_counted', 'true');
-          }
-        } catch (e) {
-          fallbackCount = hasVisited ? 1 : 2;
-        }
-        if (active) setVisitCount(fallbackCount);
+        const fallback = readCached();
+        if (active) setVisitCount(fallback !== null ? fallback : 1);
       });
 
-    return () => { active = false; };
-  }, []);
+    let rtChannel = null;
+    if (supabaseClient && typeof supabaseClient.channel === 'function') {
+      rtChannel = supabaseClient
+        .channel('hltx-standalone-visitor-counter')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'site_content', filter: 'id=eq.' + VISITOR_ROW_ID },
+          (payload) => {
+            const nextRow = payload && payload.new;
+            if (!nextRow || !active) return;
+            const total = extractTotal(nextRow.content_data).total;
+            if (total > 0) {
+              saveCached(total);
+              setVisitCount((prev) => (prev === null || total > prev ? total : prev));
+            }
+          }
+        )
+        .subscribe();
+    }
+
+    return () => {
+      active = false;
+      if (rtChannel && supabaseClient && typeof supabaseClient.removeChannel === 'function') {
+        supabaseClient.removeChannel(rtChannel);
+      }
+    };
+  }, [supabaseClient, supabaseConfig]);
 
   const scrollTo = (id) => {
     if (id === 'dau-trang') {
