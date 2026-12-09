@@ -1791,12 +1791,14 @@ const SEED_STORY_GIF_PATHS_STANDALONE = {
   peanut: '/assets/aistudio/Gemini_Generated_Gif__4__ada84b29.gif',
   sesame: '/assets/aistudio/Gemini_Generated_Gif__2__2ab7d407.gif',
   'black-bean': '/assets/aistudio/Gemini_Generated_Gif_1f020408.gif',
+  rice: '/assets/aistudio/Gemini_Generated_Gif__6__89d953ea.gif',
 };
 
 const SEED_STORY_GIF_ALTS_STANDALONE = {
   peanut: 'Minh họa động Lạc Đỏ Quê Nhà trên cánh đồng Tràng Xá',
   sesame: 'Minh họa động Hạt Vừng (Mè Vàng & Mè Đen) trên nương đồi Tràng Xá',
   'black-bean': 'Minh họa động Đỗ Đen Xanh Lòng trên vườn đồi Tràng Xá',
+  rice: 'Minh họa động Gạo Lứt & Nếp Quê trên cánh đồng lúa chín Tràng Xá',
 };
 
 function SeedStoryIllustration({ seedName, tag }) {
@@ -6611,15 +6613,17 @@ export async function exportStandaloneHtml({
     }
   };
 
-  const [peanutGifData, sesameGifData, blackBeanGifData] = await Promise.all([
+  const [peanutGifData, sesameGifData, blackBeanGifData, riceGifData] = await Promise.all([
     readRawAssetAsDataUrl('/assets/aistudio/Gemini_Generated_Gif__4__ada84b29.gif'),
     readRawAssetAsDataUrl('/assets/aistudio/Gemini_Generated_Gif__2__2ab7d407.gif'),
     readRawAssetAsDataUrl('/assets/aistudio/Gemini_Generated_Gif_1f020408.gif'),
+    readRawAssetAsDataUrl('/assets/aistudio/Gemini_Generated_Gif__6__89d953ea.gif'),
   ]);
   const seedStoryGifs: Record<string, string> = {};
   if (peanutGifData) seedStoryGifs.peanut = peanutGifData;
   if (sesameGifData) seedStoryGifs.sesame = sesameGifData;
   if (blackBeanGifData) seedStoryGifs['black-bean'] = blackBeanGifData;
+  if (riceGifData) seedStoryGifs.rice = riceGifData;
 
   const payload: BakedDataPayload = {
     exportedAt: new Date().toISOString(),

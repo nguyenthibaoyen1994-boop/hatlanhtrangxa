@@ -23,6 +23,10 @@ export const SEED_STORY_GIF_MAP: Partial<
     src: '/assets/aistudio/Gemini_Generated_Gif_1f020408.gif',
     alt: 'Minh họa động Đỗ Đen Xanh Lòng trên vườn đồi Tràng Xá',
   },
+  rice: {
+    src: '/assets/aistudio/Gemini_Generated_Gif__6__89d953ea.gif',
+    alt: 'Minh họa động Gạo Lứt & Nếp Quê trên cánh đồng lúa chín Tràng Xá',
+  },
 };
 
 function normalizeVietnameseText(raw: string): string {
