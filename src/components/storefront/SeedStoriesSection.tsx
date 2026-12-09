@@ -8,6 +8,7 @@ import {
   upsertSiteContentPatch,
 } from '../../services/siteContentService';
 import { ProductCategory, SeedStory } from '../../types';
+import { SeedStoryIllustration } from './SeedStoryIllustration';
 
 const STORAGE_KEY_STORIES = 'hltx_seed_stories_v1';
 
@@ -310,9 +311,11 @@ export function SeedStoriesSection({
         {filteredStories.map((story) => (
           <article
             key={story.id}
-            className="rounded-2xl bg-[#F0FDF4] border border-emerald-300/80 p-5 flex flex-col justify-between gap-4 transition-colors hover:border-[#16A34A]"
+            className="group rounded-2xl bg-[#F0FDF4] border border-emerald-300/80 p-5 flex flex-col justify-between gap-4 transition-colors hover:border-[#16A34A]"
           >
             <div className="space-y-3">
+              <SeedStoryIllustration seedName={story.seedName} tag={story.tag} />
+
               <div className="flex items-baseline justify-between gap-2 text-[11px]">
                 <span className="font-extrabold text-[#15803D]">{story.seedName}</span>
                 <span className="font-bold text-[#16A34A] text-right">{story.tag}</span>
