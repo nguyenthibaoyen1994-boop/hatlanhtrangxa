@@ -1737,6 +1737,7 @@ function App() {
   const [quickDrafts, setQuickDrafts] = useState({});
   const [savingQuickProductId, setSavingQuickProductId] = useState('');
   const [savedQuickProductId, setSavedQuickProductId] = useState('');
+  const [visitCount, setVisitCount] = useState(null);
   const [supabaseConfig, setSupabaseConfig] = useState(() => {
     const saved = readLocalOrBaked(
       LS_KEYS.SUPABASE,
@@ -2259,6 +2260,40 @@ function App() {
       supabaseClient.removeChannel(channel);
     };
   }, [supabaseClient]);
+
+  // Bộ đếm lượt truy cập thực tế qua CounterAPI (kèm dự phòng localStorage hlt_visits)
+  useEffect(() => {
+    let active = true;
+    const namespace = 'hat-lanh-trang-xa-2026';
+    const key = 'luot-truy-cap';
+
+    fetch('https://api.counterapi.dev/v1/' + namespace + '/' + key + '/up')
+      .then((response) => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      })
+      .then((data) => {
+        const count = Number(data && data.count);
+        if (!Number.isFinite(count) || count < 0) throw new Error('Invalid count');
+        const clean = Math.floor(count);
+        try { localStorage.setItem('hlt_visits', String(clean)); } catch (e) {}
+        if (active) setVisitCount(clean);
+      })
+      .catch(() => {
+        let localCount = 128;
+        try {
+          const saved = localStorage.getItem('hlt_visits') || '128';
+          const parsed = parseInt(saved, 10);
+          localCount = (Number.isFinite(parsed) ? parsed : 128) + 1;
+          localStorage.setItem('hlt_visits', String(localCount));
+        } catch (e) {
+          localCount = 129;
+        }
+        if (active) setVisitCount(localCount);
+      });
+
+    return () => { active = false; };
+  }, []);
 
   const scrollTo = (id) => {
     if (id === 'dau-trang') {
@@ -4897,6 +4932,11 @@ function App() {
           </div>
           <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9AA89F]">
             <p>© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
+            <div className="visitor-counter" aria-live="polite">
+              <span className="pulse-dot" aria-hidden="true" />
+              <span>Lượt truy cập:</span>
+              <strong id="visit-count">{visitCount !== null ? visitCount.toLocaleString('vi-VN') : 'Đang tải...'}</strong>
+            </div>
             <p className="tracking-wide text-[#B4C2B9]">Local × Modern × Natural × Technology × Storytelling</p>
           </div>
         </div>
@@ -6028,6 +6068,38 @@ export async function exportStandaloneHtml({
   <style id="hltx-core-style">
     html, body { max-width: 100%; overflow-x: clip; scroll-behavior: smooth; }
     @media (max-width: 640px) { input, select, textarea { font-size: 16px; } }
+    .visitor-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 14px;
+      color: #d1d5db;
+      font-family: inherit;
+    }
+    .visitor-counter strong {
+      color: #eab308;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background-color: #22c55e;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+      animation: hltx-visit-pulse 1.8s infinite;
+    }
+    @keyframes hltx-visit-pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
   </style>
 </head>
 <body class="bg-[#ECFDF5] text-[#14532D] antialiased">

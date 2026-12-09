@@ -1,6 +1,7 @@
 import React from 'react';
 import { CONTACT_PHONE } from '../../data/seedData';
 import { useOfficialBrandLogo } from './BrandLogo';
+import { VisitorCounter } from './VisitorCounter';
 
 interface FooterProps {
   onNavigate?: (id: string) => void;
@@ -125,6 +126,7 @@ export function Footer({ onNavigate }: FooterProps) {
         {/* Đường kẻ phân cách & Dòng bản quyền dưới cùng */}
         <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9AA89F]">
           <p>© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
+          <VisitorCounter />
           <p className="tracking-wide text-[#B4C2B9]">
             Local × Modern × Natural × Technology × Storytelling
           </p>
