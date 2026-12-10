@@ -17,17 +17,62 @@ interface AdminInventoryStatsProps {
 const formatMoneyVN = (amount: number): string =>
   `${Math.round(Number(amount) || 0).toLocaleString('vi-VN')} đ`;
 
-function normalizeNameKey(name: string): string {
+const formatProfitVN = (amount: number): string => {
+  const rounded = Math.round(Number(amount) || 0);
+  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString('vi-VN')} đ`;
+};
+
+function normalizeBasic(name: unknown): string {
   return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function normalizeNameKey(name: unknown): string {
+  return String(name || '')
+    .trim()
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
     .replace(/[^a-z0-9]/g, '');
+}
+
+function parseSummaryFallback(summary: unknown): Array<{ productId: string; productName: string; quantity: number; unitPrice: number; unitCost: number }> {
+  const raw = String(summary || '').trim();
+  if (!raw) return [];
+  return raw
+    .split(/,\s*(?![^()]*\))|\n|;/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((seg) => {
+      const m = seg.match(/^(.+?)\s*[x×*]\s*(\d+)\s*$/i);
+      return {
+        productId: '',
+        productName: (m ? m[1] : seg).trim(),
+        quantity: m ? Math.max(1, parseInt(m[2], 10) || 1) : 1,
+        unitPrice: 0,
+        unitCost: 0,
+      };
+    });
 }
 
 function isOrderCancelled(status: unknown): boolean {
   const s = String(status || '').trim().toLowerCase();
-  return s === 'cancelled' || s === 'canceled' || s === 'đã hủy' || s === 'da huy' || s === 'hủy';
+  return s === 'cancelled' || s === 'canceled' || s === 'đã hủy' || s === 'da huy' || s === 'hủy' || s === 'huy';
+}
+
+function isOrderCompleted(status: unknown): boolean {
+  const s = String(status || '').trim().toLowerCase();
+  return (
+    s === 'completed' ||
+    s === 'delivered' ||
+    s === 'đã hoàn thành' ||
+    s === 'da hoan thanh' ||
+    s === 'hoàn thành' ||
+    s === 'hoan thanh'
+  );
 }
 
 export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
@@ -38,6 +83,8 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
   onQuickSaveProduct,
   onSyncPricingTable,
 }) => {
+  const [hideZeroSold, setHideZeroSold] = useState(false);
+  const [completedOnly, setCompletedOnly] = useState(false);
   const [initialCapitalInput, setInitialCapitalInput] = useState<string>(
     financeSettings.initialCapital > 0 ? String(financeSettings.initialCapital) : ''
   );
@@ -86,17 +133,39 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
     });
   }, [products]);
 
-  // 1. Tính toán Bán ra - Vốn - Lãi chặt chẽ từ danh sách đơn hàng hợp lệ (loại trừ đơn đã hủy)
+  // 1. Tính toán Bán ra - Vốn - Lãi chặt chẽ theo từng sản phẩm (khớp theo ID hoặc tên chuẩn hóa)
   const salesReport = useMemo(() => {
-    const validOrders = orders.filter((o) => !isOrderCancelled(o.status));
-    const cancelledCount = orders.length - validOrders.length;
+    const nonCancelledOrders = orders.filter((o) => !isOrderCancelled(o.status));
+    const cancelledCount = orders.length - nonCancelledOrders.length;
+    const eligibleOrders = completedOnly
+      ? nonCancelledOrders.filter((o) => isOrderCompleted(o.status))
+      : nonCancelledOrders;
 
     const productById = new Map<string, Product>();
-    const productByName = new Map<string, Product>();
+    const productByBasicName = new Map<string, Product>();
+    const productByAsciiKey = new Map<string, Product>();
     products.forEach((p) => {
-      productById.set(p.id, p);
-      productByName.set(normalizeNameKey(p.name), p);
+      productById.set(String(p.id).trim().toLowerCase(), p);
+      if (p.sku) productById.set(String(p.sku).trim().toLowerCase(), p);
+      productByBasicName.set(normalizeBasic(p.name), p);
+      productByAsciiKey.set(normalizeNameKey(p.name), p);
     });
+
+    const matchProduct = (productId?: string, productName?: string): Product | undefined => {
+      const cleanId = String(productId || '').trim().toLowerCase();
+      if (cleanId && productById.has(cleanId)) return productById.get(cleanId);
+      const basic = normalizeBasic(productName);
+      if (basic && productByBasicName.has(basic)) return productByBasicName.get(basic);
+      const ascii = normalizeNameKey(productName);
+      if (ascii && productByAsciiKey.has(ascii)) return productByAsciiKey.get(ascii);
+      if (ascii && ascii.length >= 6) {
+        return products.find((p) => {
+          const pAscii = normalizeNameKey(p.name);
+          return pAscii.includes(ascii) || ascii.includes(pAscii);
+        });
+      }
+      return undefined;
+    };
 
     const rowMap = new Map<
       string,
@@ -112,7 +181,6 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
       }
     >();
 
-    // Khởi tạo đủ tất cả sản phẩm đang bán để báo cáo rõ cả mặt hàng chưa phát sinh đơn
     products.forEach((p) => {
       rowMap.set(p.id, {
         id: p.id,
@@ -126,43 +194,28 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
       });
     });
 
-    let totalSoldQty = 0;
-    let totalItemsRevenue = 0;
-    let totalOrdersRevenue = 0;
-    let totalCogs = 0;
+    eligibleOrders.forEach((order) => {
+      const rawItems = Array.isArray(order.items) && order.items.length > 0
+        ? order.items
+        : parseSummaryFallback((order as unknown as { items_summary?: string }).items_summary);
 
-    validOrders.forEach((order) => {
-      const orderTotal = Math.max(0, Number(order.totalAmount) || 0);
-      totalOrdersRevenue += orderTotal;
-
-      const items = Array.isArray(order.items) ? order.items : [];
-      items.forEach((it) => {
+      rawItems.forEach((it) => {
         const qty = Math.max(0, Number(it.quantity) || 0);
         if (qty <= 0) return;
 
-        const matched =
-          (it.productId ? productById.get(it.productId) : undefined) ||
-          productByName.get(normalizeNameKey(it.productName));
+        const matched = matchProduct(it.productId, it.productName);
+        if (matched) {
+          const entry = rowMap.get(matched.id)!;
+          entry.soldQty += qty;
+          return;
+        }
 
-        const rowKey = matched ? matched.id : `extra:${normalizeNameKey(it.productName) || it.productId}`;
-        const unitSell = Math.max(0, Number(it.unitPrice) || (matched ? Number(matched.price) || 0 : 0));
-        // Ưu tiên giá vốn hiện tại Admin đặt cho sản phẩm nếu có, sau đó mới dùng unitCost lưu trên đơn
-        const unitCost =
-          matched && Number(matched.costPrice) > 0
-            ? Number(matched.costPrice)
-            : Math.max(0, Number(it.unitCost) || 0);
-
-        const lineRev = unitSell * qty;
-        const lineCogs = unitCost * qty;
-        const lineProfit = lineRev - lineCogs;
-
-        totalSoldQty += qty;
-        totalItemsRevenue += lineRev;
-        totalCogs += lineCogs;
-
-        const existing = rowMap.get(rowKey) || {
-          id: rowKey,
-          name: matched ? matched.name : it.productName || 'Sản phẩm khác',
+        const extraKey = `extra:${normalizeNameKey(it.productName) || it.productId || 'khac'}`;
+        const unitSell = Math.max(0, Number(it.unitPrice) || 0);
+        const unitCost = Math.max(0, Number(it.unitCost) || 0);
+        const existing = rowMap.get(extraKey) || {
+          id: extraKey,
+          name: it.productName || 'Sản phẩm khác',
           sellPrice: unitSell,
           costPrice: unitCost,
           soldQty: 0,
@@ -171,15 +224,29 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
           profit: 0,
         };
         existing.soldQty += qty;
-        existing.revenue += lineRev;
-        existing.cogs += lineCogs;
-        existing.profit += lineProfit;
-        rowMap.set(rowKey, existing);
+        rowMap.set(extraKey, existing);
       });
     });
 
-    const actualRevenue = totalOrdersRevenue > 0 ? totalOrdersRevenue : totalItemsRevenue;
-    const grossProfit = actualRevenue - totalCogs;
+    let totalSoldQty = 0;
+    let actualRevenue = 0;
+    let totalCogs = 0;
+    let grossProfit = 0;
+
+    const allRows = Array.from(rowMap.values()).map((row) => {
+      const revenue = row.sellPrice * row.soldQty;
+      const cogs = row.costPrice * row.soldQty;
+      const profit = revenue - cogs;
+      totalSoldQty += row.soldQty;
+      actualRevenue += revenue;
+      totalCogs += cogs;
+      grossProfit += profit;
+      return { ...row, revenue, cogs, profit };
+    });
+
+    const visibleRows = hideZeroSold ? allRows.filter((r) => r.soldQty > 0) : allRows;
+    const zeroSoldCount = allRows.filter((r) => r.soldQty === 0).length;
+
     const grossMarginPercent =
       actualRevenue > 0 ? ((grossProfit / actualRevenue) * 100).toFixed(1) : '0.0';
 
@@ -191,7 +258,8 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
       totalCapital > 0 ? ((actualRevenue / totalCapital) * 100).toFixed(1) : null;
 
     return {
-      validOrderCount: validOrders.length,
+      validOrderCount: eligibleOrders.length,
+      totalNonCancelledCount: nonCancelledOrders.length,
       cancelledCount,
       totalSoldQty,
       actualRevenue,
@@ -201,9 +269,10 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
       totalCapital,
       capitalBalance,
       capitalRecoveryPercent,
-      rows: Array.from(rowMap.values()),
+      rows: visibleRows,
+      zeroSoldCount,
     };
-  }, [orders, products, financeSettings.initialCapital, financeSettings.extraCost]);
+  }, [orders, products, financeSettings.initialCapital, financeSettings.extraCost, hideZeroSold, completedOnly]);
 
   // 2. Giá trị tồn kho hiện tại
   const inventoryStats = useMemo(
@@ -460,7 +529,29 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
             <span className="text-xs sm:text-sm font-bold text-stone-800">
               Chi tiết Bán ra – Giá vốn – Lãi theo từng mặt hàng
             </span>
-            <span className="text-[11px] text-stone-500">Vuốt ngang trên điện thoại để xem đủ cột</span>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
+                <input
+                  type="checkbox"
+                  checked={completedOnly}
+                  onChange={(e) => setCompletedOnly(e.target.checked)}
+                  className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <span>Chỉ đơn đã hoàn thành</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
+                <input
+                  type="checkbox"
+                  checked={hideZeroSold}
+                  onChange={(e) => setHideZeroSold(e.target.checked)}
+                  className="rounded border-stone-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <span>
+                  Ẩn SP chưa bán (0 đ)
+                  {salesReport.zeroSoldCount > 0 ? ` (${salesReport.zeroSoldCount})` : ''}
+                </span>
+              </label>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[680px] text-xs md:text-sm">
@@ -476,34 +567,50 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {salesReport.rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-stone-50/60">
-                    <td className="p-3 font-medium text-stone-900">{row.name}</td>
-                    <td className="p-3 text-right font-mono tabular-nums text-emerald-700 font-medium whitespace-nowrap">
-                      {formatMoneyVN(row.sellPrice)}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums text-stone-600 whitespace-nowrap">
-                      {formatMoneyVN(row.costPrice)}
-                    </td>
-                    <td className="p-3 text-center font-mono tabular-nums font-bold text-stone-900">
-                      {row.soldQty.toLocaleString('vi-VN')}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums font-semibold text-stone-900 whitespace-nowrap">
-                      {formatMoneyVN(row.revenue)}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums text-amber-700 whitespace-nowrap">
-                      {formatMoneyVN(row.cogs)}
-                    </td>
-                    <td className="p-3 text-right font-mono tabular-nums font-bold text-emerald-700 whitespace-nowrap">
-                      {formatMoneyVN(row.profit)}
+                {salesReport.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-6 text-center text-stone-500 text-xs">
+                      Chưa có mặt hàng nào phát sinh số lượng bán ra theo bộ lọc hiện tại.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  salesReport.rows.map((row) => (
+                    <tr key={row.id} className="hover:bg-stone-50/60">
+                      <td className="p-3 font-medium text-stone-900">{row.name}</td>
+                      <td className="p-3 text-right font-mono tabular-nums text-emerald-700 font-medium whitespace-nowrap">
+                        {formatMoneyVN(row.sellPrice)}
+                      </td>
+                      <td className="p-3 text-right font-mono tabular-nums text-stone-600 whitespace-nowrap">
+                        {formatMoneyVN(row.costPrice)}
+                      </td>
+                      <td className="p-3 text-center font-mono tabular-nums font-bold text-stone-900">
+                        {row.soldQty.toLocaleString('vi-VN')}
+                      </td>
+                      <td className="p-3 text-right font-mono tabular-nums font-semibold text-stone-900 whitespace-nowrap">
+                        {formatMoneyVN(row.revenue)}
+                      </td>
+                      <td className="p-3 text-right font-mono tabular-nums text-amber-700 whitespace-nowrap">
+                        {formatMoneyVN(row.cogs)}
+                      </td>
+                      <td
+                        className={`p-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
+                          row.profit > 0
+                            ? 'text-emerald-700'
+                            : row.profit < 0
+                              ? 'text-rose-700'
+                              : 'text-stone-500'
+                        }`}
+                      >
+                        {formatProfitVN(row.profit)}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
               <tfoot>
                 <tr className="bg-emerald-50/90 font-bold text-stone-900 border-t-2 border-emerald-200">
                   <td colSpan={3} className="p-3 uppercase text-xs">
-                    Tổng cộng bán ra (đơn hợp lệ)
+                    Tổng cộng hàng bán ra {completedOnly ? '(đơn hoàn thành)' : '(đơn hợp lệ)'}
                   </td>
                   <td className="p-3 text-center font-mono tabular-nums">
                     {salesReport.totalSoldQty.toLocaleString('vi-VN')}
@@ -514,8 +621,12 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                   <td className="p-3 text-right font-mono tabular-nums text-amber-800 whitespace-nowrap">
                     {formatMoneyVN(salesReport.totalCogs)}
                   </td>
-                  <td className="p-3 text-right font-mono tabular-nums text-emerald-800 whitespace-nowrap">
-                    {formatMoneyVN(salesReport.grossProfit)}
+                  <td
+                    className={`p-3 text-right font-mono tabular-nums whitespace-nowrap ${
+                      salesReport.grossProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
+                    }`}
+                  >
+                    {formatProfitVN(salesReport.grossProfit)}
                   </td>
                 </tr>
               </tfoot>

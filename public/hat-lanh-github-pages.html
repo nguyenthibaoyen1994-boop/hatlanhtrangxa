@@ -1070,11 +1070,34 @@ function useRealtimeOrders(supabase, enableAdminPolling) {
         const ordersRes = await supabase.from('orders').select('*').order('created_at', { ascending: false });
         const supaOrders = !ordersRes.error && Array.isArray(ordersRes.data) ? ordersRes.data : [];
 
+        const parseSummaryToItems = (summaryText) => {
+          const raw = String(summaryText || '').trim();
+          if (!raw) return [];
+          return raw
+            .split(/,\s*(?![^()]*\))|\n|;/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((seg) => {
+              const m = seg.match(/^(.+?)\s*[x×*]\s*(\d+)\s*$/i);
+              return {
+                id: '',
+                name: (m ? m[1] : seg).trim(),
+                qty: m ? Math.max(1, parseInt(m[2], 10) || 1) : 1,
+                price: 0,
+                subtotal: 0,
+              };
+            });
+        };
+
         const byId = new Map();
         const mergeRow = (row) => {
           if (!row) return;
           const id = toValidOrderUuidStandalone(row.id || row.order_code || '');
           const incomingStatus = canonicalizeRealtimeStatusStandalone(row.status);
+          const incomingItems =
+            Array.isArray(row.items) && row.items.length > 0
+              ? row.items
+              : parseSummaryToItems(row.items_summary);
           const prev = byId.get(id);
           if (!prev) {
             byId.set(id, {
@@ -1082,7 +1105,7 @@ function useRealtimeOrders(supabase, enableAdminPolling) {
               id,
               order_code: row.order_code || ('DH-' + id.slice(0, 8).toUpperCase()),
               customer_note: row.customer_note != null ? row.customer_note : (row.note != null ? row.note : ''),
-              items: Array.isArray(row.items) ? row.items : [],
+              items: incomingItems,
               items_summary: row.items_summary || '',
               status: incomingStatus,
               tracking_code: row.tracking_code || null,
@@ -1103,7 +1126,10 @@ function useRealtimeOrders(supabase, enableAdminPolling) {
             id,
             order_code: prev.order_code || row.order_code || ('DH-' + id.slice(0, 8).toUpperCase()),
             customer_note: row.customer_note != null ? row.customer_note : (row.note != null ? row.note : (prev.customer_note || '')),
-            items: Array.isArray(row.items) && row.items.length > 0 ? row.items : (prev.items || []),
+            items:
+              Array.isArray(row.items) && row.items.length > 0
+                ? row.items
+                : (Array.isArray(prev.items) && prev.items.length > 0 ? prev.items : incomingItems),
             items_summary: row.items_summary || prev.items_summary || '',
             status: preferIncoming ? incomingStatus : prevStatus,
             tracking_code: row.tracking_code || prev.tracking_code || null,
@@ -2140,6 +2166,8 @@ function App() {
   const [quickDrafts, setQuickDrafts] = useState({});
   const [savingQuickProductId, setSavingQuickProductId] = useState('');
   const [savedQuickProductId, setSavedQuickProductId] = useState('');
+  const [hideZeroSold, setHideZeroSold] = useState(false);
+  const [completedOnly, setCompletedOnly] = useState(false);
   const [visitCount, setVisitCount] = useState(null);
   const [supabaseConfig, setSupabaseConfig] = useState(() => {
     const saved = readLocalOrBaked(
@@ -3728,19 +3756,71 @@ function App() {
             };
             const isCancelledStatus = (raw) => {
               const norm = String(raw || '').trim().toLowerCase();
-              return norm === 'cancelled' || norm === 'đã hủy' || norm === 'da huy' || norm === 'hủy' || norm === 'huy';
+              return norm === 'cancelled' || norm === 'canceled' || norm === 'đã hủy' || norm === 'da huy' || norm === 'hủy' || norm === 'huy';
             };
-            const normalizeKey = (txt) => String(txt || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            const isCompletedStatus = (raw) => {
+              const norm = String(raw || '').trim().toLowerCase();
+              return norm === 'completed' || norm === 'delivered' || norm === 'đã hoàn thành' || norm === 'da hoan thanh' || norm === 'hoàn thành' || norm === 'hoan thanh';
+            };
+            const normalizeBasic = (txt) => String(txt || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            const normalizeAscii = (txt) =>
+              String(txt || '')
+                .trim()
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/[^a-z0-9]/g, '');
+            const parseSummaryFallback = (summaryText) => {
+              const raw = String(summaryText || '').trim();
+              if (!raw) return [];
+              return raw
+                .split(/,\s*(?![^()]*\))|\n|;/)
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .map((seg) => {
+                  const m = seg.match(/^(.+?)\s*[x×*]\s*(\d+)\s*$/i);
+                  return {
+                    id: '',
+                    name: (m ? m[1] : seg).trim(),
+                    qty: m ? Math.max(1, parseInt(m[2], 10) || 1) : 1,
+                    price: 0,
+                  };
+                });
+            };
 
-            const validOrders = (Array.isArray(orders) ? orders : []).filter((o) => !isCancelledStatus(o && o.status));
-            const cancelledCount = (Array.isArray(orders) ? orders : []).length - validOrders.length;
+            const allOrdersList = Array.isArray(orders) ? orders : [];
+            const nonCancelledOrders = allOrdersList.filter((o) => !isCancelledStatus(o && o.status));
+            const cancelledCount = allOrdersList.length - nonCancelledOrders.length;
+            const validOrders = completedOnly
+              ? nonCancelledOrders.filter((o) => isCompletedStatus(o && o.status))
+              : nonCancelledOrders;
 
             const productById = {};
-            const productByName = {};
+            const productByBasic = {};
+            const productByAscii = {};
             products.forEach((p) => {
-              productById[String(p.id)] = p;
-              productByName[normalizeKey(p.name)] = p;
+              productById[String(p.id).trim().toLowerCase()] = p;
+              if (p.sku) productById[String(p.sku).trim().toLowerCase()] = p;
+              productByBasic[normalizeBasic(p.name)] = p;
+              productByAscii[normalizeAscii(p.name)] = p;
             });
+
+            const matchProduct = (itemId, itemName) => {
+              const cid = String(itemId || '').trim().toLowerCase();
+              if (cid && productById[cid]) return productById[cid];
+              const basic = normalizeBasic(itemName);
+              if (basic && productByBasic[basic]) return productByBasic[basic];
+              const ascii = normalizeAscii(itemName);
+              if (ascii && productByAscii[ascii]) return productByAscii[ascii];
+              if (ascii && ascii.length >= 6) {
+                return products.find((p) => {
+                  const pa = normalizeAscii(p.name);
+                  return pa.includes(ascii) || ascii.includes(pa);
+                });
+              }
+              return null;
+            };
 
             const rowMap = {};
             products.forEach((p) => {
@@ -3756,28 +3836,27 @@ function App() {
               };
             });
 
-            let totalSoldQty = 0;
-            let actualRevenue = 0;
-            let totalCogs = 0;
-
             validOrders.forEach((order) => {
-              const items = Array.isArray(order && order.items) ? order.items : [];
-              let orderItemsRevenue = 0;
+              const items =
+                Array.isArray(order && order.items) && order.items.length > 0
+                  ? order.items
+                  : parseSummaryFallback(order && order.items_summary);
               items.forEach((it) => {
                 const qty = Math.max(0, Number(it.qty !== undefined ? it.qty : it.quantity) || 0);
                 if (qty <= 0) return;
-                const matched = (it.id && productById[String(it.id)]) || (it.productId && productById[String(it.productId)]) || productByName[normalizeKey(it.name || it.productName)];
-                const rowKey = matched ? String(matched.id) : 'other::' + normalizeKey(it.name || it.productName || 'san-pham');
-                const unitSell = Math.max(0, Number(it.price !== undefined ? it.price : (it.unitPrice !== undefined ? it.unitPrice : (matched ? matched.price : 0))) || 0);
-                const unitCost = Math.max(0, Number(matched ? matched.costPrice : 0) || 0);
-                const lineRev = Math.max(0, Number(it.subtotal) || (unitSell * qty));
-                const lineCogs = unitCost * qty;
+                const matched = matchProduct(it.id || it.productId, it.name || it.productName);
+                if (matched) {
+                  rowMap[String(matched.id)].soldQty += qty;
+                  return;
+                }
+                const rowKey = 'other::' + (normalizeAscii(it.name || it.productName) || 'sanpham');
+                const unitSell = Math.max(0, Number(it.price !== undefined ? it.price : it.unitPrice) || 0);
                 if (!rowMap[rowKey]) {
                   rowMap[rowKey] = {
                     key: rowKey,
                     name: it.name || it.productName || 'Sản phẩm khác',
                     sellPrice: unitSell,
-                    costPrice: unitCost,
+                    costPrice: 0,
                     soldQty: 0,
                     revenue: 0,
                     cogs: 0,
@@ -3785,22 +3864,30 @@ function App() {
                   };
                 }
                 rowMap[rowKey].soldQty += qty;
-                rowMap[rowKey].revenue += lineRev;
-                rowMap[rowKey].cogs += lineCogs;
-                rowMap[rowKey].profit += (lineRev - lineCogs);
-                totalSoldQty += qty;
-                orderItemsRevenue += lineRev;
-                totalCogs += lineCogs;
               });
-              const orderTotal = Math.max(0, Number(order.total_amount !== undefined ? order.total_amount : order.totalAmount) || 0);
-              actualRevenue += orderTotal > 0 ? orderTotal : orderItemsRevenue;
             });
 
-            const productRows = Object.values(rowMap);
-            const tableRevenueTotal = productRows.reduce((s, r) => s + r.revenue, 0);
-            const tableProfitTotal = productRows.reduce((s, r) => s + r.profit, 0);
+            let totalSoldQty = 0;
+            let actualRevenue = 0;
+            let totalCogs = 0;
+            let grossProfit = 0;
+
+            const allProductRows = Object.values(rowMap).map((row) => {
+              const revenue = row.sellPrice * row.soldQty;
+              const cogs = row.costPrice * row.soldQty;
+              const profit = revenue - cogs;
+              totalSoldQty += row.soldQty;
+              actualRevenue += revenue;
+              totalCogs += cogs;
+              grossProfit += profit;
+              return Object.assign({}, row, { revenue, cogs, profit });
+            });
+
+            const zeroSoldCount = allProductRows.filter((r) => r.soldQty === 0).length;
+            const productRows = hideZeroSold ? allProductRows.filter((r) => r.soldQty > 0) : allProductRows;
+            const tableRevenueTotal = actualRevenue;
+            const tableProfitTotal = grossProfit;
             const totalCapital = Math.max(0, initialCapital) + Math.max(0, extraCost);
-            const grossProfit = actualRevenue - totalCogs;
             const grossMargin = actualRevenue > 0 ? ((grossProfit / actualRevenue) * 100).toFixed(1) : '0.0';
             const netVsCapital = actualRevenue - totalCapital;
             const capitalRecoveryPct = totalCapital > 0 ? ((actualRevenue / totalCapital) * 100).toFixed(1) : null;
@@ -3991,11 +4078,32 @@ function App() {
 
                   {/* Bảng chi tiết 7 cột từng sản phẩm */}
                   <div className="rounded-2xl border border-stone-200 overflow-hidden">
-                    <div className="px-4 py-2.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2">
+                    <div className="px-4 py-2.5 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-bold text-stone-700">
                         Bảng phân tích Doanh thu – Giá vốn – Lãi theo từng mặt hàng
                       </span>
-                      <span className="text-[11px] text-stone-500">Đơn vị tiền: VNĐ</span>
+                      <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
+                          <input
+                            type="checkbox"
+                            checked={completedOnly}
+                            onChange={(e) => setCompletedOnly(e.target.checked)}
+                            className="rounded border-stone-300 text-emerald-600 cursor-pointer"
+                          />
+                          <span>Chỉ đơn đã hoàn thành</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
+                          <input
+                            type="checkbox"
+                            checked={hideZeroSold}
+                            onChange={(e) => setHideZeroSold(e.target.checked)}
+                            className="rounded border-stone-300 text-emerald-600 cursor-pointer"
+                          />
+                          <span>
+                            Ẩn SP chưa bán (0 đ){zeroSoldCount > 0 ? ' (' + zeroSoldCount + ')' : ''}
+                          </span>
+                        </label>
+                      </div>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse min-w-[700px] text-xs md:text-sm">
@@ -4011,23 +4119,33 @@ function App() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100">
-                          {productRows.map((row) => (
-                            <tr key={row.key} className="hover:bg-stone-50/70">
-                              <td className="p-3 font-medium text-stone-900">{row.name}</td>
-                              <td className="p-3 text-right font-mono text-emerald-700 font-medium">{fmtVndSpace(row.sellPrice)}</td>
-                              <td className="p-3 text-right font-mono text-stone-600">{fmtVndSpace(row.costPrice)}</td>
-                              <td className="p-3 text-center font-mono font-bold text-stone-900">{row.soldQty.toLocaleString('vi-VN')}</td>
-                              <td className="p-3 text-right font-mono font-semibold text-stone-900">{fmtVndSpace(row.revenue)}</td>
-                              <td className="p-3 text-right font-mono text-amber-800">{fmtVndSpace(row.cogs)}</td>
-                              <td className={'p-3 text-right font-mono font-bold ' + (row.profit >= 0 ? 'text-emerald-700' : 'text-rose-700')}>
-                                {(row.profit > 0 ? '+' : '') + fmtVndSpace(row.profit)}
+                          {productRows.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="p-6 text-center text-stone-500 text-xs">
+                                Chưa có mặt hàng nào phát sinh số lượng bán ra theo bộ lọc hiện tại.
                               </td>
                             </tr>
-                          ))}
+                          ) : (
+                            productRows.map((row) => (
+                              <tr key={row.key} className="hover:bg-stone-50/70">
+                                <td className="p-3 font-medium text-stone-900">{row.name}</td>
+                                <td className="p-3 text-right font-mono text-emerald-700 font-medium">{fmtVndSpace(row.sellPrice)}</td>
+                                <td className="p-3 text-right font-mono text-stone-600">{fmtVndSpace(row.costPrice)}</td>
+                                <td className="p-3 text-center font-mono font-bold text-stone-900">{row.soldQty.toLocaleString('vi-VN')}</td>
+                                <td className="p-3 text-right font-mono font-semibold text-stone-900">{fmtVndSpace(row.revenue)}</td>
+                                <td className="p-3 text-right font-mono text-amber-800">{fmtVndSpace(row.cogs)}</td>
+                                <td className={'p-3 text-right font-mono font-bold ' + (row.profit > 0 ? 'text-emerald-700' : row.profit < 0 ? 'text-rose-700' : 'text-stone-500')}>
+                                  {(row.profit > 0 ? '+' : '') + fmtVndSpace(row.profit)}
+                                </td>
+                              </tr>
+                            ))
+                          )}
                         </tbody>
                         <tfoot>
                           <tr className="bg-emerald-50/90 font-bold text-stone-900 border-t-2 border-emerald-200">
-                            <td className="p-3 uppercase text-xs" colSpan={3}>Tổng cộng hàng bán ra</td>
+                            <td className="p-3 uppercase text-xs" colSpan={3}>
+                              {'Tổng cộng hàng bán ra ' + (completedOnly ? '(đơn hoàn thành)' : '(đơn hợp lệ)')}
+                            </td>
                             <td className="p-3 text-center font-mono">{totalSoldQty.toLocaleString('vi-VN')}</td>
                             <td className="p-3 text-right font-mono text-emerald-900">{fmtVndSpace(tableRevenueTotal)}</td>
                             <td className="p-3 text-right font-mono text-amber-900">{fmtVndSpace(totalCogs)}</td>

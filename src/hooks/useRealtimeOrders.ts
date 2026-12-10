@@ -75,6 +75,29 @@ export interface SubmitRealtimeOrderInput {
   totalAmount: number;
 }
 
+export function parseItemsSummaryText(summary?: string): RealtimeOrderItem[] {
+  const raw = String(summary || '').trim();
+  if (!raw) return [];
+  const segments = raw
+    .split(/,\s*(?![^()]*\))|\n|;/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return segments.map((seg, idx) => {
+    const match = seg.match(/^(.+?)\s*[x×*]\s*(\d+)\s*$/i);
+    const name = (match ? match[1] : seg).trim();
+    const qty = match ? Math.max(1, parseInt(match[2], 10) || 1) : 1;
+    return {
+      id: '',
+      name: name || `Sản phẩm ${idx + 1}`,
+      packaging: '',
+      price: 0,
+      qty,
+      subtotal: 0,
+    };
+  });
+}
+
 export function normalizeOrderItems(raw: unknown): RealtimeOrderItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((item: Record<string, unknown>, idx: number) => {
@@ -94,14 +117,19 @@ export function normalizeOrderItems(raw: unknown): RealtimeOrderItem[] {
 export function normalizeRealtimeOrder(
   raw: Record<string, unknown>
 ): RealtimeProjectOrder {
-  const items = normalizeOrderItems(raw.items);
-  const computedTotal = items.reduce((sum, i) => sum + i.subtotal, 0);
-  const itemsSummary =
+  const rawItems = normalizeOrderItems(raw.items);
+  const rawSummary =
     typeof raw.items_summary === 'string' && raw.items_summary.trim()
       ? raw.items_summary.trim()
-      : items.length > 0
-        ? items.map((i) => `${i.name} × ${i.qty}`).join(', ')
-        : undefined;
+      : undefined;
+  const items =
+    rawItems.length > 0 ? rawItems : rawSummary ? parseItemsSummaryText(rawSummary) : [];
+  const computedTotal = items.reduce((sum, i) => sum + i.subtotal, 0);
+  const itemsSummary =
+    rawSummary ||
+    (items.length > 0
+      ? items.map((i) => `${i.name} × ${i.qty}`).join(', ')
+      : undefined);
   const trackingCode =
     raw.tracking_code != null && String(raw.tracking_code).trim()
       ? String(raw.tracking_code).trim()
@@ -174,13 +202,18 @@ export function realtimeStatusToAppStatus(status: string): OrderStatus {
 }
 
 export function mapRealtimeOrderToAppOrder(order: RealtimeProjectOrder): Order {
-  const items = normalizeOrderItems(order.items).map((it) => ({
+  const normalizedItems = normalizeOrderItems(order.items);
+  const sourceItems =
+    normalizedItems.length > 0
+      ? normalizedItems
+      : parseItemsSummaryText(order.items_summary);
+  const items = sourceItems.map((it) => ({
     productId: it.id,
     productName: it.name,
     packaging: it.packaging,
     quantity: it.qty,
     unitPrice: it.price,
-    unitCost: Math.round(it.price * 0.58),
+    unitCost: it.price > 0 ? Math.round(it.price * 0.58) : 0,
   }));
   const subtotal = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
   const totalCost = items.reduce((s, i) => s + i.unitCost * i.quantity, 0);
