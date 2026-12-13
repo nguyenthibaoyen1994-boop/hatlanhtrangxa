@@ -96,30 +96,63 @@ export function Footer({ onNavigate }: FooterProps) {
           </div>
 
           {/* Cột 3: Kết nối (chiếm 4 phần) */}
-          <div className="md:col-span-4 space-y-3.5">
-            <h4 className="text-base font-bold text-white">Kết nối</h4>
-            <ul className="space-y-2.5 text-sm text-[#E5E9E6]">
-              <li>
+          <div className="md:col-span-4">
+            <h4 className="text-white font-bold text-lg mb-4">Kết nối</h4>
+            <div className="space-y-3 text-emerald-100/90 text-sm">
+              {/* Email */}
+              <p>
                 <a
                   href="mailto:hatlanhtrangxa@gmail.com"
-                  className="hover:text-[#D4A853] transition-colors"
+                  className="hover:text-white transition-colors"
                 >
                   hatlanhtrangxa@gmail.com
                 </a>
-              </li>
-              <li>
+              </p>
+
+              {/* Số điện thoại + Biểu tượng Facebook & Zalo nằm ngang hàng */}
+              <div className="flex items-center gap-3 flex-wrap">
                 <a
                   href={`tel:${CONTACT_PHONE}`}
-                  className="font-extrabold text-white text-base hover:text-[#D4A853] transition-colors"
+                  className="text-white font-bold text-lg tracking-wide hover:text-amber-300 transition-colors"
                 >
                   {CONTACT_PHONE}
                 </a>
-              </li>
-              <li>Xã Tràng Xá, tỉnh Thái Nguyên</li>
-              <li className="text-[#8F9E94] pt-0.5">
+
+                <div className="flex items-center gap-2">
+                  {/* Nút Facebook */}
+                  <a
+                    href="https://www.facebook.com/share/1R2xTq4BQM/?mibextid=wwXIfr"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Facebook Hạt Lành Tràng Xá"
+                    aria-label="Facebook Hạt Lành Tràng Xá"
+                    className="w-8 h-8 rounded-full bg-[#1877F2] text-white flex items-center justify-center hover:scale-110 transition-transform shadow-sm"
+                  >
+                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                      <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                    </svg>
+                  </a>
+
+                  {/* Nút Zalo (Mở thẳng Zalo SĐT 0817822301) */}
+                  <a
+                    href={`https://zalo.me/${CONTACT_PHONE.replace(/[^0-9]/g, '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Chat Zalo: ${CONTACT_PHONE}`}
+                    aria-label={`Chat Zalo: ${CONTACT_PHONE}`}
+                    className="w-8 h-8 rounded-full bg-[#0068FF] text-white flex items-center justify-center hover:scale-110 transition-transform shadow-sm font-bold text-[11px] tracking-tighter"
+                  >
+                    Zalo
+                  </a>
+                </div>
+              </div>
+
+              {/* Địa chỉ */}
+              <p className="text-[#E5E9E6]">Xã Tràng Xá, tỉnh Thái Nguyên</p>
+              <p className="text-[#8F9E94] pt-0.5">
                 Trường THCS Tràng Xá – Phân hiệu Đông Bo
-              </li>
-            </ul>
+              </p>
+            </div>
           </div>
         </div>
 

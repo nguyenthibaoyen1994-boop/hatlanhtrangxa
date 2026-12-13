@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Edit3, Plus, Trash2, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import {
   CLOUD_SAVED_TOAST,
   getCachedSiteContent,
@@ -506,107 +506,97 @@ export function HatVideoSection({
       {/* Hàng thẻ video cuộn ngang trên mobile / lưới 3 cột trên desktop */}
       <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
         {videos.map((item) => {
-          const resolvedUrl = item.videoUrl || item.url || '';
           const resolvedThumb = resolveVideoThumbnailUrl(item);
           const resolvedCaption = item.caption || item.description || '';
-          const hasVideo =
-            Boolean(resolvedUrl) ||
-            (item.sourceType === 'file' && Boolean(item.fileName));
 
           return (
             <article
               key={item.id}
-              className="flex min-w-[290px] flex-1 snap-start flex-col justify-between rounded-[28px] border border-stone-200/80 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:min-w-[340px] md:min-w-0"
+              className="min-w-[290px] flex-1 snap-start sm:min-w-[340px] md:min-w-0 bg-white rounded-2xl border border-emerald-100 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col"
             >
-              <div>
-                {/* Khung hiển thị ảnh bìa video + lớp phủ tối nhẹ + nút Play vàng */}
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleOpenVideo(item)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      void handleOpenVideo(item);
-                    }
-                  }}
-                  className="relative h-56 w-full rounded-[20px] bg-[#165B33] overflow-hidden group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-                >
-                  {/* 1. Hiển thị ảnh đại diện nếu có */}
-                  {resolvedThumb && (
-                    <img
-                      src={resolvedThumb}
-                      alt={item.title || 'Video dự án'}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  )}
-
-                  {/* 2. Lớp phủ tối nhẹ để nút Play luôn nổi bật */}
-                  <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-center">
-                    {/* Nhãn "Video dự án" góc trên trái */}
-                    <span className="absolute top-3 left-3 bg-white/95 text-[#165B33] text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
-                      {item.badge || 'Video dự án'}
-                    </span>
-
-                    {/* Nút Play tròn màu vàng */}
-                    <div className="w-12 h-12 rounded-full border-2 border-[#EAB308] flex items-center justify-center bg-black/20 group-hover:scale-110 transition-transform">
-                      <svg
-                        className="w-5 h-5 text-[#EAB308] fill-current ml-0.5"
-                        viewBox="0 0 24 24"
-                      >
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
-                    </div>
-                    <span className="text-white text-sm font-medium mt-2 drop-shadow">
-                      Bấm để phát video
-                    </span>
-                  </div>
-                </div>
-
-                {/* Tiêu đề & mô tả ngắn dưới khung video */}
-                {(item.title || resolvedCaption) && (
-                  <div className="mt-4 px-1">
-                    {item.title && (
-                      <h3 className="font-display text-base font-bold text-[#1A2E22] leading-snug">
-                        {item.title}
-                      </h3>
-                    )}
-                    {resolvedCaption && (
-                      <p className="mt-1 text-sm leading-relaxed text-[#4A5550]">
-                        {resolvedCaption}
-                      </p>
-                    )}
-                  </div>
+              {/* 1. KHUNG ẢNH ĐẠI DIỆN VIDEO */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => handleOpenVideo(item)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    void handleOpenVideo(item);
+                  }
+                }}
+                className="relative h-56 w-full bg-[#165B33] overflow-hidden group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                {resolvedThumb && (
+                  <img
+                    src={resolvedThumb}
+                    alt={item.title || 'Video dự án'}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
                 )}
+                <div className="absolute inset-0 bg-black/25 flex flex-col items-center justify-center">
+                  <span className="absolute top-3 left-3 bg-white/95 text-[#165B33] text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
+                    {item.badge || 'Video dự án'}
+                  </span>
+                  <div className="w-12 h-12 rounded-full border-2 border-[#EAB308] flex items-center justify-center bg-black/25 group-hover:scale-110 transition-transform">
+                    <svg
+                      className="w-5 h-5 text-[#EAB308] fill-current ml-0.5"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  </div>
+                  <span className="text-white text-sm font-medium mt-2 drop-shadow">
+                    Bấm để phát video
+                  </span>
+                </div>
               </div>
 
-              {/* Thanh công cụ Admin */}
-              {isAdmin && (
-                <div className="mt-4 flex items-center justify-between border-t border-stone-100 px-1 pt-3">
-                  <span className="text-xs font-medium text-stone-500">
-                    {hasVideo ? 'Đã gắn video' : 'Chưa gắn video'}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(item)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-                    >
-                      <Edit3 className="w-3 h-3" />
-                      <span>Sửa</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(item)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Xóa</span>
-                    </button>
-                  </div>
+              {/* 2. TIÊU ĐỀ & CÁC NÚT ĐIỀU KHIỂN BÊN DƯỚI */}
+              <div className="p-5 flex-1 flex flex-col justify-between">
+                <div className="mb-4">
+                  {item.title && (
+                    <h3 className="text-lg font-bold text-[#165B33] leading-snug">
+                      {item.title}
+                    </h3>
+                  )}
+                  {resolvedCaption && (
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#4A5550]">
+                      {resolvedCaption}
+                    </p>
+                  )}
                 </div>
-              )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenVideo(item)}
+                    className="bg-[#169C46] hover:bg-[#128039] text-white font-semibold text-sm px-5 py-2 rounded-xl transition-colors cursor-pointer"
+                  >
+                    Xem video
+                  </button>
+
+                  {isAdmin && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] font-medium text-sm px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                      >
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete(item)}
+                        className="bg-[#FFE4E6] hover:bg-[#FECDD3] text-[#BE123C] font-medium text-sm px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </article>
           );
         })}

@@ -5102,9 +5102,12 @@ function App() {
               const thumbSrc = resolveVideoThumbnailStandalone(vid);
               const descText = vid.description || vid.caption || '';
               return (
-                <div key={vid.id} className="rounded-2xl border border-emerald-200 bg-[#FAFDF9] overflow-hidden flex flex-col justify-between">
-                  <div onClick={() => setPlayingVideo(vid)} className="relative h-56 w-full bg-[#165B33] overflow-hidden group cursor-pointer">
-                    {/* 1. Hiển thị ảnh đại diện nếu có */}
+                <div key={vid.id} className="bg-white rounded-2xl border border-emerald-100 overflow-hidden shadow-sm flex flex-col">
+                  {/* 1. KHUNG ẢNH ĐẠI DIỆN VIDEO */}
+                  <div
+                    onClick={() => setPlayingVideo(vid)}
+                    className="relative h-56 w-full bg-[#165B33] overflow-hidden group cursor-pointer"
+                  >
                     {thumbSrc && (
                       <img
                         src={thumbSrc}
@@ -5113,16 +5116,11 @@ function App() {
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     )}
-
-                    {/* 2. Lớp phủ tối nhẹ để nút Play luôn nổi bật */}
-                    <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-center">
-                      {/* Nhãn "Video dự án" góc trên trái */}
+                    <div className="absolute inset-0 bg-black/25 flex flex-col items-center justify-center">
                       <span className="absolute top-3 left-3 bg-white/95 text-[#165B33] text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
                         {vid.badge || 'Video dự án'}
                       </span>
-
-                      {/* Nút Play tròn màu vàng */}
-                      <div className="w-12 h-12 rounded-full border-2 border-[#EAB308] flex items-center justify-center bg-black/20 group-hover:scale-110 transition-transform">
+                      <div className="w-12 h-12 rounded-full border-2 border-[#EAB308] flex items-center justify-center bg-black/25 group-hover:scale-110 transition-transform">
                         <svg className="w-5 h-5 text-[#EAB308] fill-current ml-0.5" viewBox="0 0 24 24">
                           <path d="M8 5v14l11-7z" />
                         </svg>
@@ -5132,17 +5130,27 @@ function App() {
                       </span>
                     </div>
                   </div>
-                  <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="font-bold text-base text-[#14532D] leading-snug">{vid.title}</h3>
-                      {descText && <p className="text-xs text-[#4B5B4D] mt-1 leading-relaxed">{descText}</p>}
+
+                  {/* 2. TIÊU ĐỀ & CÁC NÚT ĐIỀU KHIỂN BÊN DƯỚI */}
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div className="mb-4">
+                      <h3 className="text-lg font-bold text-[#165B33] leading-snug">
+                        {vid.title}
+                      </h3>
+                      {descText && <p className="text-xs text-[#4B5B4D] mt-1.5 leading-relaxed">{descText}</p>}
                     </div>
-                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
-                      <button type="button" onClick={() => setPlayingVideo(vid)} className="px-3.5 py-1.5 rounded-lg bg-[#16A34A] text-white text-xs font-bold cursor-pointer">
+
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPlayingVideo(vid)}
+                        className="bg-[#169C46] hover:bg-[#128039] text-white font-semibold text-sm px-5 py-2 rounded-xl transition-colors cursor-pointer"
+                      >
                         Xem video
                       </button>
+
                       {isAdmin && (
-                        <div className="flex gap-1.5">
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() =>
@@ -5155,11 +5163,21 @@ function App() {
                                 isNew: false,
                               })
                             }
-                            className="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer"
+                            className="bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] font-medium text-sm px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
                           >
                             Sửa
                           </button>
-                          <button type="button" onClick={async () => { const next = videos.filter((x) => x.id !== vid.id); setVideos(next); await persistSiteContentToCloud({ videos: next }, true); }} className="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">Xóa</button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const next = videos.filter((x) => x.id !== vid.id);
+                              setVideos(next);
+                              await persistSiteContentToCloud({ videos: next }, true);
+                            }}
+                            className="bg-[#FFE4E6] hover:bg-[#FECDD3] text-[#BE123C] font-medium text-sm px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                          >
+                            Xóa
+                          </button>
                         </div>
                       )}
                     </div>
@@ -5844,14 +5862,49 @@ function App() {
                 <li><button type="button" onClick={() => scrollTo('pitch-brand-hub')} className="hover:text-[#D4A853] cursor-pointer">Trang dành cho giám khảo</button></li>
               </ul>
             </div>
-            <div className="md:col-span-4 space-y-3.5">
-              <h4 className="text-base font-bold text-white">Kết nối</h4>
-              <ul className="space-y-2.5 text-sm text-[#E5E9E6]">
-                <li><a href="mailto:hatlanhtrangxa@gmail.com" className="hover:text-[#D4A853]">hatlanhtrangxa@gmail.com</a></li>
-                <li><a href={'tel:' + phoneDisplay} className="font-extrabold text-white text-base hover:text-[#D4A853]">{phoneDisplay}</a></li>
-                <li>Xã Tràng Xá, tỉnh Thái Nguyên</li>
-                <li className="text-[#8F9E94] pt-0.5">Trường THCS Tràng Xá – Phân hiệu Đông Bo</li>
-              </ul>
+            <div className="md:col-span-4">
+              <h4 className="text-white font-bold text-lg mb-4">Kết nối</h4>
+              <div className="space-y-3 text-emerald-100/90 text-sm">
+                <p>
+                  <a href="mailto:hatlanhtrangxa@gmail.com" className="hover:text-white transition-colors">
+                    hatlanhtrangxa@gmail.com
+                  </a>
+                </p>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <a
+                    href={'tel:' + phoneDisplay}
+                    className="text-white font-bold text-lg tracking-wide hover:text-amber-300 transition-colors"
+                  >
+                    {phoneDisplay}
+                  </a>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href="https://www.facebook.com/share/1R2xTq4BQM/?mibextid=wwXIfr"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Facebook Hạt Lành Tràng Xá"
+                      aria-label="Facebook Hạt Lành Tràng Xá"
+                      className="w-8 h-8 rounded-full bg-[#1877F2] text-white flex items-center justify-center hover:scale-110 transition-transform shadow-sm"
+                    >
+                      <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                        <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                      </svg>
+                    </a>
+                    <a
+                      href={'https://zalo.me/' + String(phoneDisplay || '0817822301').replace(/[^0-9]/g, '')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={'Chat Zalo: ' + phoneDisplay}
+                      aria-label={'Chat Zalo: ' + phoneDisplay}
+                      className="w-8 h-8 rounded-full bg-[#0068FF] text-white flex items-center justify-center hover:scale-110 transition-transform shadow-sm font-bold text-[11px] tracking-tighter"
+                    >
+                      Zalo
+                    </a>
+                  </div>
+                </div>
+                <p className="text-[#E5E9E6]">Xã Tràng Xá, tỉnh Thái Nguyên</p>
+                <p className="text-[#8F9E94] pt-0.5">Trường THCS Tràng Xá – Phân hiệu Đông Bo</p>
+              </div>
             </div>
           </div>
           <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9AA89F]">
