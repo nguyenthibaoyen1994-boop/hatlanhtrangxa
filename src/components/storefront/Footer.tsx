@@ -47,7 +47,7 @@ export function Footer({ onNavigate }: FooterProps) {
             </div>
             <p className="text-sm text-[#D1D8D3] leading-relaxed pt-1">
               Dự án khởi nghiệp của học sinh Trường THCS Tràng Xá – Phân hiệu Đông Bo.
-              Nâng tầm giá trị nông sản bản địa (lạc đỏ Tràng Xá, vừng, đỗ xanh, đỗ đen, hạt sen)
+              Nâng tầm giá trị nông sản bản địa (lạc đỏ Tràng Xá, vừng, đỗ xanh, đỗ đen, mắc ca)
               kết hợp công nghệ số và truy xuất nguồn gốc QR minh bạch.
             </p>
           </div>
