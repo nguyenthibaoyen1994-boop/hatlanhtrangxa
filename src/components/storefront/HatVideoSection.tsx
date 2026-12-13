@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Edit3, Play, Plus, Trash2, X } from 'lucide-react';
+import { Edit3, Plus, Trash2, X } from 'lucide-react';
 import {
   CLOUD_SAVED_TOAST,
   getCachedSiteContent,
@@ -17,9 +17,14 @@ export interface HatVideoItem {
   id: string;
   title: string;
   caption: string;
+  description?: string;
+  badge?: string;
   sourceType: 'url' | 'file';
   videoUrl: string;
+  url?: string;
   thumbnailUrl: string;
+  thumbnail_url?: string;
+  thumbnail?: string;
   fileName?: string;
 }
 
@@ -168,6 +173,30 @@ function parseEmbedUrl(
   return { type: 'video', src: trimmed };
 }
 
+function resolveVideoThumbnailUrl(item: Partial<HatVideoItem>): string {
+  const direct = String(
+    item.thumbnail_url || item.thumbnailUrl || item.thumbnail || ''
+  ).trim();
+  if (direct) return direct;
+
+  const rawUrl = String(item.videoUrl || item.url || '').trim();
+  if (!rawUrl) return '';
+
+  const ytMatch = rawUrl.match(
+    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  if (ytMatch && ytMatch[1]) {
+    return `https://i.ytimg.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+  }
+
+  const driveMatch = rawUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w800`;
+  }
+
+  return '';
+}
+
 const DEFAULT_VIDEOS: HatVideoItem[] = [
   {
     id: 'vid-1',
@@ -304,12 +333,15 @@ export function HatVideoSection({
       }
     }
 
-    if (item.videoUrl) {
-      const parsed = parseEmbedUrl(item.videoUrl);
+    const resolvedUrl = item.videoUrl || item.url || '';
+    const resolvedCaption = item.caption || item.description || '';
+
+    if (resolvedUrl) {
+      const parsed = parseEmbedUrl(resolvedUrl);
       if (parsed) {
         setActivePlayer({
           title: item.title,
-          caption: item.caption,
+          caption: resolvedCaption,
           type: parsed.type,
           src: parsed.src,
         });
@@ -319,7 +351,7 @@ export function HatVideoSection({
 
     setActivePlayer({
       title: item.title || 'Video quá trình sản xuất',
-      caption: item.caption,
+      caption: resolvedCaption,
       type: 'empty',
       src: null,
     });
@@ -348,10 +380,10 @@ export function HatVideoSection({
       mode: 'edit',
       id: item.id,
       title: item.title || '',
-      caption: item.caption || '',
+      caption: item.caption || item.description || '',
       sourceType: item.sourceType || 'url',
-      videoUrl: item.videoUrl || '',
-      thumbnailUrl: item.thumbnailUrl || '',
+      videoUrl: item.videoUrl || item.url || '',
+      thumbnailUrl: item.thumbnail_url || item.thumbnailUrl || item.thumbnail || '',
       selectedFile: null,
       fileName: item.fileName || '',
     });
@@ -391,14 +423,22 @@ export function HatVideoSection({
         await saveVideoBlob(recordId, formModal.selectedFile);
       }
 
+      const cleanUrl = formModal.sourceType === 'url' ? formModal.videoUrl.trim() : '';
+      const resolvedThumb =
+        formModal.thumbnailUrl.trim() ||
+        resolveVideoThumbnailUrl({ videoUrl: cleanUrl });
+
       const newRecord: HatVideoItem = {
         id: recordId,
         title: formModal.title.trim(),
         caption: formModal.caption.trim(),
+        description: formModal.caption.trim(),
         sourceType: formModal.sourceType,
-        videoUrl:
-          formModal.sourceType === 'url' ? formModal.videoUrl.trim() : '',
-        thumbnailUrl: formModal.thumbnailUrl,
+        videoUrl: cleanUrl,
+        url: cleanUrl,
+        thumbnailUrl: resolvedThumb,
+        thumbnail_url: resolvedThumb,
+        thumbnail: resolvedThumb,
         fileName:
           formModal.sourceType === 'file'
             ? formModal.selectedFile?.name || formModal.fileName
@@ -466,8 +506,11 @@ export function HatVideoSection({
       {/* Hàng thẻ video cuộn ngang trên mobile / lưới 3 cột trên desktop */}
       <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
         {videos.map((item) => {
+          const resolvedUrl = item.videoUrl || item.url || '';
+          const resolvedThumb = resolveVideoThumbnailUrl(item);
+          const resolvedCaption = item.caption || item.description || '';
           const hasVideo =
-            (item.sourceType === 'url' && Boolean(item.videoUrl)) ||
+            Boolean(resolvedUrl) ||
             (item.sourceType === 'file' && Boolean(item.fileName));
 
           return (
@@ -476,38 +519,62 @@ export function HatVideoSection({
               className="flex min-w-[290px] flex-1 snap-start flex-col justify-between rounded-[28px] border border-stone-200/80 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:min-w-[340px] md:min-w-0"
             >
               <div>
-                {/* Khung phát video màu xanh đậm #1E3326 */}
-                <button
-                  type="button"
+                {/* Khung hiển thị ảnh bìa video + lớp phủ tối nhẹ + nút Play vàng */}
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleOpenVideo(item)}
-                  className="group relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-[20px] bg-[#1E3326] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      void handleOpenVideo(item);
+                    }
+                  }}
+                  className="relative h-56 w-full rounded-[20px] bg-[#165B33] overflow-hidden group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
-                  {item.thumbnailUrl && (
+                  {/* 1. Hiển thị ảnh đại diện nếu có */}
+                  {resolvedThumb && (
                     <img
-                      src={item.thumbnailUrl}
-                      alt={item.title || 'Ảnh bìa video'}
+                      src={resolvedThumb}
+                      alt={item.title || 'Video dự án'}
                       referrerPolicy="no-referrer"
-                      className="absolute inset-0 h-full w-full object-cover opacity-55 transition-transform duration-300 group-hover:scale-105"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   )}
 
-                  <span className="relative z-10 inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#4E8563] transition-all group-hover:scale-105 group-hover:text-emerald-300">
-                    <Play className="h-5 w-5 fill-current shrink-0" />
-                    <span>Mở video</span>
-                  </span>
-                </button>
+                  {/* 2. Lớp phủ tối nhẹ để nút Play luôn nổi bật */}
+                  <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-center">
+                    {/* Nhãn "Video dự án" góc trên trái */}
+                    <span className="absolute top-3 left-3 bg-white/95 text-[#165B33] text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
+                      {item.badge || 'Video dự án'}
+                    </span>
+
+                    {/* Nút Play tròn màu vàng */}
+                    <div className="w-12 h-12 rounded-full border-2 border-[#EAB308] flex items-center justify-center bg-black/20 group-hover:scale-110 transition-transform">
+                      <svg
+                        className="w-5 h-5 text-[#EAB308] fill-current ml-0.5"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M8 5v14l11-7z" />
+                      </svg>
+                    </div>
+                    <span className="text-white text-sm font-medium mt-2 drop-shadow">
+                      Bấm để phát video
+                    </span>
+                  </div>
+                </div>
 
                 {/* Tiêu đề & mô tả ngắn dưới khung video */}
-                {(item.title || item.caption) && (
+                {(item.title || resolvedCaption) && (
                   <div className="mt-4 px-1">
                     {item.title && (
                       <h3 className="font-display text-base font-bold text-[#1A2E22] leading-snug">
                         {item.title}
                       </h3>
                     )}
-                    {item.caption && (
+                    {resolvedCaption && (
                       <p className="mt-1 text-sm leading-relaxed text-[#4A5550]">
-                        {item.caption}
+                        {resolvedCaption}
                       </p>
                     )}
                   </div>
