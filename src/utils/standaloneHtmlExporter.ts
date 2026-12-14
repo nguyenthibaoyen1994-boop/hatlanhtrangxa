@@ -3658,6 +3658,632 @@ function App() {
   const schoolOriginDisplay = BAKED.schoolOrigin || 'Trường THCS Tràng Xá - Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên';
   const pendingOrdersCount = orders.filter((o) => !o.status || o.status === 'Chờ xác nhận').length;
 
+  const renderAdminFinanceDashboard = (idPrefix) => {
+    const fmtVndSpace = (amount) => {
+      const rounded = Math.round(Number(amount) || 0);
+      return rounded.toLocaleString('vi-VN') + ' đ';
+    };
+    const isCancelledStatus = (raw) => {
+      const norm = String(raw || '').trim().toLowerCase();
+      return norm === 'cancelled' || norm === 'canceled' || norm === 'đã hủy' || norm === 'da huy' || norm === 'hủy' || norm === 'huy';
+    };
+    const isCompletedStatus = (raw) => {
+      const norm = String(raw || '').trim().toLowerCase();
+      return norm === 'completed' || norm === 'delivered' || norm === 'đã hoàn thành' || norm === 'da hoan thanh' || norm === 'hoàn thành' || norm === 'hoan thanh';
+    };
+    const normalizeBasic = (txt) => String(txt || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+    const normalizeAscii = (txt) =>
+      String(txt || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\\u0300-\\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/[^a-z0-9]/g, '');
+    const parseSummaryFallback = (summaryText) => {
+      const raw = String(summaryText || '').trim();
+      if (!raw) return [];
+      return raw
+        .split(/,\\s*(?![^()]*\\))|\\n|;/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((seg) => {
+          const m = seg.match(/^(.+?)\\s*[x×*]\\s*(\\d+)\\s*$/i);
+          return {
+            id: '',
+            name: (m ? m[1] : seg).trim(),
+            qty: m ? Math.max(1, parseInt(m[2], 10) || 1) : 1,
+            price: 0,
+          };
+        });
+    };
+
+    const allOrdersList = Array.isArray(orders) ? orders : [];
+    const nonCancelledOrders = allOrdersList.filter((o) => !isCancelledStatus(o && o.status));
+    const cancelledCount = allOrdersList.length - nonCancelledOrders.length;
+    const validOrders = completedOnly
+      ? nonCancelledOrders.filter((o) => isCompletedStatus(o && o.status))
+      : nonCancelledOrders;
+
+    const productById = {};
+    const productByBasic = {};
+    const productByAscii = {};
+    products.forEach((p) => {
+      productById[String(p.id).trim().toLowerCase()] = p;
+      if (p.sku) productById[String(p.sku).trim().toLowerCase()] = p;
+      productByBasic[normalizeBasic(p.name)] = p;
+      productByAscii[normalizeAscii(p.name)] = p;
+    });
+
+    const matchProduct = (itemId, itemName) => {
+      const cid = String(itemId || '').trim().toLowerCase();
+      if (cid && productById[cid]) return productById[cid];
+      const basic = normalizeBasic(itemName);
+      if (basic && productByBasic[basic]) return productByBasic[basic];
+      const ascii = normalizeAscii(itemName);
+      if (ascii && productByAscii[ascii]) return productByAscii[ascii];
+      if (ascii && ascii.length >= 6) {
+        return products.find((p) => {
+          const pa = normalizeAscii(p.name);
+          return pa.includes(ascii) || ascii.includes(pa);
+        });
+      }
+      return null;
+    };
+
+    const rowMap = {};
+    products.forEach((p) => {
+      rowMap[String(p.id)] = {
+        key: String(p.id),
+        productId: String(p.id),
+        name: p.name,
+        sellPrice: Math.max(0, Number(p.price) || 0),
+        costPrice: Math.max(0, Number(p.costPrice) || 0),
+        soldQty: 0,
+        revenue: 0,
+        cogs: 0,
+        profit: 0,
+      };
+    });
+
+    validOrders.forEach((order) => {
+      const items =
+        Array.isArray(order && order.items) && order.items.length > 0
+          ? order.items
+          : parseSummaryFallback(order && order.items_summary);
+      items.forEach((it) => {
+        const qty = Math.max(0, Number(it.qty !== undefined ? it.qty : it.quantity) || 0);
+        if (qty <= 0) return;
+        const matched = matchProduct(it.id || it.productId, it.name || it.productName);
+        if (matched) {
+          rowMap[String(matched.id)].soldQty += qty;
+          return;
+        }
+        const rowKey = 'other::' + (normalizeAscii(it.name || it.productName) || 'sanpham');
+        const unitSell = Math.max(0, Number(it.price !== undefined ? it.price : it.unitPrice) || 0);
+        if (!rowMap[rowKey]) {
+          rowMap[rowKey] = {
+            key: rowKey,
+            productId: '',
+            name: it.name || it.productName || 'Sản phẩm khác',
+            sellPrice: unitSell,
+            costPrice: 0,
+            soldQty: 0,
+            revenue: 0,
+            cogs: 0,
+            profit: 0,
+          };
+        }
+        rowMap[rowKey].soldQty += qty;
+      });
+    });
+
+    let totalSoldQty = 0;
+    let actualRevenue = 0;
+    let totalCogs = 0;
+    let grossProfit = 0;
+
+    const allProductRows = Object.values(rowMap).map((row) => {
+      const revenue = row.sellPrice * row.soldQty;
+      const cogs = row.costPrice * row.soldQty;
+      const profit = revenue - cogs;
+      totalSoldQty += row.soldQty;
+      actualRevenue += revenue;
+      totalCogs += cogs;
+      grossProfit += profit;
+      return Object.assign({}, row, { revenue, cogs, profit });
+    });
+
+    const zeroSoldCount = allProductRows.filter((r) => r.soldQty === 0).length;
+    const productRows = hideZeroSold ? allProductRows.filter((r) => r.soldQty > 0) : allProductRows;
+    const tableRevenueTotal = actualRevenue;
+    const tableProfitTotal = grossProfit;
+    const totalCapital = Math.max(0, initialCapital) + Math.max(0, extraCost);
+    const grossMargin = actualRevenue > 0 ? ((grossProfit / actualRevenue) * 100).toFixed(1) : '0.0';
+    const netVsCapital = actualRevenue - totalCapital;
+    const capitalRecoveryPct = totalCapital > 0 ? ((actualRevenue / totalCapital) * 100).toFixed(1) : null;
+    const mobileKpiCost = totalCapital > 0 ? totalCapital : totalCogs;
+    const mobileKpiProfit = totalCapital > 0 ? netVsCapital : grossProfit;
+    const scrollToQuickEdit = (prodId) => {
+      if (!prodId) return;
+      const el = document.getElementById(idPrefix + '-quick-prod-' + prodId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    return (
+      <div className="mb-6 flex flex-col gap-4 sm:gap-5">
+        {/* KHỐI 1: THIẾT LẬP TIỀN VỐN BAN ĐẦU (SV_STARTUP) */}
+        <div className="order-2 md:order-1 bg-white/95 backdrop-blur-sm rounded-2xl border border-emerald-200/90 p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                🏦 Thiết lập nguồn vốn dự án SV_STARTUP
+              </span>
+              <h3 className="text-base sm:text-lg font-bold text-[#14532D] mt-0.5">
+                Tiền vốn ban đầu &amp; Chi phí đầu tư
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={handleSyncPricingTable}
+              disabled={syncingPricing}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>{syncingPricing ? '⏳ Đang đồng bộ...' : '⚡ Đồng bộ bảng giá lên Supabase'}</span>
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveInitialCapital} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className="md:col-span-3 space-y-1">
+              <label htmlFor={idPrefix + '-capital'} className="block text-xs font-semibold text-stone-700">
+                Tiền vốn ban đầu (VNĐ)
+              </label>
+              <input
+                id={idPrefix + '-capital'}
+                type="number"
+                min={0}
+                step={10000}
+                value={capitalInput}
+                onChange={(e) => setCapitalInput(e.target.value)}
+                placeholder="VD: 5000000"
+                className="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-[#FFFDF7] font-mono text-sm font-bold text-[#14532D]"
+              />
+            </div>
+            <div className="md:col-span-3 space-y-1">
+              <label htmlFor={idPrefix + '-extra-cost'} className="block text-xs font-semibold text-stone-700">
+                Chi phí phát sinh / nhập thêm (VNĐ)
+              </label>
+              <input
+                id={idPrefix + '-extra-cost'}
+                type="number"
+                min={0}
+                step={10000}
+                value={extraCostInput}
+                onChange={(e) => setExtraCostInput(e.target.value)}
+                placeholder="VD: 500000"
+                className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-mono text-sm font-semibold text-stone-800"
+              />
+            </div>
+            <div className="md:col-span-4 space-y-1">
+              <label htmlFor={idPrefix + '-capital-note'} className="block text-xs font-semibold text-stone-700">
+                Ghi chú nguồn vốn (nguyên liệu, hũ, tem nhãn...)
+              </label>
+              <input
+                id={idPrefix + '-capital-note'}
+                type="text"
+                value={capitalNoteInput}
+                onChange={(e) => setCapitalNoteInput(e.target.value)}
+                placeholder="VD: Vốn mua lạc đỏ, vừng, hũ nhựa & tem nhãn đợt 1"
+                className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-sm text-stone-800"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                disabled={savingCapital}
+                className="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+              >
+                {savingCapital ? 'Đang lưu...' : '💾 Lưu thiết lập vốn'}
+              </button>
+            </div>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100 text-xs text-stone-600">
+            <div>
+              Tổng vốn đầu tư hiện tại:{' '}
+              <strong className="font-mono text-[#14532D]">{fmtVndSpace(totalCapital)}</strong>
+              {extraCost > 0 && (
+                <span className="text-stone-500">
+                  {' (Vốn ban đầu ' + fmtVndSpace(initialCapital) + ' + Phát sinh ' + fmtVndSpace(extraCost) + ')'}
+                </span>
+              )}
+            </div>
+            {capitalNote && (
+              <span className="text-stone-500 italic">Ghi chú: {capitalNote}</span>
+            )}
+          </div>
+        </div>
+
+        {/* KHỐI 2: BÁO CÁO BÁN RA – VỐN – LÃI CHẶT CHẼ (LOẠI TRỪ ĐƠN ĐÃ HỦY) */}
+        <div className="order-1 md:order-2 bg-white/95 backdrop-blur-sm rounded-2xl border border-stone-200 p-3.5 sm:p-5 shadow-xs space-y-3.5 sm:space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                📊 Báo cáo tài chính minh bạch · SV_STARTUP
+              </span>
+              <h3 className="text-base sm:text-lg font-bold text-stone-900 mt-0.5">
+                Thống kê Doanh thu – Vốn – Lãi/Lỗ
+              </h3>
+            </div>
+            <span className="text-xs text-stone-600 bg-stone-50 border border-stone-200 rounded-xl px-3 py-1.5 w-fit">
+              Đơn hợp lệ: <strong className="font-mono text-emerald-700">{validOrders.length}</strong>
+              {' · Đã bán: '}
+              <strong className="font-mono text-stone-900">{totalSoldQty.toLocaleString('vi-VN')}</strong>
+              {cancelledCount > 0 && (
+                <span className="text-stone-500">{' · Loại ' + cancelledCount + ' đơn hủy'}</span>
+              )}
+            </span>
+          </div>
+
+          {/* 3 THẺ KPI TỔNG HỢP NỔI BẬT CHO MOBILE (grid-cols-3 gap-2) */}
+          <div className="grid grid-cols-3 gap-2 md:hidden">
+            <div className="rounded-xl border border-teal-300 bg-teal-50/95 p-2.5 flex flex-col justify-between min-w-0">
+              <span className="text-[10px] font-bold text-teal-900 leading-tight">
+                Tổng doanh thu
+              </span>
+              <div className="font-mono text-[13px] font-black text-teal-800 mt-1 break-words leading-tight tabular-nums">
+                {fmtVndSpace(actualRevenue)}
+              </div>
+              <span className="text-[9.5px] text-teal-700/90 mt-1 truncate">
+                {totalSoldQty.toLocaleString('vi-VN')} sp đã bán
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-amber-300 bg-amber-50/95 p-2.5 flex flex-col justify-between min-w-0">
+              <span className="text-[10px] font-bold text-amber-900 leading-tight">
+                Tổng vốn &amp; Chi phí
+              </span>
+              <div className="font-mono text-[13px] font-black text-amber-800 mt-1 break-words leading-tight tabular-nums">
+                {fmtVndSpace(mobileKpiCost)}
+              </div>
+              <span className="text-[9.5px] text-amber-800/80 mt-1 truncate">
+                {totalCapital > 0 ? 'Vốn ĐT + phát sinh' : 'Giá vốn (COGS)'}
+              </span>
+            </div>
+
+            <div
+              className={
+                'rounded-xl border p-2.5 flex flex-col justify-between min-w-0 ' +
+                (mobileKpiProfit < 0
+                  ? 'border-rose-300 bg-rose-50/95'
+                  : 'border-[#15803D]/60 bg-[#DCFCE7]/95')
+              }
+            >
+              <span
+                className={
+                  'text-[10px] font-bold leading-tight ' +
+                  (mobileKpiProfit < 0 ? 'text-rose-900' : 'text-[#14532D]')
+                }
+              >
+                Lợi nhuận (Lãi/Lỗ)
+              </span>
+              <div
+                className={
+                  'font-mono text-[13px] font-black mt-1 break-words leading-tight tabular-nums ' +
+                  (mobileKpiProfit < 0 ? 'text-rose-700' : 'text-[#14532D]')
+                }
+              >
+                {(mobileKpiProfit > 0 ? '+' : '') + fmtVndSpace(mobileKpiProfit)}
+              </div>
+              <span
+                className={
+                  'text-[9.5px] font-semibold mt-1 truncate ' +
+                  (mobileKpiProfit < 0 ? 'text-rose-700' : 'text-[#15803D]')
+                }
+              >
+                {mobileKpiProfit < 0
+                  ? 'Đang lỗ / chưa hoàn vốn'
+                  : totalCapital > 0
+                    ? 'Lãi vượt vốn (' + capitalRecoveryPct + '%)'
+                    : 'Lãi gộp ' + grossMargin + '%'}
+              </span>
+            </div>
+          </div>
+
+          {/* 6 THẺ KPI CHI TIẾT TRÊN DESKTOP (>= 768px — GIỮ NGUYÊN 100%) */}
+          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="bg-stone-50/90 p-3.5 rounded-2xl border border-stone-200">
+              <div className="text-xs text-stone-500 font-medium">Tổng số lượng đã bán ra</div>
+              <div className="text-xl sm:text-2xl font-mono font-bold text-stone-900 mt-1">
+                {totalSoldQty.toLocaleString('vi-VN')}{' '}
+                <span className="text-xs font-sans font-normal text-stone-500">hũ / gói</span>
+              </div>
+              <div className="text-[11px] text-stone-500 mt-1">
+                Từ {validOrders.length} đơn hàng hợp lệ (không tính đơn hủy)
+              </div>
+            </div>
+
+            <div className="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200">
+              <div className="text-xs text-emerald-800 font-medium">Doanh thu bán ra thực tế</div>
+              <div className="text-xl sm:text-2xl font-mono font-bold text-emerald-800 mt-1">
+                {fmtVndSpace(actualRevenue)}
+              </div>
+              <div className="text-[11px] text-emerald-700/80 mt-1">
+                Tổng tiền bán ra của các đơn hợp lệ
+              </div>
+            </div>
+
+            <div className="bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200">
+              <div className="text-xs text-amber-900 font-medium">Giá vốn hàng bán (COGS)</div>
+              <div className="text-xl sm:text-2xl font-mono font-bold text-amber-800 mt-1">
+                {fmtVndSpace(totalCogs)}
+              </div>
+              <div className="text-[11px] text-amber-800/80 mt-1">
+                Tính theo giá vốn/đơn vị × SL đã bán ra
+              </div>
+            </div>
+
+            <div className="bg-stone-50/90 p-3.5 rounded-2xl border border-stone-200">
+              <div className="text-xs text-stone-600 font-medium">Tổng vốn đầu tư dự án</div>
+              <div className="text-xl sm:text-2xl font-mono font-bold text-stone-900 mt-1">
+                {fmtVndSpace(totalCapital)}
+              </div>
+              <div className="text-[11px] text-stone-500 mt-1">
+                Vốn ban đầu ({fmtVndSpace(initialCapital)}) + Phát sinh ({fmtVndSpace(extraCost)})
+              </div>
+            </div>
+
+            <div className="bg-emerald-50/90 p-3.5 rounded-2xl border border-emerald-300">
+              <div className="text-xs text-emerald-900 font-semibold">
+                Lãi gộp trên đơn bán ra ({grossMargin}%)
+              </div>
+              <div className={'text-xl sm:text-2xl font-mono font-bold mt-1 ' + (grossProfit >= 0 ? 'text-emerald-800' : 'text-rose-700')}>
+                {(grossProfit > 0 ? '+' : '') + fmtVndSpace(grossProfit)}
+              </div>
+              <div className="text-[11px] text-emerald-800/80 mt-1">
+                = Doanh thu thực tế − Giá vốn hàng bán (COGS)
+              </div>
+            </div>
+
+            <div className={'p-3.5 rounded-2xl border ' + (netVsCapital >= 0 ? 'bg-teal-50/90 border-teal-300' : 'bg-amber-50/80 border-amber-300')}>
+              <div className={'text-xs font-semibold ' + (netVsCapital >= 0 ? 'text-teal-900' : 'text-amber-900')}>
+                Thu hồi vốn so với Tổng vốn đầu tư
+              </div>
+              <div className={'text-xl sm:text-2xl font-mono font-bold mt-1 ' + (netVsCapital >= 0 ? 'text-teal-800' : 'text-amber-800')}>
+                {(netVsCapital > 0 ? '+' : '') + fmtVndSpace(netVsCapital)}
+              </div>
+              <div className={'text-[11px] mt-1 ' + (netVsCapital >= 0 ? 'text-teal-800' : 'text-amber-800')}>
+                {totalCapital === 0
+                  ? 'Chưa nhập tiền vốn ban đầu ở ô phía trên'
+                  : netVsCapital >= 0
+                    ? 'Đã thu hồi ' + capitalRecoveryPct + '% · Vượt vốn ' + fmtVndSpace(netVsCapital)
+                    : 'Đã thu hồi ' + capitalRecoveryPct + '% · Còn thiếu ' + fmtVndSpace(Math.abs(netVsCapital)) + ' để hòa vốn'}
+              </div>
+            </div>
+          </div>
+
+          {/* Bảng chi tiết 7 cột từng sản phẩm với cột tên cố định trái trên Mobile */}
+          <div className="rounded-2xl border border-stone-200 overflow-hidden">
+            <div className="px-3.5 sm:px-4 py-2.5 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-bold text-stone-700 block">
+                  Bảng phân tích Doanh thu – Giá vốn – Lãi theo từng mặt hàng
+                </span>
+                <span className="md:hidden text-[10.5px] text-emerald-700 font-semibold">
+                  ← Vuốt ngang bảng để xem đủ cột · Bấm tên SP để sửa nhanh →
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={completedOnly}
+                    onChange={(e) => setCompletedOnly(e.target.checked)}
+                    className="rounded border-stone-300 text-emerald-600 cursor-pointer"
+                  />
+                  <span>Chỉ đơn đã hoàn thành</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={hideZeroSold}
+                    onChange={(e) => setHideZeroSold(e.target.checked)}
+                    className="rounded border-stone-300 text-emerald-600 cursor-pointer"
+                  />
+                  <span>
+                    Ẩn SP chưa bán (0 đ){zeroSoldCount > 0 ? ' (' + zeroSoldCount + ')' : ''}
+                  </span>
+                </label>
+              </div>
+            </div>
+            <div className="overflow-x-auto w-full">
+              <table className="w-full text-left border-collapse min-w-[680px] text-xs md:text-sm">
+                <thead>
+                  <tr className="bg-stone-50 text-stone-600 border-b border-stone-200">
+                    <th className="p-2.5 sm:p-3 font-semibold sticky left-0 z-10 bg-stone-50 min-w-[148px] max-w-[175px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] md:static md:max-w-none md:shadow-none">
+                      Tên sản phẩm
+                    </th>
+                    <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Giá bán</th>
+                    <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Giá vốn</th>
+                    <th className="p-2.5 sm:p-3 font-semibold text-center whitespace-nowrap">Đã bán</th>
+                    <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Doanh thu</th>
+                    <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Giá vốn đã bán</th>
+                    <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Lãi mặt hàng</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {productRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-6 text-center text-stone-500 text-xs">
+                        Chưa có mặt hàng nào phát sinh số lượng bán ra theo bộ lọc hiện tại.
+                      </td>
+                    </tr>
+                  ) : (
+                    productRows.map((row) => (
+                      <tr key={row.key} className="hover:bg-stone-50/70">
+                        <td className="p-2.5 sm:p-3 font-medium text-stone-900 sticky left-0 z-10 bg-white min-w-[148px] max-w-[175px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] md:static md:max-w-none md:shadow-none">
+                          {row.productId ? (
+                            <button
+                              type="button"
+                              onClick={() => scrollToQuickEdit(row.productId)}
+                              className="text-left font-semibold text-[#14532D] hover:text-[#16A34A] cursor-pointer leading-snug"
+                              title="Bấm để sửa nhanh giá bán, giá vốn & số lượng"
+                            >
+                              {row.name}
+                            </button>
+                          ) : (
+                            <span>{row.name}</span>
+                          )}
+                        </td>
+                        <td className="p-2.5 sm:p-3 text-right font-mono text-emerald-700 font-medium whitespace-nowrap">{fmtVndSpace(row.sellPrice)}</td>
+                        <td className="p-2.5 sm:p-3 text-right font-mono text-stone-600 whitespace-nowrap">{fmtVndSpace(row.costPrice)}</td>
+                        <td className="p-2.5 sm:p-3 text-center font-mono font-bold text-stone-900 whitespace-nowrap">{row.soldQty.toLocaleString('vi-VN')}</td>
+                        <td className="p-2.5 sm:p-3 text-right font-mono font-semibold text-stone-900 whitespace-nowrap">{fmtVndSpace(row.revenue)}</td>
+                        <td className="p-2.5 sm:p-3 text-right font-mono text-amber-800 whitespace-nowrap">{fmtVndSpace(row.cogs)}</td>
+                        <td className={'p-2.5 sm:p-3 text-right font-mono font-bold whitespace-nowrap ' + (row.profit > 0 ? 'text-emerald-700' : row.profit < 0 ? 'text-rose-700' : 'text-stone-500')}>
+                          {(row.profit > 0 ? '+' : '') + fmtVndSpace(row.profit)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-emerald-50 font-bold text-stone-900 border-t-2 border-emerald-200">
+                    <td className="p-2.5 sm:p-3 uppercase text-[11px] sm:text-xs sticky left-0 z-10 bg-emerald-50 min-w-[148px] max-w-[175px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] md:static md:max-w-none md:shadow-none">
+                      {'Tổng cộng ' + (completedOnly ? '(hoàn thành)' : '(đơn hợp lệ)')}
+                    </td>
+                    <td className="p-2.5 sm:p-3" colSpan={2} />
+                    <td className="p-2.5 sm:p-3 text-center font-mono whitespace-nowrap">{totalSoldQty.toLocaleString('vi-VN')}</td>
+                    <td className="p-2.5 sm:p-3 text-right font-mono text-emerald-900 whitespace-nowrap">{fmtVndSpace(tableRevenueTotal)}</td>
+                    <td className="p-2.5 sm:p-3 text-right font-mono text-amber-900 whitespace-nowrap">{fmtVndSpace(totalCogs)}</td>
+                    <td className={'p-2.5 sm:p-3 text-right font-mono whitespace-nowrap ' + (tableProfitTotal >= 0 ? 'text-emerald-800' : 'text-rose-700')}>
+                      {(tableProfitTotal > 0 ? '+' : '') + fmtVndSpace(tableProfitTotal)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* KHỐI 3: CHỈNH SỬA NHANH TRỰC TIẾP TRÊN TỪNG SẢN PHẨM */}
+        <div className="order-3 bg-white/95 backdrop-blur-sm rounded-2xl border border-emerald-200/90 p-4 sm:p-5 shadow-xs space-y-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              ✏️ Chỉnh sửa nhanh giá bán, giá vốn &amp; tồn kho
+            </span>
+            <h3 className="text-base sm:text-lg font-bold text-[#14532D] mt-0.5">
+              Cập nhật trực tiếp từng sản phẩm Hạt Lành Tràng Xá
+            </h3>
+          </div>
+
+          <div className="space-y-2.5">
+            {products.map((item) => {
+              const draft = quickDrafts[item.id] || {
+                price: String(item.price || 0),
+                costPrice: String(item.costPrice || 0),
+                stock: String(item.stock || 0),
+              };
+              const pNum = Math.max(0, Number(String(draft.price || '').replace(/[^\\d]/g, '')) || 0);
+              const cNum = Math.max(0, Number(String(draft.costPrice || '').replace(/[^\\d]/g, '')) || 0);
+              const sNum = Math.max(0, Math.round(Number(String(draft.stock || '').replace(/[^\\d]/g, '')) || 0));
+              const unitProfit = pNum - cNum;
+              const isDirty =
+                pNum !== Math.max(0, Number(item.price) || 0) ||
+                cNum !== Math.max(0, Number(item.costPrice) || 0) ||
+                sNum !== Math.max(0, Math.round(Number(item.stock) || 0));
+              const isSavingThis = savingQuickProductId === item.id;
+              const isSavedThis = savedQuickProductId === item.id;
+
+              return (
+                <div
+                  key={item.id}
+                  id={idPrefix + '-quick-prod-' + item.id}
+                  className={'rounded-xl border p-3 transition-colors ' + (isDirty ? 'border-emerald-400 bg-emerald-50/40' : 'border-stone-200 bg-stone-50/50')}
+                >
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-end">
+                    <div className="lg:col-span-4 min-w-0">
+                      <div className="font-bold text-sm text-stone-900 truncate">{item.name}</div>
+                      <div className="text-[11px] text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                        <span>{item.packaging || '500g'}</span>
+                        <span>·</span>
+                        <span className={'font-mono font-semibold ' + (unitProfit >= 0 ? 'text-emerald-700' : 'text-rose-700')}>
+                          Lãi/ĐV: {(unitProfit > 0 ? '+' : '') + fmtVndSpace(unitProfit)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 lg:col-span-6">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">Giá bán (VNĐ)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1000}
+                          value={draft.price}
+                          onChange={(e) =>
+                            setQuickDrafts((prev) => ({
+                              ...prev,
+                              [item.id]: { ...draft, price: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-xs sm:text-sm font-bold text-emerald-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">Giá vốn / ĐV</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1000}
+                          value={draft.costPrice}
+                          onChange={(e) =>
+                            setQuickDrafts((prev) => ({
+                              ...prev,
+                              [item.id]: { ...draft, costPrice: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-xs sm:text-sm font-semibold text-amber-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">Tồn kho / Mở bán</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={draft.stock}
+                          onChange={(e) =>
+                            setQuickDrafts((prev) => ({
+                              ...prev,
+                              [item.id]: { ...draft, stock: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-xs sm:text-sm font-bold text-stone-900"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-2">
+                      <button
+                        type="button"
+                        onClick={() => handleQuickSaveProduct(item.id)}
+                        disabled={isSavingThis}
+                        className={'w-full py-2 px-3 rounded-lg text-xs font-bold cursor-pointer transition-colors ' + (isSavedThis ? 'bg-teal-600 text-white' : isDirty ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300')}
+                      >
+                        {isSavingThis ? 'Đang lưu...' : isSavedThis ? '✓ Đã lưu' : '💾 Lưu thay đổi'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div id="dau-trang" className="relative min-h-screen text-[#14532D] font-sans overflow-x-clip">
       {/* Lớp ảnh nền ẩn toàn trang */}
@@ -3956,8 +4582,9 @@ function App() {
           </div>
         </div>
 
-        {/* KHỐI LIÊN HỆ NHANH & QUẢN TRỊ ADMIN TRONG TAB 5: ĐƠN & LH (CHỈ HIỆN TRÊN MOBILE) */}
-        <div className={(mobileTab === 'account' ? 'block ' : 'hidden ') + 'md:hidden'}>
+        {/* KHỐI TÀI CHÍNH ADMIN + LIÊN HỆ NHANH TRONG TAB 5: ĐƠN & LH (CHỈ HIỆN TRÊN MOBILE) */}
+        <div className={(mobileTab === 'account' ? 'block ' : 'hidden ') + 'md:hidden space-y-4'}>
+          {isAdmin && renderAdminFinanceDashboard('hltx-mobile-account')}
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border border-emerald-200 shadow-xs space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -4261,532 +4888,7 @@ function App() {
           </div>
 
           {/* KHỐI QUẢN TRỊ VỐN, THỐNG KÊ BÁN RA - VỐN - LÃI & SỬA NHANH GIÁ SẢN PHẨM (ADMIN / ?edit=1) */}
-          {isAdmin && (() => {
-            const fmtVndSpace = (amount) => {
-              const rounded = Math.round(Number(amount) || 0);
-              return rounded.toLocaleString('vi-VN') + ' đ';
-            };
-            const isCancelledStatus = (raw) => {
-              const norm = String(raw || '').trim().toLowerCase();
-              return norm === 'cancelled' || norm === 'canceled' || norm === 'đã hủy' || norm === 'da huy' || norm === 'hủy' || norm === 'huy';
-            };
-            const isCompletedStatus = (raw) => {
-              const norm = String(raw || '').trim().toLowerCase();
-              return norm === 'completed' || norm === 'delivered' || norm === 'đã hoàn thành' || norm === 'da hoan thanh' || norm === 'hoàn thành' || norm === 'hoan thanh';
-            };
-            const normalizeBasic = (txt) => String(txt || '').trim().toLowerCase().replace(/\\s+/g, ' ');
-            const normalizeAscii = (txt) =>
-              String(txt || '')
-                .trim()
-                .toLowerCase()
-                .normalize('NFD')
-                .replace(/[\\u0300-\\u036f]/g, '')
-                .replace(/đ/g, 'd')
-                .replace(/[^a-z0-9]/g, '');
-            const parseSummaryFallback = (summaryText) => {
-              const raw = String(summaryText || '').trim();
-              if (!raw) return [];
-              return raw
-                .split(/,\\s*(?![^()]*\\))|\\n|;/)
-                .map((s) => s.trim())
-                .filter(Boolean)
-                .map((seg) => {
-                  const m = seg.match(/^(.+?)\\s*[x×*]\\s*(\\d+)\\s*$/i);
-                  return {
-                    id: '',
-                    name: (m ? m[1] : seg).trim(),
-                    qty: m ? Math.max(1, parseInt(m[2], 10) || 1) : 1,
-                    price: 0,
-                  };
-                });
-            };
-
-            const allOrdersList = Array.isArray(orders) ? orders : [];
-            const nonCancelledOrders = allOrdersList.filter((o) => !isCancelledStatus(o && o.status));
-            const cancelledCount = allOrdersList.length - nonCancelledOrders.length;
-            const validOrders = completedOnly
-              ? nonCancelledOrders.filter((o) => isCompletedStatus(o && o.status))
-              : nonCancelledOrders;
-
-            const productById = {};
-            const productByBasic = {};
-            const productByAscii = {};
-            products.forEach((p) => {
-              productById[String(p.id).trim().toLowerCase()] = p;
-              if (p.sku) productById[String(p.sku).trim().toLowerCase()] = p;
-              productByBasic[normalizeBasic(p.name)] = p;
-              productByAscii[normalizeAscii(p.name)] = p;
-            });
-
-            const matchProduct = (itemId, itemName) => {
-              const cid = String(itemId || '').trim().toLowerCase();
-              if (cid && productById[cid]) return productById[cid];
-              const basic = normalizeBasic(itemName);
-              if (basic && productByBasic[basic]) return productByBasic[basic];
-              const ascii = normalizeAscii(itemName);
-              if (ascii && productByAscii[ascii]) return productByAscii[ascii];
-              if (ascii && ascii.length >= 6) {
-                return products.find((p) => {
-                  const pa = normalizeAscii(p.name);
-                  return pa.includes(ascii) || ascii.includes(pa);
-                });
-              }
-              return null;
-            };
-
-            const rowMap = {};
-            products.forEach((p) => {
-              rowMap[String(p.id)] = {
-                key: String(p.id),
-                name: p.name,
-                sellPrice: Math.max(0, Number(p.price) || 0),
-                costPrice: Math.max(0, Number(p.costPrice) || 0),
-                soldQty: 0,
-                revenue: 0,
-                cogs: 0,
-                profit: 0,
-              };
-            });
-
-            validOrders.forEach((order) => {
-              const items =
-                Array.isArray(order && order.items) && order.items.length > 0
-                  ? order.items
-                  : parseSummaryFallback(order && order.items_summary);
-              items.forEach((it) => {
-                const qty = Math.max(0, Number(it.qty !== undefined ? it.qty : it.quantity) || 0);
-                if (qty <= 0) return;
-                const matched = matchProduct(it.id || it.productId, it.name || it.productName);
-                if (matched) {
-                  rowMap[String(matched.id)].soldQty += qty;
-                  return;
-                }
-                const rowKey = 'other::' + (normalizeAscii(it.name || it.productName) || 'sanpham');
-                const unitSell = Math.max(0, Number(it.price !== undefined ? it.price : it.unitPrice) || 0);
-                if (!rowMap[rowKey]) {
-                  rowMap[rowKey] = {
-                    key: rowKey,
-                    name: it.name || it.productName || 'Sản phẩm khác',
-                    sellPrice: unitSell,
-                    costPrice: 0,
-                    soldQty: 0,
-                    revenue: 0,
-                    cogs: 0,
-                    profit: 0,
-                  };
-                }
-                rowMap[rowKey].soldQty += qty;
-              });
-            });
-
-            let totalSoldQty = 0;
-            let actualRevenue = 0;
-            let totalCogs = 0;
-            let grossProfit = 0;
-
-            const allProductRows = Object.values(rowMap).map((row) => {
-              const revenue = row.sellPrice * row.soldQty;
-              const cogs = row.costPrice * row.soldQty;
-              const profit = revenue - cogs;
-              totalSoldQty += row.soldQty;
-              actualRevenue += revenue;
-              totalCogs += cogs;
-              grossProfit += profit;
-              return Object.assign({}, row, { revenue, cogs, profit });
-            });
-
-            const zeroSoldCount = allProductRows.filter((r) => r.soldQty === 0).length;
-            const productRows = hideZeroSold ? allProductRows.filter((r) => r.soldQty > 0) : allProductRows;
-            const tableRevenueTotal = actualRevenue;
-            const tableProfitTotal = grossProfit;
-            const totalCapital = Math.max(0, initialCapital) + Math.max(0, extraCost);
-            const grossMargin = actualRevenue > 0 ? ((grossProfit / actualRevenue) * 100).toFixed(1) : '0.0';
-            const netVsCapital = actualRevenue - totalCapital;
-            const capitalRecoveryPct = totalCapital > 0 ? ((actualRevenue / totalCapital) * 100).toFixed(1) : null;
-
-            return (
-              <div className="mb-6 space-y-5">
-                {/* KHỐI 1: THIẾT LẬP TIỀN VỐN BAN ĐẦU (SV_STARTUP) */}
-                <div className="bg-white/95 backdrop-blur-sm rounded-2xl border border-emerald-200/90 p-4 sm:p-5 shadow-xs space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                        🏦 Thiết lập nguồn vốn dự án SV_STARTUP
-                      </span>
-                      <h3 className="text-base sm:text-lg font-bold text-[#14532D] mt-0.5">
-                        Tiền vốn ban đầu &amp; Chi phí đầu tư
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleSyncPricingTable}
-                      disabled={syncingPricing}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <span>{syncingPricing ? '⏳ Đang đồng bộ...' : '⚡ Đồng bộ bảng giá lên Supabase'}</span>
-                    </button>
-                  </div>
-
-                  <form onSubmit={handleSaveInitialCapital} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                    <div className="md:col-span-3 space-y-1">
-                      <label htmlFor="hltx-standalone-capital" className="block text-xs font-semibold text-stone-700">
-                        Tiền vốn ban đầu (VNĐ)
-                      </label>
-                      <input
-                        id="hltx-standalone-capital"
-                        type="number"
-                        min={0}
-                        step={10000}
-                        value={capitalInput}
-                        onChange={(e) => setCapitalInput(e.target.value)}
-                        placeholder="VD: 5000000"
-                        className="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-[#FFFDF7] font-mono text-sm font-bold text-[#14532D]"
-                      />
-                    </div>
-                    <div className="md:col-span-3 space-y-1">
-                      <label htmlFor="hltx-standalone-extra-cost" className="block text-xs font-semibold text-stone-700">
-                        Chi phí phát sinh / nhập thêm (VNĐ)
-                      </label>
-                      <input
-                        id="hltx-standalone-extra-cost"
-                        type="number"
-                        min={0}
-                        step={10000}
-                        value={extraCostInput}
-                        onChange={(e) => setExtraCostInput(e.target.value)}
-                        placeholder="VD: 500000"
-                        className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-mono text-sm font-semibold text-stone-800"
-                      />
-                    </div>
-                    <div className="md:col-span-4 space-y-1">
-                      <label htmlFor="hltx-standalone-capital-note" className="block text-xs font-semibold text-stone-700">
-                        Ghi chú nguồn vốn (nguyên liệu, hũ, tem nhãn...)
-                      </label>
-                      <input
-                        id="hltx-standalone-capital-note"
-                        type="text"
-                        value={capitalNoteInput}
-                        onChange={(e) => setCapitalNoteInput(e.target.value)}
-                        placeholder="VD: Vốn mua lạc đỏ, vừng, hũ nhựa & tem nhãn đợt 1"
-                        className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-sm text-stone-800"
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <button
-                        type="submit"
-                        disabled={savingCapital}
-                        className="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
-                      >
-                        {savingCapital ? 'Đang lưu...' : '💾 Lưu thiết lập vốn'}
-                      </button>
-                    </div>
-                  </form>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100 text-xs text-stone-600">
-                    <div>
-                      Tổng vốn đầu tư hiện tại:{' '}
-                      <strong className="font-mono text-[#14532D]">{fmtVndSpace(totalCapital)}</strong>
-                      {extraCost > 0 && (
-                        <span className="text-stone-500">
-                          {' (Vốn ban đầu ' + fmtVndSpace(initialCapital) + ' + Phát sinh ' + fmtVndSpace(extraCost) + ')'}
-                        </span>
-                      )}
-                    </div>
-                    {capitalNote && (
-                      <span className="text-stone-500 italic">Ghi chú: {capitalNote}</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* KHỐI 2: BÁO CÁO BÁN RA – VỐN – LÃI CHẶT CHẼ (LOẠI TRỪ ĐƠN ĐÃ HỦY) */}
-                <div className="bg-white/95 backdrop-blur-sm rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                        📊 Báo cáo tài chính minh bạch · SV_STARTUP
-                      </span>
-                      <h3 className="text-base sm:text-lg font-bold text-stone-900 mt-0.5">
-                        Thống kê Bán ra – Vốn – Lãi thực tế
-                      </h3>
-                    </div>
-                    <span className="text-xs text-stone-600 bg-stone-50 border border-stone-200 rounded-xl px-3 py-1.5">
-                      Đơn hợp lệ: <strong className="font-mono text-emerald-700">{validOrders.length}</strong>
-                      {cancelledCount > 0 && (
-                        <span className="text-stone-500">{' · Đã loại trừ ' + cancelledCount + ' đơn hủy'}</span>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <div className="bg-stone-50/90 p-3.5 rounded-2xl border border-stone-200">
-                      <div className="text-xs text-stone-500 font-medium">Tổng số lượng đã bán ra</div>
-                      <div className="text-xl sm:text-2xl font-mono font-bold text-stone-900 mt-1">
-                        {totalSoldQty.toLocaleString('vi-VN')}{' '}
-                        <span className="text-xs font-sans font-normal text-stone-500">hũ / gói</span>
-                      </div>
-                      <div className="text-[11px] text-stone-500 mt-1">
-                        Từ {validOrders.length} đơn hàng hợp lệ (không tính đơn hủy)
-                      </div>
-                    </div>
-
-                    <div className="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200">
-                      <div className="text-xs text-emerald-800 font-medium">Doanh thu bán ra thực tế</div>
-                      <div className="text-xl sm:text-2xl font-mono font-bold text-emerald-800 mt-1">
-                        {fmtVndSpace(actualRevenue)}
-                      </div>
-                      <div className="text-[11px] text-emerald-700/80 mt-1">
-                        Tổng tiền bán ra của các đơn hợp lệ
-                      </div>
-                    </div>
-
-                    <div className="bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200">
-                      <div className="text-xs text-amber-900 font-medium">Giá vốn hàng bán (COGS)</div>
-                      <div className="text-xl sm:text-2xl font-mono font-bold text-amber-800 mt-1">
-                        {fmtVndSpace(totalCogs)}
-                      </div>
-                      <div className="text-[11px] text-amber-800/80 mt-1">
-                        Tính theo giá vốn/đơn vị × SL đã bán ra
-                      </div>
-                    </div>
-
-                    <div className="bg-stone-50/90 p-3.5 rounded-2xl border border-stone-200">
-                      <div className="text-xs text-stone-600 font-medium">Tổng vốn đầu tư dự án</div>
-                      <div className="text-xl sm:text-2xl font-mono font-bold text-stone-900 mt-1">
-                        {fmtVndSpace(totalCapital)}
-                      </div>
-                      <div className="text-[11px] text-stone-500 mt-1">
-                        Vốn ban đầu ({fmtVndSpace(initialCapital)}) + Phát sinh ({fmtVndSpace(extraCost)})
-                      </div>
-                    </div>
-
-                    <div className="bg-emerald-50/90 p-3.5 rounded-2xl border border-emerald-300">
-                      <div className="text-xs text-emerald-900 font-semibold">
-                        Lãi gộp trên đơn bán ra ({grossMargin}%)
-                      </div>
-                      <div className={'text-xl sm:text-2xl font-mono font-bold mt-1 ' + (grossProfit >= 0 ? 'text-emerald-800' : 'text-rose-700')}>
-                        {(grossProfit > 0 ? '+' : '') + fmtVndSpace(grossProfit)}
-                      </div>
-                      <div className="text-[11px] text-emerald-800/80 mt-1">
-                        = Doanh thu thực tế − Giá vốn hàng bán (COGS)
-                      </div>
-                    </div>
-
-                    <div className={'p-3.5 rounded-2xl border ' + (netVsCapital >= 0 ? 'bg-teal-50/90 border-teal-300' : 'bg-amber-50/80 border-amber-300')}>
-                      <div className={'text-xs font-semibold ' + (netVsCapital >= 0 ? 'text-teal-900' : 'text-amber-900')}>
-                        Thu hồi vốn so với Tổng vốn đầu tư
-                      </div>
-                      <div className={'text-xl sm:text-2xl font-mono font-bold mt-1 ' + (netVsCapital >= 0 ? 'text-teal-800' : 'text-amber-800')}>
-                        {(netVsCapital > 0 ? '+' : '') + fmtVndSpace(netVsCapital)}
-                      </div>
-                      <div className={'text-[11px] mt-1 ' + (netVsCapital >= 0 ? 'text-teal-800' : 'text-amber-800')}>
-                        {totalCapital === 0
-                          ? 'Chưa nhập tiền vốn ban đầu ở ô phía trên'
-                          : netVsCapital >= 0
-                            ? 'Đã thu hồi ' + capitalRecoveryPct + '% · Vượt vốn ' + fmtVndSpace(netVsCapital)
-                            : 'Đã thu hồi ' + capitalRecoveryPct + '% · Còn thiếu ' + fmtVndSpace(Math.abs(netVsCapital)) + ' để hòa vốn'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bảng chi tiết 7 cột từng sản phẩm */}
-                  <div className="rounded-2xl border border-stone-200 overflow-hidden">
-                    <div className="px-4 py-2.5 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-stone-700">
-                        Bảng phân tích Doanh thu – Giá vốn – Lãi theo từng mặt hàng
-                      </span>
-                      <div className="flex flex-wrap items-center gap-3 text-xs">
-                        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
-                          <input
-                            type="checkbox"
-                            checked={completedOnly}
-                            onChange={(e) => setCompletedOnly(e.target.checked)}
-                            className="rounded border-stone-300 text-emerald-600 cursor-pointer"
-                          />
-                          <span>Chỉ đơn đã hoàn thành</span>
-                        </label>
-                        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
-                          <input
-                            type="checkbox"
-                            checked={hideZeroSold}
-                            onChange={(e) => setHideZeroSold(e.target.checked)}
-                            className="rounded border-stone-300 text-emerald-600 cursor-pointer"
-                          />
-                          <span>
-                            Ẩn SP chưa bán (0 đ){zeroSoldCount > 0 ? ' (' + zeroSoldCount + ')' : ''}
-                          </span>
-                        </label>
-                      </div>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse min-w-[700px] text-xs md:text-sm">
-                        <thead>
-                          <tr className="bg-stone-50/70 text-stone-600 border-b border-stone-200">
-                            <th className="p-3 font-semibold">Tên sản phẩm</th>
-                            <th className="p-3 font-semibold text-right">Giá bán</th>
-                            <th className="p-3 font-semibold text-right">Giá vốn</th>
-                            <th className="p-3 font-semibold text-center">Đã bán</th>
-                            <th className="p-3 font-semibold text-right">Doanh thu</th>
-                            <th className="p-3 font-semibold text-right">Giá vốn đã bán</th>
-                            <th className="p-3 font-semibold text-right">Lãi mặt hàng</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-stone-100">
-                          {productRows.length === 0 ? (
-                            <tr>
-                              <td colSpan={7} className="p-6 text-center text-stone-500 text-xs">
-                                Chưa có mặt hàng nào phát sinh số lượng bán ra theo bộ lọc hiện tại.
-                              </td>
-                            </tr>
-                          ) : (
-                            productRows.map((row) => (
-                              <tr key={row.key} className="hover:bg-stone-50/70">
-                                <td className="p-3 font-medium text-stone-900">{row.name}</td>
-                                <td className="p-3 text-right font-mono text-emerald-700 font-medium">{fmtVndSpace(row.sellPrice)}</td>
-                                <td className="p-3 text-right font-mono text-stone-600">{fmtVndSpace(row.costPrice)}</td>
-                                <td className="p-3 text-center font-mono font-bold text-stone-900">{row.soldQty.toLocaleString('vi-VN')}</td>
-                                <td className="p-3 text-right font-mono font-semibold text-stone-900">{fmtVndSpace(row.revenue)}</td>
-                                <td className="p-3 text-right font-mono text-amber-800">{fmtVndSpace(row.cogs)}</td>
-                                <td className={'p-3 text-right font-mono font-bold ' + (row.profit > 0 ? 'text-emerald-700' : row.profit < 0 ? 'text-rose-700' : 'text-stone-500')}>
-                                  {(row.profit > 0 ? '+' : '') + fmtVndSpace(row.profit)}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                        <tfoot>
-                          <tr className="bg-emerald-50/90 font-bold text-stone-900 border-t-2 border-emerald-200">
-                            <td className="p-3 uppercase text-xs" colSpan={3}>
-                              {'Tổng cộng hàng bán ra ' + (completedOnly ? '(đơn hoàn thành)' : '(đơn hợp lệ)')}
-                            </td>
-                            <td className="p-3 text-center font-mono">{totalSoldQty.toLocaleString('vi-VN')}</td>
-                            <td className="p-3 text-right font-mono text-emerald-900">{fmtVndSpace(tableRevenueTotal)}</td>
-                            <td className="p-3 text-right font-mono text-amber-900">{fmtVndSpace(totalCogs)}</td>
-                            <td className={'p-3 text-right font-mono ' + (tableProfitTotal >= 0 ? 'text-emerald-800' : 'text-rose-700')}>
-                              {(tableProfitTotal > 0 ? '+' : '') + fmtVndSpace(tableProfitTotal)}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-                {/* KHỐI 3: CHỈNH SỬA NHANH TRỰC TIẾP TRÊN TỪNG SẢN PHẨM */}
-                <div className="bg-white/95 backdrop-blur-sm rounded-2xl border border-emerald-200/90 p-4 sm:p-5 shadow-xs space-y-3">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                      ✏️ Chỉnh sửa nhanh giá bán, giá vốn &amp; tồn kho
-                    </span>
-                    <h3 className="text-base sm:text-lg font-bold text-[#14532D] mt-0.5">
-                      Cập nhật trực tiếp từng sản phẩm Hạt Lành Tràng Xá
-                    </h3>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {products.map((item) => {
-                      const draft = quickDrafts[item.id] || {
-                        price: String(item.price || 0),
-                        costPrice: String(item.costPrice || 0),
-                        stock: String(item.stock || 0),
-                      };
-                      const pNum = Math.max(0, Number(String(draft.price || '').replace(/[^\\d]/g, '')) || 0);
-                      const cNum = Math.max(0, Number(String(draft.costPrice || '').replace(/[^\\d]/g, '')) || 0);
-                      const sNum = Math.max(0, Math.round(Number(String(draft.stock || '').replace(/[^\\d]/g, '')) || 0));
-                      const unitProfit = pNum - cNum;
-                      const isDirty =
-                        pNum !== Math.max(0, Number(item.price) || 0) ||
-                        cNum !== Math.max(0, Number(item.costPrice) || 0) ||
-                        sNum !== Math.max(0, Math.round(Number(item.stock) || 0));
-                      const isSavingThis = savingQuickProductId === item.id;
-                      const isSavedThis = savedQuickProductId === item.id;
-
-                      return (
-                        <div
-                          key={item.id}
-                          className={'rounded-xl border p-3 transition-colors ' + (isDirty ? 'border-emerald-400 bg-emerald-50/40' : 'border-stone-200 bg-stone-50/50')}
-                        >
-                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-end">
-                            <div className="lg:col-span-4 min-w-0">
-                              <div className="font-bold text-sm text-stone-900 truncate">{item.name}</div>
-                              <div className="text-[11px] text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-2">
-                                <span>{item.packaging || '500g'}</span>
-                                <span>·</span>
-                                <span className={'font-mono font-semibold ' + (unitProfit >= 0 ? 'text-emerald-700' : 'text-rose-700')}>
-                                  Lãi/ĐV: {(unitProfit > 0 ? '+' : '') + fmtVndSpace(unitProfit)}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-2 lg:col-span-6">
-                              <div>
-                                <label className="block text-[11px] font-semibold text-stone-600 mb-1">Giá bán (VNĐ)</label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={1000}
-                                  value={draft.price}
-                                  onChange={(e) =>
-                                    setQuickDrafts((prev) => ({
-                                      ...prev,
-                                      [item.id]: { ...draft, price: e.target.value },
-                                    }))
-                                  }
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-xs sm:text-sm font-bold text-emerald-800"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[11px] font-semibold text-stone-600 mb-1">Giá vốn / ĐV</label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={1000}
-                                  value={draft.costPrice}
-                                  onChange={(e) =>
-                                    setQuickDrafts((prev) => ({
-                                      ...prev,
-                                      [item.id]: { ...draft, costPrice: e.target.value },
-                                    }))
-                                  }
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-xs sm:text-sm font-semibold text-amber-800"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[11px] font-semibold text-stone-600 mb-1">Tồn kho / Mở bán</label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={1}
-                                  value={draft.stock}
-                                  onChange={(e) =>
-                                    setQuickDrafts((prev) => ({
-                                      ...prev,
-                                      [item.id]: { ...draft, stock: e.target.value },
-                                    }))
-                                  }
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-xs sm:text-sm font-bold text-stone-900"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="lg:col-span-2">
-                              <button
-                                type="button"
-                                onClick={() => handleQuickSaveProduct(item.id)}
-                                disabled={isSavingThis}
-                                className={'w-full py-2 px-3 rounded-lg text-xs font-bold cursor-pointer transition-colors ' + (isSavedThis ? 'bg-teal-600 text-white' : isDirty ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300')}
-                              >
-                                {isSavingThis ? 'Đang lưu...' : isSavedThis ? '✓ Đã lưu' : '💾 Lưu thay đổi'}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
+          {isAdmin && renderAdminFinanceDashboard('hltx-standalone')}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {visibleProducts.map((p) => (

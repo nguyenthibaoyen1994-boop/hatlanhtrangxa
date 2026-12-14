@@ -1124,6 +1124,11 @@ export default function App() {
           onExportHtml={handleExportStandaloneHtml}
           isExportingHtml={exportingHtml}
           onLogout={handleLogout}
+          financeOrders={combinedOrders}
+          financeSettings={financeSettings}
+          onSaveFinanceSettings={handleSaveFinanceSettings}
+          onQuickSaveProduct={(productId, patch) => handleUpdateProduct(productId, patch)}
+          onSyncPricingTable={handleSyncPricingTable}
         />
 
         <CustomerOrderNotifier

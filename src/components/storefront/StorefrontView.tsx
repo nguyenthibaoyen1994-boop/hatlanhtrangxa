@@ -17,12 +17,15 @@ import {
 } from '../../data/seedData';
 import { formatDateVN, formatVND } from '../../services/dataService';
 import {
+  Order,
   Product,
   ProductCategory,
   ProductionBatch,
   SeedMaker,
   StorefrontNav,
 } from '../../types';
+import { ProjectFinanceSettings } from '../../services/financeSyncService';
+import { AdminInventoryStats } from '../admin/AdminInventoryStats';
 import {
   RealtimeOrderStatus,
   RealtimeProjectOrder,
@@ -98,6 +101,14 @@ interface StorefrontViewProps {
   onExportHtml?: () => void;
   isExportingHtml?: boolean;
   onLogout?: () => void;
+  financeOrders?: Order[];
+  financeSettings?: ProjectFinanceSettings;
+  onSaveFinanceSettings?: (settings: ProjectFinanceSettings) => Promise<void>;
+  onQuickSaveProduct?: (
+    productId: string,
+    patch: { price: number; costPrice: number; stock: number }
+  ) => Promise<void>;
+  onSyncPricingTable?: () => Promise<void>;
 }
 
 export function StorefrontView({
@@ -131,6 +142,11 @@ export function StorefrontView({
   onExportHtml,
   isExportingHtml = false,
   onLogout,
+  financeOrders = [],
+  financeSettings,
+  onSaveFinanceSettings,
+  onQuickSaveProduct,
+  onSyncPricingTable,
 }: StorefrontViewProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | ProductCategory>('all');
   const [batchSearch, setBatchSearch] = useState(selectedBatchCode || 'TX-MV-021226');
@@ -355,8 +371,18 @@ export function StorefrontView({
           </div>
         </div>
 
-        {/* KHỐI LIÊN HỆ NHANH & QUẢN TRỊ ADMIN TRONG TAB 5: ĐƠN & LH (CHỈ HIỆN TRÊN MOBILE) */}
-        <div className={`${mobileTab === 'account' ? 'block' : 'hidden'} md:hidden`}>
+        {/* KHỐI TÀI CHÍNH ADMIN + LIÊN HỆ NHANH TRONG TAB 5: ĐƠN & LH (CHỈ HIỆN TRÊN MOBILE) */}
+        <div className={`${mobileTab === 'account' ? 'block' : 'hidden'} md:hidden space-y-4`}>
+          {isAuthenticated && (
+            <AdminInventoryStats
+              products={products}
+              orders={financeOrders}
+              financeSettings={financeSettings}
+              onSaveFinanceSettings={onSaveFinanceSettings}
+              onQuickSaveProduct={onQuickSaveProduct}
+              onSyncPricingTable={onSyncPricingTable}
+            />
+          )}
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border border-emerald-200 shadow-xs space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -531,6 +557,17 @@ export function StorefrontView({
                 })}
               </div>
             </div>
+
+            {isAuthenticated && (
+              <AdminInventoryStats
+                products={products}
+                orders={financeOrders}
+                financeSettings={financeSettings}
+                onSaveFinanceSettings={onSaveFinanceSettings}
+                onQuickSaveProduct={onQuickSaveProduct}
+                onSyncPricingTable={onSyncPricingTable}
+              />
+            )}
 
             {filteredProducts.length === 0 ? (
               <div className="py-14 text-center rounded-2xl bg-white/90 backdrop-blur-sm border border-emerald-300/80">

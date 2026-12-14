@@ -340,13 +340,23 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
     }
   };
 
+  const mobileKpiCost =
+    salesReport.totalCapital > 0 ? salesReport.totalCapital : salesReport.totalCogs;
+  const mobileKpiProfit =
+    salesReport.totalCapital > 0 ? salesReport.capitalBalance : salesReport.grossProfit;
+
+  const scrollToQuickRow = (productId: string) => {
+    const el = document.getElementById(`hltx-react-quick-prod-${productId}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   return (
-    <div className="mb-6 space-y-5">
+    <div className="mb-6 flex flex-col gap-4 sm:gap-5">
       {/* KHỐI 1: THIẾT LẬP TIỀN VỐN BAN ĐẦU & CHI PHÍ PHÁT SINH (SV_STARTUP) */}
       {onSaveFinanceSettings && (
         <form
           onSubmit={handleSaveFinance}
-          className="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-xs space-y-3.5"
+          className="order-2 md:order-1 bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-xs space-y-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -408,11 +418,11 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
       )}
 
       {/* KHỐI 2: BẢNG THỐNG KÊ BÁN RA - VỐN - LÃI CHẶT CHẼ (LOẠI TRỪ ĐƠN ĐÃ HỦY) */}
-      <div className="space-y-3">
+      <div className="order-1 md:order-2 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm sm:text-base font-extrabold text-[#14532D]">
-              📊 Báo Cáo Bán Ra – Vốn – Lãi Thực Tế (Minh Bạch SV_STARTUP)
+              📊 Thống Kê Doanh Thu – Vốn – Lãi/Lỗ (SV_STARTUP)
             </h3>
             <p className="text-xs text-stone-500">
               Tính trên <strong>{salesReport.validOrderCount}</strong> đơn hàng hợp lệ
@@ -434,8 +444,69 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
           )}
         </div>
 
-        {/* 6 Thẻ chỉ số Bán ra - Vốn - Lãi rõ ràng, không nhầm lẫn */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        {/* 3 Thẻ KPI tổng hợp nổi bật trên Mobile (grid-cols-3 gap-2) */}
+        <div className="grid grid-cols-3 gap-2 md:hidden">
+          <div className="rounded-xl border border-teal-300 bg-teal-50/95 p-2.5 flex flex-col justify-between min-w-0">
+            <span className="text-[10px] font-bold text-teal-900 leading-tight">
+              Tổng doanh thu
+            </span>
+            <div className="font-mono text-[13px] font-black text-teal-800 mt-1 break-words leading-tight tabular-nums">
+              {formatMoneyVN(salesReport.actualRevenue)}
+            </div>
+            <span className="text-[9.5px] text-teal-700/90 mt-1 truncate">
+              {salesReport.totalSoldQty.toLocaleString('vi-VN')} sp đã bán
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-amber-300 bg-amber-50/95 p-2.5 flex flex-col justify-between min-w-0">
+            <span className="text-[10px] font-bold text-amber-900 leading-tight">
+              Tổng vốn &amp; Chi phí
+            </span>
+            <div className="font-mono text-[13px] font-black text-amber-800 mt-1 break-words leading-tight tabular-nums">
+              {formatMoneyVN(mobileKpiCost)}
+            </div>
+            <span className="text-[9.5px] text-amber-800/80 mt-1 truncate">
+              {salesReport.totalCapital > 0 ? 'Vốn ĐT + phát sinh' : 'Giá vốn (COGS)'}
+            </span>
+          </div>
+
+          <div
+            className={`rounded-xl border p-2.5 flex flex-col justify-between min-w-0 ${
+              mobileKpiProfit < 0
+                ? 'border-rose-300 bg-rose-50/95'
+                : 'border-[#15803D]/60 bg-[#DCFCE7]/95'
+            }`}
+          >
+            <span
+              className={`text-[10px] font-bold leading-tight ${
+                mobileKpiProfit < 0 ? 'text-rose-900' : 'text-[#14532D]'
+              }`}
+            >
+              Lợi nhuận (Lãi/Lỗ)
+            </span>
+            <div
+              className={`font-mono text-[13px] font-black mt-1 break-words leading-tight tabular-nums ${
+                mobileKpiProfit < 0 ? 'text-rose-700' : 'text-[#14532D]'
+              }`}
+            >
+              {formatProfitVN(mobileKpiProfit)}
+            </div>
+            <span
+              className={`text-[9.5px] font-semibold mt-1 truncate ${
+                mobileKpiProfit < 0 ? 'text-rose-700' : 'text-[#15803D]'
+              }`}
+            >
+              {mobileKpiProfit < 0
+                ? 'Đang lỗ / chưa hoàn vốn'
+                : salesReport.totalCapital > 0
+                  ? `Lãi vượt vốn (${salesReport.capitalRecoveryPercent}%)`
+                  : `Lãi gộp ${salesReport.grossMarginPercent}%`}
+            </span>
+          </div>
+        </div>
+
+        {/* 6 Thẻ chỉ số Bán ra - Vốn - Lãi trên Desktop (>= 768px — giữ nguyên 100%) */}
+        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-3">
           <div className="bg-white p-3.5 rounded-2xl border border-stone-200 shadow-xs">
             <div className="text-xs text-stone-500 font-medium">Tổng số lượng đã bán ra</div>
             <div className="text-lg md:text-2xl font-mono tabular-nums font-bold text-stone-900 mt-1">
@@ -525,10 +596,15 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
 
         {/* Bảng chi tiết từng mặt hàng: Tên sản phẩm | Giá bán | Giá vốn | Đã bán | Doanh thu | Giá vốn đã bán | Lãi mặt hàng */}
         <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
-          <div className="px-4 py-2.5 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs sm:text-sm font-bold text-stone-800">
-              Chi tiết Bán ra – Giá vốn – Lãi theo từng mặt hàng
-            </span>
+          <div className="px-3.5 sm:px-4 py-2.5 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-xs sm:text-sm font-bold text-stone-800 block">
+                Chi tiết Bán ra – Giá vốn – Lãi theo từng mặt hàng
+              </span>
+              <span className="md:hidden text-[10.5px] text-emerald-700 font-semibold">
+                ← Vuốt ngang bảng để xem đủ cột · Bấm tên SP để sửa nhanh →
+              </span>
+            </div>
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-stone-700 font-medium">
                 <input
@@ -553,17 +629,19 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
               </label>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto w-full">
             <table className="w-full text-left border-collapse min-w-[680px] text-xs md:text-sm">
               <thead>
-                <tr className="bg-stone-50/80 text-stone-600 border-b border-stone-200">
-                  <th className="p-3 font-semibold">Tên sản phẩm</th>
-                  <th className="p-3 font-semibold text-right">Giá bán</th>
-                  <th className="p-3 font-semibold text-right">Giá vốn</th>
-                  <th className="p-3 font-semibold text-center">Đã bán</th>
-                  <th className="p-3 font-semibold text-right">Doanh thu</th>
-                  <th className="p-3 font-semibold text-right">Giá vốn đã bán</th>
-                  <th className="p-3 font-semibold text-right">Lãi mặt hàng</th>
+                <tr className="bg-stone-50 text-stone-600 border-b border-stone-200">
+                  <th className="p-2.5 sm:p-3 font-semibold sticky left-0 z-10 bg-stone-50 min-w-[148px] max-w-[175px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] md:static md:max-w-none md:shadow-none">
+                    Tên sản phẩm
+                  </th>
+                  <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Giá bán</th>
+                  <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Giá vốn</th>
+                  <th className="p-2.5 sm:p-3 font-semibold text-center whitespace-nowrap">Đã bán</th>
+                  <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Doanh thu</th>
+                  <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Giá vốn đã bán</th>
+                  <th className="p-2.5 sm:p-3 font-semibold text-right whitespace-nowrap">Lãi mặt hàng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -576,24 +654,36 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                 ) : (
                   salesReport.rows.map((row) => (
                     <tr key={row.id} className="hover:bg-stone-50/60">
-                      <td className="p-3 font-medium text-stone-900">{row.name}</td>
-                      <td className="p-3 text-right font-mono tabular-nums text-emerald-700 font-medium whitespace-nowrap">
+                      <td className="p-2.5 sm:p-3 font-medium text-stone-900 sticky left-0 z-10 bg-white min-w-[148px] max-w-[175px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] md:static md:max-w-none md:shadow-none">
+                        {!row.id.startsWith('extra:') && onQuickSaveProduct ? (
+                          <button
+                            type="button"
+                            onClick={() => scrollToQuickRow(row.id)}
+                            className="text-left font-semibold text-[#14532D] hover:text-[#16A34A] cursor-pointer leading-snug"
+                          >
+                            {row.name}
+                          </button>
+                        ) : (
+                          <span>{row.name}</span>
+                        )}
+                      </td>
+                      <td className="p-2.5 sm:p-3 text-right font-mono tabular-nums text-emerald-700 font-medium whitespace-nowrap">
                         {formatMoneyVN(row.sellPrice)}
                       </td>
-                      <td className="p-3 text-right font-mono tabular-nums text-stone-600 whitespace-nowrap">
+                      <td className="p-2.5 sm:p-3 text-right font-mono tabular-nums text-stone-600 whitespace-nowrap">
                         {formatMoneyVN(row.costPrice)}
                       </td>
-                      <td className="p-3 text-center font-mono tabular-nums font-bold text-stone-900">
+                      <td className="p-2.5 sm:p-3 text-center font-mono tabular-nums font-bold text-stone-900">
                         {row.soldQty.toLocaleString('vi-VN')}
                       </td>
-                      <td className="p-3 text-right font-mono tabular-nums font-semibold text-stone-900 whitespace-nowrap">
+                      <td className="p-2.5 sm:p-3 text-right font-mono tabular-nums font-semibold text-stone-900 whitespace-nowrap">
                         {formatMoneyVN(row.revenue)}
                       </td>
-                      <td className="p-3 text-right font-mono tabular-nums text-amber-700 whitespace-nowrap">
+                      <td className="p-2.5 sm:p-3 text-right font-mono tabular-nums text-amber-700 whitespace-nowrap">
                         {formatMoneyVN(row.cogs)}
                       </td>
                       <td
-                        className={`p-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
+                        className={`p-2.5 sm:p-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
                           row.profit > 0
                             ? 'text-emerald-700'
                             : row.profit < 0
@@ -608,21 +698,22 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                 )}
               </tbody>
               <tfoot>
-                <tr className="bg-emerald-50/90 font-bold text-stone-900 border-t-2 border-emerald-200">
-                  <td colSpan={3} className="p-3 uppercase text-xs">
-                    Tổng cộng hàng bán ra {completedOnly ? '(đơn hoàn thành)' : '(đơn hợp lệ)'}
+                <tr className="bg-emerald-50 font-bold text-stone-900 border-t-2 border-emerald-200">
+                  <td className="p-2.5 sm:p-3 uppercase text-[11px] sm:text-xs sticky left-0 z-10 bg-emerald-50 min-w-[148px] max-w-[175px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] md:static md:max-w-none md:shadow-none">
+                    Tổng cộng {completedOnly ? '(hoàn thành)' : '(đơn hợp lệ)'}
                   </td>
-                  <td className="p-3 text-center font-mono tabular-nums">
+                  <td colSpan={2} className="p-2.5 sm:p-3" />
+                  <td className="p-2.5 sm:p-3 text-center font-mono tabular-nums">
                     {salesReport.totalSoldQty.toLocaleString('vi-VN')}
                   </td>
-                  <td className="p-3 text-right font-mono tabular-nums whitespace-nowrap">
+                  <td className="p-2.5 sm:p-3 text-right font-mono tabular-nums whitespace-nowrap">
                     {formatMoneyVN(salesReport.actualRevenue)}
                   </td>
-                  <td className="p-3 text-right font-mono tabular-nums text-amber-800 whitespace-nowrap">
+                  <td className="p-2.5 sm:p-3 text-right font-mono tabular-nums text-amber-800 whitespace-nowrap">
                     {formatMoneyVN(salesReport.totalCogs)}
                   </td>
                   <td
-                    className={`p-3 text-right font-mono tabular-nums whitespace-nowrap ${
+                    className={`p-2.5 sm:p-3 text-right font-mono tabular-nums whitespace-nowrap ${
                       salesReport.grossProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
                     }`}
                   >
@@ -637,7 +728,7 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
 
       {/* KHỐI 3: CHỈNH SỬA NHANH TRỰC TIẾP GIÁ BÁN – GIÁ VỐN – TỒN KHO TỪNG SẢN PHẨM */}
       {onQuickSaveProduct && (
-        <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
+        <div className="order-3 bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
           <div className="px-4 py-3 bg-emerald-50/70 border-b border-emerald-200/80 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xs sm:text-sm font-extrabold text-[#14532D]">
@@ -670,6 +761,7 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
               return (
                 <div
                   key={p.id}
+                  id={`hltx-react-quick-prod-${p.id}`}
                   className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-stone-50/60"
                 >
                   <div className="min-w-0 lg:w-64 shrink-0">
