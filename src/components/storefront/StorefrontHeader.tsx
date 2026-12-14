@@ -1,4 +1,4 @@
-import { LogOut, Search, ShoppingBag } from 'lucide-react';
+import { LogOut, Search, ShoppingBag, X } from 'lucide-react';
 import { CONTACT_PHONE } from '../../data/seedData';
 import { StorefrontNav } from '../../types';
 import { useOfficialBrandLogo } from './BrandLogo';
@@ -17,6 +17,10 @@ interface StorefrontHeaderProps {
   isExportingHtml?: boolean;
   pendingOrdersCount?: number;
   onOpenOrdersModal?: () => void;
+  mobileSearchQuery?: string;
+  onMobileSearchChange?: (value: string) => void;
+  onMobileGoAccount?: () => void;
+  onMobileGoHome?: () => void;
 }
 
 const NAV_ITEMS: { id: StorefrontNav; label: string }[] = [
@@ -46,6 +50,10 @@ export function StorefrontHeader({
   isExportingHtml = false,
   pendingOrdersCount = 0,
   onOpenOrdersModal,
+  mobileSearchQuery = '',
+  onMobileSearchChange,
+  onMobileGoAccount,
+  onMobileGoHome,
 }: StorefrontHeaderProps) {
   const { logoSrc } = useOfficialBrandLogo();
   const canShowAdminTools =
@@ -54,45 +62,85 @@ export function StorefrontHeader({
       new URLSearchParams(window.location.search).get('edit') === '1');
 
   return (
-    <header className="sticky top-0 z-40 bg-[#F0FDF4]/95 backdrop-blur-md border-b border-emerald-300/80 shadow-2xs">
-      {/* MOBILE COMPACT 1-ROW HEADER (< 768px) */}
-      <div className="md:hidden h-14 px-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => onSelectNav('home')}
-          className="flex items-center gap-2 text-left min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-lg"
-        >
-          <span className="w-9 h-9 rounded-full bg-white p-[2px] flex items-center justify-center shrink-0 border border-amber-400/90 shadow-xs overflow-hidden">
-            <img
-              src={logoSrc}
-              alt="Logo Hạt Lành Tràng Xá"
-              className="w-full h-full object-contain block"
-            />
-          </span>
-          <span className="font-display text-[15px] font-bold tracking-tight text-[#14532D] truncate">
-            Hạt Lành Tràng Xá
-          </span>
-        </button>
+    <header className="sticky top-0 z-40 bg-white/95 md:bg-[#F0FDF4]/95 backdrop-blur-md border-b border-emerald-100 md:border-emerald-300/80 shadow-2xs">
+      {/* MOBILE COMPACT 2-ROW HEADER (< 768px) */}
+      <div className="md:hidden px-3 py-2.5 space-y-2">
+        {/* Row 1: Logo + Brand Title on left; Tra cứu đơn + conditional Admin badge on right */}
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => (onMobileGoHome ? onMobileGoHome() : onSelectNav('home'))}
+            className="flex items-center gap-2 text-left min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-lg"
+          >
+            <span className="w-9 h-9 rounded-full bg-white p-[2px] flex items-center justify-center shrink-0 border border-amber-400/90 shadow-xs overflow-hidden">
+              <img
+                src={logoSrc}
+                alt="Logo Hạt Lành Tràng Xá"
+                className="w-full h-full object-contain block"
+              />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-display text-[14.5px] font-extrabold tracking-tight text-[#14532D] leading-tight truncate">
+                Hạt Lành Tràng Xá
+              </span>
+              <span className="block text-[10.5px] font-medium text-[#16A34A] leading-tight truncate mt-0.5">
+                Gieo Giá Trị Vàng • Thái Nguyên
+              </span>
+            </span>
+          </button>
 
-        {onOpenOrderLookup ? (
-          <button
-            type="button"
-            onClick={onOpenOrderLookup}
-            title="Tra cứu đơn hàng nhanh"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-[#DCFCE7] text-[#14532D] border border-emerald-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] shadow-2xs"
-          >
-            <Search className="w-3.5 h-3.5 text-[#16A34A]" />
-            <span>Tra đơn</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onOpenCart}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#16A34A] text-white whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Đặt nhanh</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                onMobileGoAccount
+                  ? onMobileGoAccount()
+                  : onOpenOrderLookup
+                    ? onOpenOrderLookup()
+                    : onOpenCart()
+              }
+              title="Tra cứu đơn hàng online"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F0FDF4] active:bg-[#DCFCE7] text-[#14532D] border border-emerald-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[34px]"
+            >
+              <Search className="w-3.5 h-3.5 text-[#16A34A]" />
+              <span>Tra cứu đơn</span>
+            </button>
+
+            {canShowAdminTools && (
+              <button
+                type="button"
+                onClick={onRequestAdminAccess}
+                className="inline-flex items-center px-2.5 py-1.5 rounded-full text-[11px] font-extrabold bg-[#15803D] text-white whitespace-nowrap shrink-0 cursor-pointer min-h-[34px] shadow-2xs"
+              >
+                Admin
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Row 2: Rounded Quick Search Bar */}
+        {onMobileSearchChange && (
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#526355] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={mobileSearchQuery}
+              onChange={(e) => onMobileSearchChange(e.target.value)}
+              placeholder="Tìm Muối vừng, Kẹo lạc, Bột ngũ cốc, Sữa hạt..."
+              aria-label="Tìm kiếm nhanh sản phẩm"
+              className="w-full h-9 pl-9 pr-8 rounded-full bg-[#F4F8F4] border border-emerald-200/80 text-[13px] text-[#14532D] placeholder:text-[#6B7C6E] focus:outline-none focus:bg-white focus:border-[#16A34A] focus:ring-2 focus:ring-[#16A34A]/20 transition-colors"
+            />
+            {mobileSearchQuery.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => onMobileSearchChange('')}
+                aria-label="Xóa từ khóa tìm kiếm"
+                className="w-6 h-6 rounded-full bg-emerald-100 text-[#14532D] flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         )}
       </div>
 

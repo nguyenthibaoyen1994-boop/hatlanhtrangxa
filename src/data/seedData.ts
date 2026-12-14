@@ -84,15 +84,16 @@ export const PRODUCT_IMAGE_OPTIONS = [
 ];
 
 export const CATEGORY_LABELS: Record<string, string> = {
-  all: 'Tất cả sản phẩm',
+  all: 'Tất cả',
   'muoi-vung': 'Muối vừng',
   'keo-lac': 'Kẹo lạc',
-  'bot-ngu-coc': 'Ngũ cốc',
+  'bot-ngu-coc': 'Bột ngũ cốc',
+  'sua-hat': 'Sữa hạt',
   combo: 'Combo quà',
 };
 
-export const FREE_SHIPPING_THRESHOLD = 250000;
-export const DEFAULT_SHIPPING_FEE = 25000;
+export const FREE_SHIPPING_THRESHOLD = 150000;
+export const DEFAULT_SHIPPING_FEE = 20000;
 
 function daysAgoIso(days: number, hoursOffset = 2): string {
   const d = new Date();

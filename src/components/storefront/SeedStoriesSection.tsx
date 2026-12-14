@@ -79,6 +79,7 @@ const CATEGORY_LABEL_MAP: Record<ProductCategory, string> = {
   'muoi-vung': 'Muối vừng',
   'keo-lac': 'Kẹo lạc',
   'bot-ngu-coc': 'Ngũ cốc',
+  'sua-hat': 'Sữa hạt',
   combo: 'Combo',
 };
 

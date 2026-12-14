@@ -1,4 +1,4 @@
-export type ProductCategory = 'muoi-vung' | 'keo-lac' | 'bot-ngu-coc' | 'combo';
+export type ProductCategory = 'muoi-vung' | 'keo-lac' | 'bot-ngu-coc' | 'sua-hat' | 'combo';
 
 export interface RecipeItem {
   materialId: string;

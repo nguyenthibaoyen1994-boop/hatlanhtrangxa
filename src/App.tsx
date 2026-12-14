@@ -32,6 +32,7 @@ import { INITIAL_JOURNEY_STEPS } from './components/storefront/StartupJourneySec
 import { StorefrontHeader } from './components/storefront/StorefrontHeader';
 import { StorefrontView } from './components/storefront/StorefrontView';
 import {
+  MobileJourneySubTab,
   MobileStorefrontShell,
   MobileTabId,
 } from './components/storefront/MobileStorefrontShell';
@@ -117,7 +118,10 @@ export default function App() {
   const [ordersModalOpen, setOrdersModalOpen] = useState<boolean>(false);
   const [orderLookupOpen, setOrderLookupOpen] = useState<boolean>(false);
   const isMobile = useIsMobile();
-  const [activeMobileTab, setActiveMobileTab] = useState<MobileTabId>('home');
+  const [mobileTab, setMobileTab] = useState<MobileTabId>('home');
+  const [mobileSearchQuery, setMobileSearchQuery] = useState<string>('');
+  const [mobileJourneySubTab, setMobileJourneySubTab] =
+    useState<MobileJourneySubTab>('steps');
 
   // Zero-config Cloud Sync Orders (JSONBlob hltx_trangxa_orders_cloud_2026 + hltx_orders_backup_v1 + optional Supabase)
   const supabase = useMemo(() => getSupabaseClient(), []);
@@ -766,9 +770,9 @@ export default function App() {
   const handleSelectNav = useCallback(
     (nav: StorefrontNav) => {
       setActiveNav(nav);
-      if (nav === 'home') setActiveMobileTab('home');
-      else if (nav === 'products') setActiveMobileTab('products');
-      else if (nav === 'makers' || nav === 'story' || nav === 'evidence') setActiveMobileTab('journey');
+      if (nav === 'home') setMobileTab('home');
+      else if (nav === 'products') setMobileTab('products');
+      else if (nav === 'makers' || nav === 'story' || nav === 'evidence') setMobileTab('journey');
       if (showAdminPanel) {
         setAdminPanelRoute(false);
       }
@@ -1049,12 +1053,35 @@ export default function App() {
           isExportingHtml={exportingHtml}
           pendingOrdersCount={pendingOrderCount}
           onOpenOrdersModal={() => setOrdersModalOpen(true)}
+          mobileSearchQuery={mobileSearchQuery}
+          onMobileSearchChange={(q) => {
+            setMobileSearchQuery(q);
+            if (q.trim().length > 0 && mobileTab !== 'products') {
+              setMobileTab('products');
+            }
+          }}
+          onMobileGoAccount={() => {
+            setMobileTab('account');
+            if (typeof window !== 'undefined') {
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+          }}
+          onMobileGoHome={() => {
+            setMobileTab('home');
+            if (typeof window !== 'undefined') {
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+          }}
         />
 
         {isMobile ? (
           <MobileStorefrontShell
-            activeTab={activeMobileTab}
-            onChangeTab={setActiveMobileTab}
+            activeTab={mobileTab}
+            onChangeTab={setMobileTab}
+            searchQuery={mobileSearchQuery}
+            onSearchQueryChange={setMobileSearchQuery}
+            journeySubTab={mobileJourneySubTab}
+            onChangeJourneySubTab={setMobileJourneySubTab}
             products={products}
             batches={batches}
             cartCount={cartCount}
