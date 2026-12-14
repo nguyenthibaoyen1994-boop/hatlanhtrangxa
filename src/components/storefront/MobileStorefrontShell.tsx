@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Camera,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   ClipboardList,
+  Edit3,
+  ExternalLink,
   Home,
+  ImagePlus,
   Info,
   LogOut,
   Mail,
@@ -18,9 +22,11 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sprout,
+  Trash2,
   Truck,
   Users,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { BRAND_IMAGES, CATEGORY_LABELS, CONTACT_PHONE } from '../../data/seedData';
 import { RealtimeProjectOrder } from '../../hooks/useRealtimeOrders';
@@ -30,12 +36,16 @@ import {
   JourneyStepItem,
   SITE_CONTENT_UPDATED_EVENT,
   SiteContentData,
+  upsertSiteContentPatch,
 } from '../../services/siteContentService';
 import { Product, ProductCategory, ProductionBatch } from '../../types';
+import { compressImageForCloud } from '../../utils/imageCompression';
 import { QrVisual } from '../common/QrVisual';
 import { SafeImage } from '../common/SafeImage';
 import { useOfficialBrandLogo } from './BrandLogo';
 import { HatVideoItem } from './HatVideoSection';
+import { LinkQrEvidenceItem } from './LinkQrEvidenceSection';
+import { EvidencePhotoItem } from './ProjectEvidenceSection';
 import { INITIAL_SEED_SOWER_MEMBERS } from './SeedSowersSection';
 import { SEED_STORIES } from './SeedStoriesSection';
 import { SeedStoryIllustration } from './SeedStoryIllustration';
@@ -46,7 +56,7 @@ type MobileSeedSower = (typeof INITIAL_SEED_SOWER_MEMBERS)[number];
 type MobileSeedStory = (typeof SEED_STORIES)[number];
 
 export type MobileTabId = 'home' | 'products' | 'journey' | 'account';
-export type MobileJourneySubTab = 'steps' | 'videos' | 'members';
+export type MobileJourneySubTab = 'steps' | 'videos' | 'members' | 'evidence';
 
 interface MobileStorefrontShellProps {
   activeTab: MobileTabId;
@@ -234,10 +244,41 @@ export function MobileStorefrontShell({
     return readLocalArray<MobileSeedSower>('hltx_seed_sower_members_v1') || INITIAL_SEED_SOWER_MEMBERS;
   });
 
+  const [evidencePhotos, setEvidencePhotos] = useState<EvidencePhotoItem[]>(() => {
+    const cached = getCachedSiteContent().evidencePhotos;
+    if (Array.isArray(cached)) return cached as EvidencePhotoItem[];
+    return readLocalArray<EvidencePhotoItem>('hltx_admin_evidence_photos_v1') || [];
+  });
+
+  const [linkQrItems, setLinkQrItems] = useState<LinkQrEvidenceItem[]>(() => {
+    const cached = getCachedSiteContent().linkQrItems;
+    if (Array.isArray(cached) && cached.length > 0) return cached as LinkQrEvidenceItem[];
+    return readLocalArray<LinkQrEvidenceItem>('hatlanh_link_qr_evidences_v1') || [];
+  });
+
   // Popups / Detail Modals
   const [activeStory, setActiveStory] = useState<MobileSeedStory | null>(null);
   const [activeVideo, setActiveVideo] = useState<HatVideoItem | null>(null);
   const [activeMember, setActiveMember] = useState<MobileSeedSower | null>(null);
+  const [activeEvidencePhoto, setActiveEvidencePhoto] = useState<EvidencePhotoItem | null>(null);
+  const [evidenceFormModal, setEvidenceFormModal] = useState<{
+    editingId: string | null;
+    title: string;
+    note: string;
+    date: string;
+    previews: string[];
+  } | null>(null);
+  const [linkQrFormModal, setLinkQrFormModal] = useState<{
+    isNew: boolean;
+    id: string;
+    badge: string;
+    title: string;
+    description: string;
+    date: string;
+    url: string;
+    actionLabel: string;
+  } | null>(null);
+  const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
 
   // Quick inline order search inside Tab 4
@@ -259,10 +300,98 @@ export function MobileStorefrontShell({
       if (Array.isArray(detail.seedSowerMembers) && detail.seedSowerMembers.length > 0) {
         setMembers(detail.seedSowerMembers as unknown as MobileSeedSower[]);
       }
+      if (Array.isArray(detail.evidencePhotos)) {
+        setEvidencePhotos(detail.evidencePhotos as EvidencePhotoItem[]);
+      }
+      if (Array.isArray(detail.linkQrItems)) {
+        setLinkQrItems(detail.linkQrItems as LinkQrEvidenceItem[]);
+      }
     };
     window.addEventListener(SITE_CONTENT_UPDATED_EVENT, onSiteContentUpdated);
     return () => window.removeEventListener(SITE_CONTENT_UPDATED_EVENT, onSiteContentUpdated);
   }, []);
+
+  const persistEvidencePhotos = async (next: EvidencePhotoItem[]) => {
+    setEvidencePhotos(next);
+    try {
+      window.localStorage.setItem('hltx_admin_evidence_photos_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    await upsertSiteContentPatch({ evidencePhotos: next });
+  };
+
+  const persistLinkQrItems = async (next: LinkQrEvidenceItem[]) => {
+    setLinkQrItems(next);
+    try {
+      window.localStorage.setItem('hatlanh_link_qr_evidences_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    await upsertSiteContentPatch({ linkQrItems: next });
+  };
+
+  const handleSaveEvidenceForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated || !evidenceFormModal) return;
+    const baseTitle = evidenceFormModal.title.trim() || 'Minh chứng thực tế Hạt Lành Tràng Xá';
+    const cleanNote = evidenceFormModal.note.trim();
+    const cleanDate = evidenceFormModal.date.trim() || new Date().toLocaleDateString('vi-VN');
+
+    if (evidenceFormModal.editingId) {
+      const next = evidencePhotos.map((item) =>
+        item.id === evidenceFormModal.editingId
+          ? {
+              ...item,
+              title: baseTitle,
+              note: cleanNote,
+              date: cleanDate,
+              imageUrl: evidenceFormModal.previews[0] || item.imageUrl,
+            }
+          : item
+      );
+      setEvidenceFormModal(null);
+      await persistEvidencePhotos(next);
+      return;
+    }
+
+    if (evidenceFormModal.previews.length === 0) return;
+    const newItems: EvidencePhotoItem[] = evidenceFormModal.previews.map((imgUrl, idx) => ({
+      id: `ev-${Date.now()}-${idx}`,
+      title:
+        evidenceFormModal.previews.length > 1 ? `${baseTitle} (${idx + 1})` : baseTitle,
+      note: cleanNote,
+      date: cleanDate,
+      imageUrl: imgUrl,
+    }));
+    const next = [...newItems, ...evidencePhotos];
+    setEvidenceFormModal(null);
+    await persistEvidencePhotos(next);
+  };
+
+  const handleSaveLinkQrForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated || !linkQrFormModal || !linkQrFormModal.title.trim() || !linkQrFormModal.url.trim()) {
+      return;
+    }
+    const safeUrl = /^https?:\/\//i.test(linkQrFormModal.url.trim())
+      ? linkQrFormModal.url.trim()
+      : 'https://hatlanhtrangxa.vn';
+    const cleanItem: LinkQrEvidenceItem = {
+      id: linkQrFormModal.id,
+      badge: linkQrFormModal.badge.trim() || 'Minh chứng',
+      title: linkQrFormModal.title.trim(),
+      description: linkQrFormModal.description.trim(),
+      date: linkQrFormModal.date.trim() || new Date().toISOString().slice(0, 10),
+      url: safeUrl,
+      actionLabel: linkQrFormModal.actionLabel.trim() || 'Mở tài liệu',
+    };
+    const next = linkQrFormModal.isNew
+      ? [cleanItem, ...linkQrItems]
+      : linkQrItems.map((x) => (x.id === cleanItem.id ? cleanItem : x));
+    setLinkQrFormModal(null);
+    await persistLinkQrItems(next);
+  };
 
   const activeProducts = useMemo(
     () => products.filter((p) => p.isActive !== false),
@@ -583,10 +712,10 @@ export function MobileStorefrontShell({
                     Dự án khởi nghiệp học sinh
                   </p>
                   <h3 className="font-display text-sm font-extrabold text-[#14532D] leading-snug mt-0.5">
-                    Hành trình 8 bước · Vườn mắc ca & Người gieo hạt
+                    Hành trình 8 bước · Vườn mắc ca · Minh chứng
                   </h3>
                   <p className="text-[11.5px] text-[#526355] line-clamp-1 mt-0.5">
-                    Khám phá quy trình thực tế tại xã Tràng Xá, Thái Nguyên
+                    Khám phá quy trình, ảnh minh chứng &amp; Người gieo hạt Tràng Xá
                   </p>
                 </div>
                 <ChevronRight className="w-5 h-5 text-[#16A34A] shrink-0" />
@@ -687,12 +816,13 @@ export function MobileStorefrontShell({
               </p>
             </div>
 
-            {/* 3 Pill Sub-tabs */}
+            {/* 4 Pill Sub-tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 -mx-3 px-3 no-scrollbar">
               {[
                 { id: 'steps' as const, label: '8 Bước khởi nghiệp' },
                 { id: 'videos' as const, label: 'Vườn mắc ca & Video' },
                 { id: 'members' as const, label: 'Người gieo hạt' },
+                { id: 'evidence' as const, label: 'Minh chứng' },
               ].map((t) => {
                 const active = journeySubTab === t.id;
                 return (
@@ -900,6 +1030,242 @@ export function MobileStorefrontShell({
                     </div>
                   </button>
                 ))}
+              </div>
+            )}
+
+            {/* Sub-tab 4: Minh chứng dự án (Lưới 2 cột + Phóng to + Link & QR + Admin) */}
+            {journeySubTab === 'evidence' && (
+              <div className="space-y-4">
+                {/* 4A: Ảnh minh chứng thực tế */}
+                <section className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <div>
+                      <h2 className="font-display text-sm font-extrabold text-[#14532D]">
+                        Ảnh minh chứng thực tế ({evidencePhotos.length})
+                      </h2>
+                      <p className="text-[11px] text-[#526355]">
+                        Chạm vào từng ảnh để phóng to và xem mô tả chi tiết
+                      </p>
+                    </div>
+                    {isAuthenticated && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEvidenceFormModal({
+                            editingId: null,
+                            title: '',
+                            note: '',
+                            date: new Date().toLocaleDateString('vi-VN'),
+                            previews: [],
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#16A34A] text-white text-[11px] font-bold shrink-0 cursor-pointer shadow-2xs"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        <span>Thêm ảnh</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {evidencePhotos.length === 0 ? (
+                    <div className="py-8 px-4 text-center rounded-2xl bg-white/95 border border-dashed border-emerald-300 space-y-1.5">
+                      <Camera className="w-7 h-7 text-[#16A34A] mx-auto" />
+                      <p className="text-xs font-bold text-[#14532D]">
+                        Chưa có ảnh minh chứng nào được tải lên.
+                      </p>
+                      {isAuthenticated && (
+                        <p className="text-[11px] text-[#526355]">
+                          Bấm nút &ldquo;Thêm ảnh&rdquo; ở góc trên để tải ảnh thực tế lên Supabase.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {evidencePhotos.map((item) => (
+                        <article
+                          key={item.id}
+                          className="bg-white/95 rounded-2xl border border-emerald-100 overflow-hidden shadow-2xs flex flex-col justify-between"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setActiveEvidencePhoto(item)}
+                            className="text-left cursor-pointer group"
+                          >
+                            <div className="relative aspect-[4/3] w-full bg-[#DCFCE7] overflow-hidden">
+                              <img
+                                src={item.imageUrl}
+                                alt={item.title}
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full bg-black/55 text-white flex items-center justify-center">
+                                <ZoomIn className="w-3.5 h-3.5" />
+                              </span>
+                            </div>
+                            <div className="p-2.5 space-y-1">
+                              {item.date && (
+                                <p className="font-mono text-[10px] font-bold text-[#16A34A]">
+                                  {item.date}
+                                </p>
+                              )}
+                              <h3 className="font-display text-[12.5px] font-bold text-[#14532D] leading-snug line-clamp-2">
+                                {item.title}
+                              </h3>
+                            </div>
+                          </button>
+
+                          {isAuthenticated && (
+                            <div className="px-2 pb-2 pt-0.5 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEvidenceFormModal({
+                                    editingId: item.id,
+                                    title: item.title,
+                                    note: item.note || '',
+                                    date: item.date || new Date().toLocaleDateString('vi-VN'),
+                                    previews: [item.imageUrl],
+                                  })
+                                }
+                                className="flex-1 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>Sửa</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = evidencePhotos.filter((p) => p.id !== item.id);
+                                  void persistEvidencePhotos(next);
+                                }}
+                                className="flex-1 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Xóa</span>
+                              </button>
+                            </div>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* 4B: Tài liệu Link & QR minh chứng */}
+                {(linkQrItems.length > 0 || isAuthenticated) && (
+                  <section className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <h2 className="font-display text-sm font-extrabold text-[#14532D]">
+                        Tài liệu Link &amp; QR ({linkQrItems.length})
+                      </h2>
+                      {isAuthenticated && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLinkQrFormModal({
+                              isNew: true,
+                              id: `qr-${Date.now()}`,
+                              badge: 'Tài liệu minh chứng',
+                              title: '',
+                              description: '',
+                              date: new Date().toISOString().slice(0, 10),
+                              url: '',
+                              actionLabel: 'Mở tài liệu',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#274734] text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Thêm Link</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {linkQrItems.map((item) => {
+                        const embedUrl = resolveEmbedUrl(item.url);
+                        return (
+                          <article
+                            key={item.id}
+                            className="bg-white/95 rounded-2xl border border-emerald-100 p-3 shadow-2xs flex items-start gap-3"
+                          >
+                            <div className="shrink-0 rounded-xl border border-stone-200 bg-white p-1.5">
+                              <QrVisual code={item.url} size={58} />
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#16A34A]">
+                                {item.badge}
+                              </p>
+                              <h3 className="font-display text-[13px] font-bold text-[#14532D] leading-snug line-clamp-2">
+                                {item.title}
+                              </h3>
+                              {item.description && (
+                                <p className="text-[11px] text-[#526355] line-clamp-2 leading-relaxed">
+                                  {item.description}
+                                </p>
+                              )}
+                              <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                                {embedUrl ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setActiveVideo({
+                                        id: item.id,
+                                        title: item.title,
+                                        caption: item.description,
+                                        badge: item.badge,
+                                        sourceType: 'url',
+                                        videoUrl: item.url,
+                                        thumbnailUrl: '',
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16A34A] text-white text-[11px] font-bold cursor-pointer"
+                                  >
+                                    <Play className="w-3 h-3 fill-current" />
+                                    <span>{item.actionLabel || 'Xem video'}</span>
+                                  </button>
+                                ) : (
+                                  <a
+                                    href={item.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16A34A] text-white text-[11px] font-bold"
+                                  >
+                                    <ExternalLink className="w-3 h-3" />
+                                    <span>{item.actionLabel || 'Mở tài liệu'}</span>
+                                  </a>
+                                )}
+
+                                {isAuthenticated && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setLinkQrFormModal({ ...item, isNew: false })
+                                      }
+                                      className="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold cursor-pointer"
+                                    >
+                                      Sửa
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const next = linkQrItems.filter((x) => x.id !== item.id);
+                                        void persistLinkQrItems(next);
+                                      }}
+                                      className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold cursor-pointer"
+                                    >
+                                      Xóa
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
               </div>
             )}
           </div>
@@ -1459,6 +1825,257 @@ export function MobileStorefrontShell({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Evidence Photo Lightbox Zoom Modal */}
+      {activeEvidencePhoto && (
+        <div
+          onClick={() => setActiveEvidencePhoto(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+          >
+            <div className="relative bg-black flex items-center justify-center">
+              <img
+                src={activeEvidencePhoto.imageUrl}
+                alt={activeEvidencePhoto.title}
+                className="max-h-[65vh] w-full object-contain"
+              />
+              <button
+                type="button"
+                onClick={() => setActiveEvidencePhoto(null)}
+                aria-label="Đóng ảnh minh chứng"
+                className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-black/65 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-1.5 overflow-y-auto">
+              {activeEvidencePhoto.date && (
+                <p className="font-mono text-xs font-bold text-[#16A34A]">
+                  {activeEvidencePhoto.date}
+                </p>
+              )}
+              <h3 className="font-display text-base font-extrabold text-[#14532D] leading-snug">
+                {activeEvidencePhoto.title}
+              </h3>
+              {activeEvidencePhoto.note && (
+                <p className="text-xs text-[#4B5B4D] leading-relaxed pt-0.5">
+                  {activeEvidencePhoto.note}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Add / Edit Evidence Photo Modal */}
+      {isAuthenticated && evidenceFormModal && (
+        <div
+          onClick={() => setEvidenceFormModal(null)}
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center"
+        >
+          <form
+            onSubmit={handleSaveEvidenceForm}
+            onClick={(e) => e.stopPropagation()}
+            className="hltx-sheet-up w-full max-h-[88vh] bg-white rounded-t-3xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]"
+          >
+            <div className="pt-2.5 pb-1 flex justify-center">
+              <span className="w-10 h-1.5 rounded-full bg-slate-300" />
+            </div>
+            <div className="px-4 py-2.5 border-b border-emerald-100 flex items-center justify-between">
+              <h3 className="font-display text-base font-bold text-[#14532D]">
+                {evidenceFormModal.editingId ? 'Sửa ảnh minh chứng' : 'Tải ảnh minh chứng lên'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEvidenceFormModal(null)}
+                className="w-9 h-9 rounded-full bg-emerald-50 text-[#14532D] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 overflow-y-auto">
+              <label className="cursor-pointer flex flex-col items-center justify-center gap-1 p-4 rounded-2xl border-2 border-dashed border-[#22C55E] bg-[#F0FDF4] text-center">
+                <ImagePlus className="w-6 h-6 text-[#16A34A]" />
+                <span className="text-xs font-bold text-[#14532D]">
+                  {isUploadingEvidence
+                    ? 'Đang nén ảnh...'
+                    : evidenceFormModal.editingId
+                      ? 'Chọn ảnh mới (nếu muốn thay ảnh)'
+                      : 'Chọn 1 hoặc nhiều ảnh từ máy'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple={!evidenceFormModal.editingId}
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length === 0) return;
+                    setIsUploadingEvidence(true);
+                    try {
+                      const compressed = await Promise.all(
+                        files.map((f) => compressImageForCloud(f, 800, 0.75))
+                      );
+                      setEvidenceFormModal((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              previews: prev.editingId
+                                ? [compressed[0]]
+                                : [...prev.previews, ...compressed],
+                            }
+                          : prev
+                      );
+                    } finally {
+                      setIsUploadingEvidence(false);
+                    }
+                  }}
+                />
+              </label>
+              {evidenceFormModal.previews.length > 0 && (
+                <div className="grid grid-cols-4 gap-2">
+                  {evidenceFormModal.previews.map((src, i) => (
+                    <img
+                      key={i}
+                      src={src}
+                      alt="Xem trước"
+                      className="h-16 w-full object-cover rounded-lg border border-emerald-200"
+                    />
+                  ))}
+                </div>
+              )}
+              <input
+                required
+                placeholder="Tiêu đề minh chứng *"
+                value={evidenceFormModal.title}
+                onChange={(e) =>
+                  setEvidenceFormModal({ ...evidenceFormModal, title: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
+              />
+              <textarea
+                rows={2}
+                placeholder="Mô tả ngắn..."
+                value={evidenceFormModal.note}
+                onChange={(e) =>
+                  setEvidenceFormModal({ ...evidenceFormModal, note: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
+              />
+              <input
+                placeholder="Ngày thực hiện (VD: 14/12/2026)"
+                value={evidenceFormModal.date}
+                onChange={(e) =>
+                  setEvidenceFormModal({ ...evidenceFormModal, date: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
+              />
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={isUploadingEvidence || evidenceFormModal.previews.length === 0}
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#16A34A] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  {evidenceFormModal.editingId ? 'Lưu thay đổi' : 'Đẩy ảnh lên'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEvidenceFormModal(null)}
+                  className="px-4 min-h-[44px] rounded-xl border border-emerald-200 text-sm font-bold cursor-pointer"
+                >
+                  Hủy
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Admin Add / Edit Link & QR Modal */}
+      {isAuthenticated && linkQrFormModal && (
+        <div
+          onClick={() => setLinkQrFormModal(null)}
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center"
+        >
+          <form
+            onSubmit={handleSaveLinkQrForm}
+            onClick={(e) => e.stopPropagation()}
+            className="hltx-sheet-up w-full max-h-[85vh] bg-white rounded-t-3xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]"
+          >
+            <div className="pt-2.5 pb-1 flex justify-center">
+              <span className="w-10 h-1.5 rounded-full bg-slate-300" />
+            </div>
+            <div className="px-4 py-2.5 border-b border-emerald-100 flex items-center justify-between">
+              <h3 className="font-display text-base font-bold text-[#14532D]">
+                {linkQrFormModal.isNew ? 'Thêm Link & QR minh chứng' : 'Sửa Link & QR'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setLinkQrFormModal(null)}
+                className="w-9 h-9 rounded-full bg-emerald-50 text-[#14532D] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 overflow-y-auto">
+              <input
+                placeholder="Nhãn (VD: Video quy trình)"
+                value={linkQrFormModal.badge}
+                onChange={(e) =>
+                  setLinkQrFormModal({ ...linkQrFormModal, badge: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
+              />
+              <input
+                required
+                placeholder="Tiêu đề *"
+                value={linkQrFormModal.title}
+                onChange={(e) =>
+                  setLinkQrFormModal({ ...linkQrFormModal, title: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
+              />
+              <input
+                required
+                type="url"
+                placeholder="URL (https://...) *"
+                value={linkQrFormModal.url}
+                onChange={(e) =>
+                  setLinkQrFormModal({ ...linkQrFormModal, url: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
+              />
+              <textarea
+                rows={2}
+                placeholder="Mô tả ngắn"
+                value={linkQrFormModal.description}
+                onChange={(e) =>
+                  setLinkQrFormModal({ ...linkQrFormModal, description: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
+              />
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="submit"
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#274734] text-white text-sm font-bold cursor-pointer"
+                >
+                  Lưu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLinkQrFormModal(null)}
+                  className="px-4 min-h-[44px] rounded-xl border border-emerald-200 text-sm font-bold cursor-pointer"
+                >
+                  Hủy
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
     </div>

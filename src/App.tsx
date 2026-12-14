@@ -772,7 +772,16 @@ export default function App() {
       setActiveNav(nav);
       if (nav === 'home') setMobileTab('home');
       else if (nav === 'products') setMobileTab('products');
-      else if (nav === 'makers' || nav === 'story' || nav === 'evidence') setMobileTab('journey');
+      else if (nav === 'evidence') {
+        setMobileJourneySubTab('evidence');
+        setMobileTab('journey');
+      } else if (nav === 'makers') {
+        setMobileJourneySubTab('members');
+        setMobileTab('journey');
+      } else if (nav === 'story') {
+        setMobileJourneySubTab('videos');
+        setMobileTab('journey');
+      }
       if (showAdminPanel) {
         setAdminPanelRoute(false);
       }
