@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Compass,
+  Home,
+  Package,
   QrCode,
   ScanLine,
   Search,
   ShieldCheck,
   ShoppingBag,
+  Sprout,
 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
@@ -44,6 +48,19 @@ import {
   PitchAndBrandHubSection,
 } from './StartupPortalSections';
 
+export type MobileBottomTabId = 'home' | 'products' | 'explore' | 'journey' | 'account';
+export type MobileExploreSubTabId = 'map' | 'story' | 'passport';
+export type MobileJourneySubTabId = 'evidence' | 'steps' | 'videos' | 'members';
+
+function normalizeViText(input: string): string {
+  return String(input || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
+
 interface StorefrontViewProps {
   activeNav: StorefrontNav;
   onSelectNav: (nav: StorefrontNav) => void;
@@ -67,6 +84,20 @@ interface StorefrontViewProps {
   onRefreshOrders?: () => void;
   hotline?: string;
   showToast: (msg: string) => void;
+  mobileTab?: MobileBottomTabId;
+  onChangeMobileTab?: (tab: MobileBottomTabId) => void;
+  mobileExploreSubTab?: MobileExploreSubTabId;
+  onChangeMobileExploreSubTab?: (sub: MobileExploreSubTabId) => void;
+  mobileJourneySubTab?: MobileJourneySubTabId;
+  onChangeMobileJourneySubTab?: (sub: MobileJourneySubTabId) => void;
+  mobileSearchQuery?: string;
+  cartCount?: number;
+  pendingOrderCount?: number;
+  onOpenOrdersModal?: () => void;
+  onSyncSupabase?: () => void;
+  onExportHtml?: () => void;
+  isExportingHtml?: boolean;
+  onLogout?: () => void;
 }
 
 export function StorefrontView({
@@ -86,6 +117,20 @@ export function StorefrontView({
   onRefreshOrders,
   hotline = CONTACT_PHONE,
   showToast,
+  mobileTab = 'home',
+  onChangeMobileTab,
+  mobileExploreSubTab = 'map',
+  onChangeMobileExploreSubTab,
+  mobileJourneySubTab = 'evidence',
+  onChangeMobileJourneySubTab,
+  mobileSearchQuery = '',
+  cartCount = 0,
+  pendingOrderCount = 0,
+  onOpenOrdersModal,
+  onSyncSupabase,
+  onExportHtml,
+  isExportingHtml = false,
+  onLogout,
 }: StorefrontViewProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | ProductCategory>('all');
   const [batchSearch, setBatchSearch] = useState(selectedBatchCode || 'TX-MV-021226');
@@ -102,9 +147,16 @@ export function StorefrontView({
   );
 
   const filteredProducts = useMemo(() => {
-    if (categoryFilter === 'all') return visibleProducts;
-    return visibleProducts.filter((p) => p.category === categoryFilter);
-  }, [visibleProducts, categoryFilter]);
+    const q = normalizeViText(mobileSearchQuery);
+    return visibleProducts.filter((p) => {
+      if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+      if (!q) return true;
+      const hay = normalizeViText(
+        `${p.name} ${p.packaging} ${p.ingredients} ${p.description || ''}`
+      );
+      return hay.includes(q);
+    });
+  }, [visibleProducts, categoryFilter, mobileSearchQuery]);
 
   // Match searched batch code against recorded production batches OR product batch codes
   const activePassport = useMemo(() => {
@@ -227,11 +279,189 @@ export function StorefrontView({
   const showPassportSection =
     activeNav === 'passport' || activeNav === 'qr' || activeNav === 'home';
 
+  const vis = (mobileVisible: boolean, desktopVisible: boolean) =>
+    `${mobileVisible ? 'block' : 'hidden'} ${desktopVisible ? 'md:block' : 'md:hidden'}`;
+
+  const handleSwitchMobileTab = (tab: MobileBottomTabId) => {
+    onChangeMobileTab?.(tab);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
   return (
-    <main id="dau-trang" className="relative bg-transparent min-h-[calc(100vh-4rem)] text-[#14532D] w-full max-w-full overflow-x-clip">
-      <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3.5 sm:pt-5 pb-12 sm:pb-14 space-y-8 sm:space-y-10">
+    <main id="dau-trang" className="relative bg-transparent min-h-[calc(100vh-4rem)] text-[#14532D] w-full max-w-full overflow-x-clip pb-24 md:pb-0">
+      <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3.5 sm:pt-5 pb-12 sm:pb-14 space-y-6 sm:space-y-10">
+        {/* THANH CHUYỂN NHANH TRONG TAB 3: KHÁM PHÁ (CHỈ HIỆN TRÊN MOBILE) */}
+        <div className={`${mobileTab === 'explore' ? 'block' : 'hidden'} md:hidden`}>
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
+              Khám phá tương tác · Chọn mục xem nhanh
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  ['map', 'Hạt Map'],
+                  ['story', 'Story · Pitch'],
+                  ['passport', 'QR Passport'],
+                ] as const
+              ).map(([subId, label]) => (
+                <button
+                  key={subId}
+                  type="button"
+                  onClick={() => onChangeMobileExploreSubTab?.(subId)}
+                  className={`px-2 py-2 rounded-xl text-[11.5px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                    mobileExploreSubTab === subId
+                      ? 'bg-[#16A34A] text-white shadow-xs'
+                      : 'bg-[#F0FDF4] text-[#14532D] hover:bg-[#DCFCE7]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* THANH CHUYỂN NHANH TRONG TAB 4: HÀNH TRÌNH (CHỈ HIỆN TRÊN MOBILE) */}
+        <div className={`${mobileTab === 'journey' ? 'block' : 'hidden'} md:hidden`}>
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
+              Hành trình &amp; Minh chứng · Chọn mục xem nhanh
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  ['evidence', 'Minh chứng'],
+                  ['steps', 'Hành trình 8 bước'],
+                  ['videos', 'Video vườn mắc ca'],
+                  ['members', 'Người gieo hạt'],
+                ] as const
+              ).map(([subId, label]) => (
+                <button
+                  key={subId}
+                  type="button"
+                  onClick={() => onChangeMobileJourneySubTab?.(subId)}
+                  className={`px-2.5 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                    mobileJourneySubTab === subId
+                      ? 'bg-[#16A34A] text-white shadow-xs'
+                      : 'bg-[#F0FDF4] text-[#14532D] hover:bg-[#DCFCE7]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* KHỐI LIÊN HỆ NHANH & QUẢN TRỊ ADMIN TRONG TAB 5: ĐƠN & LH (CHỈ HIỆN TRÊN MOBILE) */}
+        <div className={`${mobileTab === 'account' ? 'block' : 'hidden'} md:hidden`}>
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border border-emerald-200 shadow-xs space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A]">
+                  Kết nối trực tiếp Hạt Lành Tràng Xá
+                </p>
+                <a href={`tel:${hotline}`} className="font-mono text-lg font-black text-[#14532D]">
+                  {hotline}
+                </a>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={`tel:${hotline}`}
+                  className="px-3 py-2 rounded-xl bg-[#16A34A] text-white text-xs font-bold shadow-xs"
+                >
+                  Gọi ngay
+                </a>
+                <a
+                  href="https://www.facebook.com/share/1R2xTq4BQM/?mibextid=wwXIfr"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Facebook Hạt Lành Tràng Xá"
+                  aria-label="Facebook Hạt Lành Tràng Xá"
+                  className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center shadow-xs"
+                >
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                  </svg>
+                </a>
+                <a
+                  href={`https://zalo.me/${String(hotline || '0817822301').replace(/[^0-9]/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Chat Zalo: ${hotline}`}
+                  aria-label={`Chat Zalo: ${hotline}`}
+                  className="w-9 h-9 rounded-full bg-[#0068FF] text-white flex items-center justify-center shadow-xs font-bold text-[11px] tracking-tighter"
+                >
+                  Zalo
+                </a>
+              </div>
+            </div>
+
+            <div className="pt-2.5 border-t border-emerald-100 flex flex-wrap items-center gap-2">
+              {isAuthenticated ? (
+                <>
+                  {onOpenOrdersModal && (
+                    <button
+                      type="button"
+                      onClick={onOpenOrdersModal}
+                      className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#14532D] text-white text-xs font-extrabold cursor-pointer"
+                    >
+                      📦 Quản lý Đơn ({pendingOrderCount})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onRequestAdminAccess}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#16A34A] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Quản trị
+                  </button>
+                  {onSyncSupabase && (
+                    <button
+                      type="button"
+                      onClick={onSyncSupabase}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                    >
+                      ⚡ Supabase
+                    </button>
+                  )}
+                  {onExportHtml && (
+                    <button
+                      type="button"
+                      onClick={onExportHtml}
+                      disabled={isExportingHtml}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      📥 HTML
+                    </button>
+                  )}
+                  {onLogout && (
+                    <button
+                      type="button"
+                      onClick={onLogout}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Thoát
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onRequestAdminAccess}
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[#F0FDF4] border border-emerald-300 text-[#14532D] text-xs font-extrabold cursor-pointer"
+                >
+                  Đăng nhập Quản trị viên (Admin / ?edit=1)
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* SECTION 1: 6D HILL COVER WITH SINGLE-LINE SPROUT-GREEN TITLE */}
-        {showHero && (
+        <div className={vis(mobileTab === 'home', showHero)}>
           <SixDHillCover
             onExploreProducts={(cat) => {
               setCategoryFilter(cat || 'all');
@@ -244,16 +474,18 @@ export function StorefrontView({
             onOpenStory={() => onSelectNav('story')}
             onOpenPassport={() => onSelectNav('passport')}
           />
-        )}
+        </div>
 
         {/* MỘT CHẠM · NHIỀU CÂU CHUYỆN (HOME ECOSYSTEM DOORS) */}
-        {activeNav === 'home' && (
+        <div className={vis(mobileTab === 'home', activeNav === 'home')}>
           <OneTouchStoriesBanner onSelectSection={onSelectNav} />
-        )}
+        </div>
 
         {/* SECTION 2: GIAN HÀNG SẢN PHẨM */}
-        {showStorefrontCatalog && (
-          <section id="gian-hang" className="space-y-6 scroll-mt-24">
+        <section
+          id="gian-hang"
+          className={`${vis(mobileTab === 'home' || mobileTab === 'products', showStorefrontCatalog)} space-y-6 scroll-mt-24`}
+        >
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A]">
@@ -411,10 +643,9 @@ export function StorefrontView({
               </div>
             )}
           </section>
-        )}
 
         {/* THEO DÕI QUÁ TRÌNH GIAO HÀNG (KHÁCH HÀNG) & CẬP NHẬT TRẠNG THÁI (ADMIN) */}
-        {showStorefrontCatalog && (
+        <div className={vis(mobileTab === 'account', showStorefrontCatalog)}>
           <OrderTrackingSystem
             isAdmin={isAuthenticated}
             orders={realtimeOrders}
@@ -423,60 +654,80 @@ export function StorefrontView({
             onRefreshOrders={onRefreshOrders}
             showToast={showToast}
           />
-        )}
+        </div>
 
         {/* PHÂN KHU "NHỮNG NGƯỜI GIEO HẠT" — HỒ SƠ THÀNH VIÊN (CHỈ ADMIN ĐƯỢC THÊM / SỬA / XÓA) */}
-        {(activeNav === 'home' || activeNav === 'makers') && (
+        <div
+          className={vis(
+            mobileTab === 'journey' && mobileJourneySubTab === 'members',
+            activeNav === 'home' || activeNav === 'makers'
+          )}
+        >
           <SeedSowersSection
             isAuthenticated={isAuthenticated}
             onOpenFullAdmin={onRequestAdminAccess}
             showToast={showToast}
           />
-        )}
+        </div>
 
         {/* PHÂN KHU "MINH CHỨNG DỰ ÁN - MỘT LỜI NÓI KHÔNG BẰNG MỘT LẦN TRẢI NGHIỆM TUYỆT VỜI" */}
-        {(activeNav === 'home' || activeNav === 'evidence') && (
+        <div
+          className={vis(
+            mobileTab === 'journey' && mobileJourneySubTab === 'evidence',
+            activeNav === 'home' || activeNav === 'evidence'
+          )}
+        >
           <ProjectEvidenceSection
             isAuthenticated={isAuthenticated}
             showToast={showToast}
           />
-        )}
+        </div>
 
         {/* PHÂN KHU "LINK & QR" MINH CHỨNG VIDEO / LIÊN KẾT */}
-        {(activeNav === 'home' ||
-          activeNav === 'evidence' ||
-          activeNav === 'qr') && (
+        <div
+          className={vis(
+            mobileTab === 'journey' && mobileJourneySubTab === 'evidence',
+            activeNav === 'home' || activeNav === 'evidence' || activeNav === 'qr'
+          )}
+        >
           <LinkQrEvidenceSection
             isAdminProp={isAuthenticated}
             showToast={showToast}
           />
-        )}
+        </div>
 
         {/* PHÂN KHU "HẠT VIDEO" — QUÁ TRÌNH SẢN XUẤT THỰC TẾ */}
-        {(activeNav === 'home' ||
-          activeNav === 'evidence' ||
-          activeNav === 'story') && (
+        <div
+          className={vis(
+            mobileTab === 'journey' && mobileJourneySubTab === 'videos',
+            activeNav === 'home' || activeNav === 'evidence' || activeNav === 'story'
+          )}
+        >
           <HatVideoSection
             isAdminProp={isAuthenticated}
             showToast={showToast}
           />
-        )}
+        </div>
 
         {/* KHO CÂU CHUYỆN & SỰ TÍCH CÁC LOẠI HẠT (HOME & STORY) */}
-        {(activeNav === 'home' || activeNav === 'story') && (
+        <div
+          className={vis(
+            mobileTab === 'explore' && mobileExploreSubTab === 'story',
+            activeNav === 'home' || activeNav === 'story'
+          )}
+        >
           <SeedStoriesSection
             onExploreCategory={handleExploreStoryCategory}
             isAuthenticated={isAuthenticated}
             showToast={showToast}
           />
-        )}
+        </div>
 
         {/* SECTION 3: HẠT PASSPORT & QUÉT QR TRUY XUẤT */}
-        {showPassportSection && (
-          <section
-            id="truy-xuat"
-            className="bg-white/90 backdrop-blur-sm rounded-2xl p-6 sm:p-8 border border-[#2B5938]/12 space-y-6 scroll-mt-24"
-          >
+        <section
+          id="truy-xuat"
+          className={`${vis(mobileTab === 'explore' && mobileExploreSubTab === 'passport', showPassportSection)} bg-white/90 backdrop-blur-sm rounded-2xl p-6 sm:p-8 border border-[#2B5938]/12 space-y-6 scroll-mt-24`}
+        >
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div className="space-y-1.5">
                 <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
@@ -653,51 +904,134 @@ export function StorefrontView({
               )}
             </div>
           </section>
-        )}
 
         {/* SECTION 4: HẠT MAP */}
-        {activeNav === 'map' && <HatMapSection onSelectNav={onSelectNav} />}
+        <div
+          className={vis(
+            mobileTab === 'explore' && mobileExploreSubTab === 'map',
+            activeNav === 'map'
+          )}
+        >
+          <HatMapSection onSelectNav={onSelectNav} />
+        </div>
 
         {/* SECTION 5: HẠT STORY */}
-        {activeNav === 'story' && <HatStorySection onSelectNav={onSelectNav} />}
+        <div
+          className={vis(
+            mobileTab === 'explore' && mobileExploreSubTab === 'story',
+            activeNav === 'story'
+          )}
+        >
+          <HatStorySection onSelectNav={onSelectNav} />
+        </div>
 
         {/* SECTION 6: PITCH DECK & BRAND HUB */}
-        {(activeNav === 'pitch' || activeNav === 'brandhub') && (
-          <PitchAndBrandHubSection mode={activeNav} onSelectNav={onSelectNav} />
-        )}
+        <div
+          className={vis(
+            mobileTab === 'explore' && mobileExploreSubTab === 'story',
+            activeNav === 'pitch' || activeNav === 'brandhub'
+          )}
+        >
+          <PitchAndBrandHubSection
+            mode={activeNav === 'brandhub' ? 'brandhub' : 'pitch'}
+            onSelectNav={onSelectNav}
+          />
+        </div>
 
         {/* SECTION 7: HÀNH TRÌNH KHỞI NGHIỆP (8 BƯỚC) */}
-        {(activeNav === 'home' ||
-          activeNav === 'story' ||
-          activeNav === 'pitch') && (
+        <div
+          className={vis(
+            mobileTab === 'journey' && mobileJourneySubTab === 'steps',
+            activeNav === 'home' || activeNav === 'story' || activeNav === 'pitch'
+          )}
+        >
           <StartupJourneySection
             isAuthenticated={isAuthenticated}
             showToast={showToast}
           />
-        )}
+        </div>
 
         {/* SECTION 8: TUẦN HOÀN BAO BÌ & TÁC ĐỘNG DỰ ÁN (HOME & PITCH/GREEN) */}
-        {(activeNav === 'home' || activeNav === 'pitch') && (
+        <div
+          className={vis(
+            mobileTab === 'explore' && mobileExploreSubTab === 'story',
+            activeNav === 'home' || activeNav === 'pitch'
+          )}
+        >
           <ImpactCircularSection
             isAdminProp={isAuthenticated}
             showToast={showToast}
           />
-        )}
+        </div>
 
         {/* SECTION 9: GÓC LỜI NHẮN GỬI DỰ ÁN (PROJECT_MESSAGES) */}
-        {(activeNav === 'home' ||
-          activeNav === 'story' ||
-          activeNav === 'evidence') && (
+        <div
+          className={vis(
+            mobileTab === 'account',
+            activeNav === 'home' || activeNav === 'story' || activeNav === 'evidence'
+          )}
+        >
           <ProjectMessagesSection
             isAuthenticated={isAuthenticated}
             showToast={showToast}
           />
-        )}
+        </div>
 
       </div>
 
       {/* FOOTER */}
-      <Footer onNavigate={handleFooterNavigate} />
+      <div className={vis(mobileTab === 'account', true)}>
+        <Footer onNavigate={handleFooterNavigate} />
+      </div>
+
+      {/* BOTTOM TAB BAR 5 TAB CỐ ĐỊNH DƯỚI ĐÁY MÀN HÌNH (CHỈ HIỆN TRÊN MOBILE < 768px) */}
+      <nav
+        aria-label="Điều hướng chính di động"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-emerald-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      >
+        <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto">
+          {(
+            [
+              { id: 'home', label: 'Trang chủ', IconComp: Home },
+              { id: 'products', label: 'Sản phẩm', IconComp: ShoppingBag },
+              { id: 'explore', label: 'Khám phá', IconComp: Compass },
+              { id: 'journey', label: 'Hành trình', IconComp: Sprout },
+              { id: 'account', label: 'Đơn & LH', IconComp: Package },
+            ] as const
+          ).map(({ id, label, IconComp }) => {
+            const active = mobileTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleSwitchMobileTab(id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  active ? 'text-[#16A34A]' : 'text-[#64748B]'
+                }`}
+              >
+                {active && (
+                  <span className="absolute top-0 inset-x-2.5 h-[2.5px] rounded-b-full bg-[#16A34A]" />
+                )}
+                <span className="relative">
+                  <IconComp className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
+                  {id === 'products' && cartCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-black flex items-center justify-center leading-none">
+                      {cartCount}
+                    </span>
+                  )}
+                  {id === 'account' && isAuthenticated && pendingOrderCount > 0 && (
+                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
+                  )}
+                </span>
+                <span className={`text-[10px] leading-none ${active ? 'font-extrabold' : 'font-semibold'}`}>
+                  {label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* KHUNG PHÓNG TO ẢNH & NỘI DUNG CHI TIẾT GIỮA TRANG */}
       <ContentExpandModal />

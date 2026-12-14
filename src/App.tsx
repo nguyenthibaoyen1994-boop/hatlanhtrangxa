@@ -30,13 +30,12 @@ import { INITIAL_SEED_SOWER_MEMBERS } from './components/storefront/SeedSowersSe
 import { SEED_STORIES } from './components/storefront/SeedStoriesSection';
 import { INITIAL_JOURNEY_STEPS } from './components/storefront/StartupJourneySection';
 import { StorefrontHeader } from './components/storefront/StorefrontHeader';
-import { StorefrontView } from './components/storefront/StorefrontView';
 import {
-  MobileJourneySubTab,
-  MobileStorefrontShell,
-  MobileTabId,
-} from './components/storefront/MobileStorefrontShell';
-import { useIsMobile } from './hooks/useIsMobile';
+  MobileBottomTabId,
+  MobileExploreSubTabId,
+  MobileJourneySubTabId,
+  StorefrontView,
+} from './components/storefront/StorefrontView';
 import { CONTACT_PHONE } from './data/seedData';
 import {
   appStatusToRealtimeStatus,
@@ -117,11 +116,12 @@ export default function App() {
   const [exportingHtml, setExportingHtml] = useState<boolean>(false);
   const [ordersModalOpen, setOrdersModalOpen] = useState<boolean>(false);
   const [orderLookupOpen, setOrderLookupOpen] = useState<boolean>(false);
-  const isMobile = useIsMobile();
-  const [mobileTab, setMobileTab] = useState<MobileTabId>('home');
+  const [mobileTab, setMobileTab] = useState<MobileBottomTabId>('home');
   const [mobileSearchQuery, setMobileSearchQuery] = useState<string>('');
+  const [mobileExploreSubTab, setMobileExploreSubTab] =
+    useState<MobileExploreSubTabId>('map');
   const [mobileJourneySubTab, setMobileJourneySubTab] =
-    useState<MobileJourneySubTab>('steps');
+    useState<MobileJourneySubTabId>('evidence');
 
   // Zero-config Cloud Sync Orders (JSONBlob hltx_trangxa_orders_cloud_2026 + hltx_orders_backup_v1 + optional Supabase)
   const supabase = useMemo(() => getSupabaseClient(), []);
@@ -772,14 +772,20 @@ export default function App() {
       setActiveNav(nav);
       if (nav === 'home') setMobileTab('home');
       else if (nav === 'products') setMobileTab('products');
-      else if (nav === 'evidence') {
+      else if (nav === 'map') {
+        setMobileExploreSubTab('map');
+        setMobileTab('explore');
+      } else if (nav === 'story' || nav === 'pitch' || nav === 'brandhub') {
+        setMobileExploreSubTab('story');
+        setMobileTab('explore');
+      } else if (nav === 'passport' || nav === 'qr') {
+        setMobileExploreSubTab('passport');
+        setMobileTab('explore');
+      } else if (nav === 'evidence') {
         setMobileJourneySubTab('evidence');
         setMobileTab('journey');
       } else if (nav === 'makers') {
         setMobileJourneySubTab('members');
-        setMobileTab('journey');
-      } else if (nav === 'story') {
-        setMobileJourneySubTab('videos');
         setMobileTab('journey');
       }
       if (showAdminPanel) {
@@ -795,6 +801,8 @@ export default function App() {
   const handleInspectBatchFromModal = useCallback((batchCode: string) => {
     setSelectedBatchCode(batchCode);
     setActiveNav('passport');
+    setMobileExploreSubTab('passport');
+    setMobileTab('explore');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1083,53 +1091,40 @@ export default function App() {
           }}
         />
 
-        {isMobile ? (
-          <MobileStorefrontShell
-            activeTab={mobileTab}
-            onChangeTab={setMobileTab}
-            searchQuery={mobileSearchQuery}
-            onSearchQueryChange={setMobileSearchQuery}
-            journeySubTab={mobileJourneySubTab}
-            onChangeJourneySubTab={setMobileJourneySubTab}
-            products={products}
-            batches={batches}
-            cartCount={cartCount}
-            hotline={hotline}
-            isAuthenticated={session.authenticated}
-            pendingOrderCount={pendingOrderCount}
-            realtimeOrders={realtimeModalOrders}
-            onQuickOrder={handleQuickOrder}
-            onOpenProductDetail={setActiveProductDetail}
-            onOpenOrderLookup={() => setOrderLookupOpen(true)}
-            onRequestAdminAccess={handleRequestAdminAccess}
-            onOpenOrdersModal={() => setOrdersModalOpen(true)}
-            onSyncSupabase={handleSyncSupabaseNow}
-            onExportHtml={handleExportStandaloneHtml}
-            isExportingHtml={exportingHtml}
-            onLogout={handleLogout}
-          />
-        ) : (
-          <StorefrontView
-            activeNav={activeNav}
-            onSelectNav={handleSelectNav}
-            products={products}
-            batches={batches}
-            seedMakers={seedMakers}
-            isAuthenticated={session.authenticated}
-            selectedBatchCode={selectedBatchCode}
-            onSelectBatchCode={setSelectedBatchCode}
-            onAddToCart={handleQuickOrder}
-            onOpenProductDetail={setActiveProductDetail}
-            onUpdateMakerPhoto={handleUpdateMakerPhoto}
-            onRequestAdminAccess={handleRequestAdminAccess}
-            realtimeOrders={realtimeModalOrders}
-            onChangeOrderStatus={handleChangeRealtimeStatus}
-            onSaveOrderTrackingCode={handleSaveTrackingCode}
-            onRefreshOrders={() => refreshRealtimeOrders(false)}
-            hotline={hotline}
-            showToast={showToast}
-          />
-        )}
+        <StorefrontView
+          activeNav={activeNav}
+          onSelectNav={handleSelectNav}
+          products={products}
+          batches={batches}
+          seedMakers={seedMakers}
+          isAuthenticated={session.authenticated}
+          selectedBatchCode={selectedBatchCode}
+          onSelectBatchCode={setSelectedBatchCode}
+          onAddToCart={handleQuickOrder}
+          onOpenProductDetail={setActiveProductDetail}
+          onUpdateMakerPhoto={handleUpdateMakerPhoto}
+          onRequestAdminAccess={handleRequestAdminAccess}
+          realtimeOrders={realtimeModalOrders}
+          onChangeOrderStatus={handleChangeRealtimeStatus}
+          onSaveOrderTrackingCode={handleSaveTrackingCode}
+          onRefreshOrders={() => refreshRealtimeOrders(false)}
+          hotline={hotline}
+          showToast={showToast}
+          mobileTab={mobileTab}
+          onChangeMobileTab={setMobileTab}
+          mobileExploreSubTab={mobileExploreSubTab}
+          onChangeMobileExploreSubTab={setMobileExploreSubTab}
+          mobileJourneySubTab={mobileJourneySubTab}
+          onChangeMobileJourneySubTab={setMobileJourneySubTab}
+          mobileSearchQuery={mobileSearchQuery}
+          cartCount={cartCount}
+          pendingOrderCount={pendingOrderCount}
+          onOpenOrdersModal={() => setOrdersModalOpen(true)}
+          onSyncSupabase={handleSyncSupabaseNow}
+          onExportHtml={handleExportStandaloneHtml}
+          isExportingHtml={exportingHtml}
+          onLogout={handleLogout}
+        />
 
         <CustomerOrderNotifier
           orders={realtimeModalOrders}
