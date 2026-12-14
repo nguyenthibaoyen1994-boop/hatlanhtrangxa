@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
   Briefcase,
   Check,
   Compass,
@@ -14,37 +13,13 @@ import {
   QrCode,
   Sprout,
 } from 'lucide-react';
-import { BRAND_IMAGES, SCHOOL_ORIGIN } from '../../data/seedData';
+import { SCHOOL_ORIGIN } from '../../data/seedData';
 import { StorefrontNav } from '../../types';
-import { SafeImage } from '../common/SafeImage';
 import { useOfficialBrandLogo } from './BrandLogo';
 
 interface PortalSectionNavProps {
   onSelectNav: (nav: StorefrontNav) => void;
 }
-
-const PROCESS_STEPS = [
-  {
-    num: '01',
-    title: 'Tuyển hạt đất đồi Tràng Xá',
-    desc: 'Thu mua trực tiếp lạc nhân đỏ, vừng vàng và đậu bản địa từ các hộ nông dân xã Tràng Xá, tỉnh Thái Nguyên; loại bỏ toàn bộ hạt lép, hạt ẩm mốc bằng tay.',
-  },
-  {
-    num: '02',
-    title: 'Rửa sạch & Phơi nắng tự nhiên',
-    desc: 'Hạt được đãi sạch bụi đất qua nước giếng trong, để ráo và phơi đều dưới nắng gió trung du để giữ trọn độ giòn bùi nguyên bản.',
-  },
-  {
-    num: '03',
-    title: 'Rang thủ công lửa nhỏ từng mẻ',
-    desc: 'Rang từng loại hạt riêng biệt trên chảo gang dày, đảo đều tay đến khi chín vàng thấu nhân, tuyệt đối không dùng dầu công nghiệp hay hương liệu.',
-  },
-  {
-    num: '04',
-    title: 'Đóng hũ kín khí & Dán mã QR mẻ rang',
-    desc: 'Thành phẩm để nguội tự nhiên, đóng hũ thủy tinh hoặc túi kraft zip hút ẩm ngay trong ngày và dán tem QR truy xuất ngày rang cụ thể.',
-  },
-];
 
 const MAP_ZONES = [
   {
@@ -480,66 +455,10 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
   );
 }
 
-export function HatStorySection({ onSelectNav }: PortalSectionNavProps) {
+export function HatStorySection({ onSelectNav: _onSelectNav }: PortalSectionNavProps) {
+  void _onSelectNav;
   return (
     <section className="space-y-8">
-      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#2B5938]/12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        <div className="lg:col-span-5">
-          <div className="h-full min-h-[260px] rounded-xl overflow-hidden border border-[#2B5938]/12 bg-[#F7F4EA]">
-            <SafeImage
-              src={BRAND_IMAGES.roasting}
-              alt="Quy trình rang lạc đỏ và vừng thủ công trên chảo gang tại Tràng Xá, Thái Nguyên"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        </div>
-
-        <div className="lg:col-span-7 flex flex-col justify-between gap-6">
-          <div className="space-y-3">
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
-              <BookOpen className="w-4 h-4" />
-              <span>Hạt Story · Câu chuyện phía sau mỗi hạt</span>
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24] leading-tight">
-              Từ hạt quê mộc mạc đến mâm cơm ấm áp
-            </h2>
-            <p className="text-sm sm:text-base text-[#4B5B4D] leading-relaxed">
-              Một sản phẩm nông nghiệp không chỉ bắt đầu khi đặt lên kệ. Phía sau mỗi hũ muối vừng, túi kẹo lạc hay hũ bột ngũ cốc của{' '}
-              <strong className="text-[#1E3A24]">Hạt Lành Tràng Xá</strong> là đất đai, nắng gió, mùa vụ và sự tận tâm gìn giữ hương vị quê nhà để mỗi bữa ăn đều lành mạnh, gần gũi và đáng tin cậy.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-4 border-t border-[#2B5938]/12">
-            {PROCESS_STEPS.map((step) => (
-              <div key={step.num} className="space-y-1">
-                <p className="font-mono text-xs font-semibold text-[#D97706]">Bước {step.num}</p>
-                <h3 className="text-sm font-bold text-[#1E3A24]">{step.title}</h3>
-                <p className="text-xs text-[#526355] leading-relaxed">{step.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => onSelectNav('products')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2B5938] hover:bg-[#1E462A] text-white text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <span>Đặt mua nông sản sạch</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectNav('map')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#2B5938]/20 text-xs font-semibold text-[#2B5938] hover:bg-[#E8F5E9] transition-colors cursor-pointer"
-            >
-              <Compass className="w-4 h-4" />
-              <span>Xem bản đồ vùng nguyên liệu</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* Cam kết 3 KHÔNG */}
       <div className="bg-[#FFFDF7] rounded-2xl p-6 sm:p-8 border border-[#2B5938]/12">
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-6">
