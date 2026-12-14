@@ -121,4 +121,28 @@
   }
 }
 
+@keyframes hltx-sheet-up {
+  from {
+    opacity: 0.5;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hltx-sheet-up {
+  animation: hltx-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 

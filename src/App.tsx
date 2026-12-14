@@ -31,6 +31,11 @@ import { SEED_STORIES } from './components/storefront/SeedStoriesSection';
 import { INITIAL_JOURNEY_STEPS } from './components/storefront/StartupJourneySection';
 import { StorefrontHeader } from './components/storefront/StorefrontHeader';
 import { StorefrontView } from './components/storefront/StorefrontView';
+import {
+  MobileStorefrontShell,
+  MobileTabId,
+} from './components/storefront/MobileStorefrontShell';
+import { useIsMobile } from './hooks/useIsMobile';
 import { CONTACT_PHONE } from './data/seedData';
 import {
   appStatusToRealtimeStatus,
@@ -111,6 +116,8 @@ export default function App() {
   const [exportingHtml, setExportingHtml] = useState<boolean>(false);
   const [ordersModalOpen, setOrdersModalOpen] = useState<boolean>(false);
   const [orderLookupOpen, setOrderLookupOpen] = useState<boolean>(false);
+  const isMobile = useIsMobile();
+  const [activeMobileTab, setActiveMobileTab] = useState<MobileTabId>('home');
 
   // Zero-config Cloud Sync Orders (JSONBlob hltx_trangxa_orders_cloud_2026 + hltx_orders_backup_v1 + optional Supabase)
   const supabase = useMemo(() => getSupabaseClient(), []);
@@ -759,6 +766,9 @@ export default function App() {
   const handleSelectNav = useCallback(
     (nav: StorefrontNav) => {
       setActiveNav(nav);
+      if (nav === 'home') setActiveMobileTab('home');
+      else if (nav === 'products') setActiveMobileTab('products');
+      else if (nav === 'makers' || nav === 'story' || nav === 'evidence') setActiveMobileTab('journey');
       if (showAdminPanel) {
         setAdminPanelRoute(false);
       }
@@ -885,7 +895,7 @@ export default function App() {
   const toastBanner = toastMessage ? (
     <div
       role="status"
-      className="fixed bottom-5 right-5 z-50 bg-[#1E5622] text-white px-4 py-3 rounded-xl shadow-xl border border-[#2E7D32] flex items-center gap-2.5 max-w-sm"
+      className="fixed bottom-20 md:bottom-5 right-3 sm:right-5 left-3 sm:left-auto z-50 bg-[#1E5622] text-white px-4 py-3 rounded-xl shadow-xl border border-[#2E7D32] flex items-center gap-2.5 max-w-sm ml-auto"
     >
       <CheckCircle2 className="w-4 h-4 text-[#E8F5E9] shrink-0" />
       <p className="text-xs font-semibold leading-snug">{toastMessage}</p>
@@ -1041,26 +1051,49 @@ export default function App() {
           onOpenOrdersModal={() => setOrdersModalOpen(true)}
         />
 
-        <StorefrontView
-          activeNav={activeNav}
-          onSelectNav={handleSelectNav}
-          products={products}
-          batches={batches}
-          seedMakers={seedMakers}
-          isAuthenticated={session.authenticated}
-          selectedBatchCode={selectedBatchCode}
-          onSelectBatchCode={setSelectedBatchCode}
-          onAddToCart={handleQuickOrder}
-          onOpenProductDetail={setActiveProductDetail}
-          onUpdateMakerPhoto={handleUpdateMakerPhoto}
-          onRequestAdminAccess={handleRequestAdminAccess}
-          realtimeOrders={realtimeModalOrders}
-          onChangeOrderStatus={handleChangeRealtimeStatus}
-          onSaveOrderTrackingCode={handleSaveTrackingCode}
-          onRefreshOrders={() => refreshRealtimeOrders(false)}
-          hotline={hotline}
-          showToast={showToast}
-        />
+        {isMobile ? (
+          <MobileStorefrontShell
+            activeTab={activeMobileTab}
+            onChangeTab={setActiveMobileTab}
+            products={products}
+            batches={batches}
+            cartCount={cartCount}
+            hotline={hotline}
+            isAuthenticated={session.authenticated}
+            pendingOrderCount={pendingOrderCount}
+            realtimeOrders={realtimeModalOrders}
+            onQuickOrder={handleQuickOrder}
+            onOpenProductDetail={setActiveProductDetail}
+            onOpenOrderLookup={() => setOrderLookupOpen(true)}
+            onRequestAdminAccess={handleRequestAdminAccess}
+            onOpenOrdersModal={() => setOrdersModalOpen(true)}
+            onSyncSupabase={handleSyncSupabaseNow}
+            onExportHtml={handleExportStandaloneHtml}
+            isExportingHtml={exportingHtml}
+            onLogout={handleLogout}
+          />
+        ) : (
+          <StorefrontView
+            activeNav={activeNav}
+            onSelectNav={handleSelectNav}
+            products={products}
+            batches={batches}
+            seedMakers={seedMakers}
+            isAuthenticated={session.authenticated}
+            selectedBatchCode={selectedBatchCode}
+            onSelectBatchCode={setSelectedBatchCode}
+            onAddToCart={handleQuickOrder}
+            onOpenProductDetail={setActiveProductDetail}
+            onUpdateMakerPhoto={handleUpdateMakerPhoto}
+            onRequestAdminAccess={handleRequestAdminAccess}
+            realtimeOrders={realtimeModalOrders}
+            onChangeOrderStatus={handleChangeRealtimeStatus}
+            onSaveOrderTrackingCode={handleSaveTrackingCode}
+            onRefreshOrders={() => refreshRealtimeOrders(false)}
+            hotline={hotline}
+            showToast={showToast}
+          />
+        )}
 
         <CustomerOrderNotifier
           orders={realtimeModalOrders}

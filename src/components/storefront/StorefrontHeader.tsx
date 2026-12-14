@@ -55,7 +55,49 @@ export function StorefrontHeader({
 
   return (
     <header className="sticky top-0 z-40 bg-[#F0FDF4]/95 backdrop-blur-md border-b border-emerald-300/80 shadow-2xs">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2 lg:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
+      {/* MOBILE COMPACT 1-ROW HEADER (< 768px) */}
+      <div className="md:hidden h-14 px-3 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onSelectNav('home')}
+          className="flex items-center gap-2 text-left min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-lg"
+        >
+          <span className="w-9 h-9 rounded-full bg-white p-[2px] flex items-center justify-center shrink-0 border border-amber-400/90 shadow-xs overflow-hidden">
+            <img
+              src={logoSrc}
+              alt="Logo Hạt Lành Tràng Xá"
+              className="w-full h-full object-contain block"
+            />
+          </span>
+          <span className="font-display text-[15px] font-bold tracking-tight text-[#14532D] truncate">
+            Hạt Lành Tràng Xá
+          </span>
+        </button>
+
+        {onOpenOrderLookup ? (
+          <button
+            type="button"
+            onClick={onOpenOrderLookup}
+            title="Tra cứu đơn hàng nhanh"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-[#DCFCE7] text-[#14532D] border border-emerald-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] shadow-2xs"
+          >
+            <Search className="w-3.5 h-3.5 text-[#16A34A]" />
+            <span>Tra đơn</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenCart}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#16A34A] text-white whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>Đặt nhanh</span>
+          </button>
+        )}
+      </div>
+
+      {/* DESKTOP & TABLET HEADER (>= 768px) — PRESERVED */}
+      <div className="hidden md:flex max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2 lg:py-0 flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
         {/* Zone 1: Official Emblem Logo + Brand Wordmark + Slogan */}
         <button
           type="button"
@@ -204,10 +246,10 @@ export function StorefrontHeader({
         </div>
       </div>
 
-      {/* Mobile & Tablet Wrapped Pill Nav Strip */}
+      {/* Tablet Wrapped Pill Nav Strip (768px - 1023px only; mobile uses Bottom Nav) */}
       <nav
-        aria-label="Menu điều hướng di động"
-        className="lg:hidden border-t border-emerald-200 bg-[#F0FDF4]"
+        aria-label="Menu điều hướng máy tính bảng"
+        className="hidden md:block lg:hidden border-t border-emerald-200 bg-[#F0FDF4]"
       >
         <div className="max-w-7xl mx-auto px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
           {NAV_ITEMS.map((item) => {

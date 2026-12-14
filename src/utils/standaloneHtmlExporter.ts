@@ -2437,6 +2437,33 @@ function App() {
   const [msgForm, setMsgForm] = useState({ sender_name: '', sender_role: 'Khách hàng yêu nông sản sạch', phone: '', content: '' });
   const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const [isMobile, setIsMobile] = useState(() => {
+    try { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 767px)').matches; } catch (e) { return false; }
+  });
+  const [activeMobileTab, setActiveMobileTab] = useState('home');
+  const [mobileJourneySubTab, setMobileJourneySubTab] = useState('all');
+  const [mobileStoryModal, setMobileStoryModal] = useState(null);
+  const [mobileStepModal, setMobileStepModal] = useState(null);
+  const [mobilePassportOpen, setMobilePassportOpen] = useState(false);
+  const [mobileOrderSearch, setMobileOrderSearch] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (ev) => setIsMobile(ev.matches);
+    setIsMobile(mq.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+
+  const switchMobileTab = (tabId) => {
+    setActiveMobileTab(tabId);
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
+  };
 
   const showToast = (msg) => {
     setToast(msg);
@@ -3597,8 +3624,36 @@ function App() {
       </div>
 
       <div className="relative z-10">
-      {/* KHỐI STICKY: THANH CÔNG CỤ ADMIN + HEADER ĐIỀU HƯỚNG */}
+      {/* KHỐI STICKY: MOBILE COMPACT BAR (< 768px) + DESKTOP HEADER (>= 768px) */}
       <div className="sticky top-0 z-40">
+        {/* MOBILE 1-ROW COMPACT HEADER (< 768px) */}
+        <header className="md:hidden h-14 px-3 bg-[#F0FDF4]/95 backdrop-blur-md border-b border-emerald-300/80 shadow-xs flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => switchMobileTab('home')}
+            className="flex items-center gap-2 text-left min-w-0 cursor-pointer"
+          >
+            <span className="w-9 h-9 rounded-full overflow-hidden bg-white p-[2px] flex items-center justify-center border border-amber-400/90 shadow-xs shrink-0">
+              {brandLogo ? <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá" className="w-full h-full object-contain block" /> : 'HL'}
+            </span>
+            <span className="font-display text-[15px] font-bold tracking-tight text-[#14532D] truncate">
+              Hạt Lành Tràng Xá
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => { setOrderLookupOpen(true); if (lookupQuery.trim()) { setLookupSearched(true); fetchOrders(false); } }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-[#DCFCE7] text-[#14532D] border border-emerald-300 cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] shadow-2xs"
+            title="Tra cứu đơn hàng nhanh"
+          >
+            <Icon name="Search" className="w-3.5 h-3.5 text-[#16A34A]" />
+            <span>Tra đơn</span>
+          </button>
+        </header>
+
+        {/* DESKTOP ADMIN BAR & HEADER (>= 768px) — PRESERVED */}
+        <div className="hidden md:block">
         {isAdmin && (
           <div className="bg-[#14532D] text-white border-b-2 border-[#D4A853] px-3 sm:px-6 py-2.5 shadow-md">
             <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -3721,7 +3776,7 @@ function App() {
             </div>
           </div>
 
-          <div className="xl:hidden border-t border-emerald-200 px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
+          <div className="hidden md:flex xl:hidden border-t border-emerald-200 px-2.5 py-2 flex-wrap items-center justify-center gap-1.5">
             {NAV_ITEMS.map(([id, label]) => (
               <button
                 key={id}
@@ -3734,8 +3789,709 @@ function App() {
             ))}
           </div>
         </header>
+        </div>
       </div>
 
+      {/* ================= MOBILE APP EXPERIENCE (< 768px) ================= */}
+      {isMobile ? (
+        <div className="md:hidden min-h-[calc(100vh-3.5rem)] pb-20">
+          <div className="px-3.5 pt-3 pb-4 space-y-5">
+            {/* TAB 1: TRANG CHỦ */}
+            {activeMobileTab === 'home' && (
+              <div className="space-y-5">
+                <section
+                  className="relative overflow-hidden rounded-2xl border border-emerald-300/80 p-4 shadow-sm"
+                  style={{ background: 'linear-gradient(155deg, #ECFDF5 0%, #DCFCE7 48%, #BBF7D0 100%)' }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-14 h-14 rounded-full bg-white p-1 border-2 border-[#D4A853] shadow-sm shrink-0 overflow-hidden flex items-center justify-center">
+                      {brandLogo ? <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá" className="w-full h-full object-contain block" /> : <DefaultLogoSvg />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold tracking-wider uppercase text-[#15803D]">
+                        Gieo Giá Trị Vàng · Thái Nguyên
+                      </p>
+                      <h1 className="font-display text-xl font-extrabold text-[#14532D] leading-tight mt-0.5">
+                        Hạt Lành Tràng Xá
+                      </h1>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-[13.5px] text-[#1E3A24] leading-relaxed">
+                    Đặc sản nông sản sạch Tràng Xá — lạc đỏ quê, vừng vàng, đỗ đen xanh lòng, mắc ca rang thủ công mỗi mẻ, truy xuất nguồn gốc QR minh bạch.
+                  </p>
+                  <div className="mt-4 flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => switchMobileTab('products')}
+                      className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#16A34A] active:scale-[0.98] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-transform cursor-pointer"
+                    >
+                      <Icon name="ShoppingBag" className="w-4 h-4" />
+                      <span>Đặt hàng nhanh</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMobilePassportOpen(true)}
+                      className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white/95 text-[#14532D] border border-emerald-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <Icon name="QrCode" className="w-4 h-4 text-[#16A34A]" />
+                      <span>Passport QR</span>
+                    </button>
+                  </div>
+                </section>
+
+                {/* Vùng nguyên liệu nổi bật (vuốt ngang) */}
+                <section className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-[#14532D]">Vùng nguyên liệu Tràng Xá</h2>
+                      <p className="text-xs text-[#526355]">Vuốt ngang xem câu chuyện từng loại hạt quê</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => switchMobileTab('journey')}
+                      className="text-xs font-bold text-[#16A34A] inline-flex items-center gap-0.5 shrink-0 cursor-pointer min-h-[36px] px-1"
+                    >
+                      <span>Hành trình</span>
+                      <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1.5 -mx-3.5 px-3.5 no-scrollbar">
+                    {seedStories.map((story) => (
+                      <button
+                        key={story.id}
+                        type="button"
+                        onClick={() => setMobileStoryModal(story)}
+                        className="w-[74vw] max-w-[265px] shrink-0 snap-start text-left bg-white/95 rounded-2xl border border-emerald-200/90 overflow-hidden shadow-xs active:scale-[0.98] transition-transform cursor-pointer"
+                      >
+                        <div className="h-[138px] overflow-hidden bg-[#F7F4EA]">
+                          <SeedStoryIllustration seedName={story.seedName} tag={story.tag} />
+                        </div>
+                        <div className="p-3 space-y-1">
+                          <p className="text-[11px] font-semibold text-[#16A34A] truncate">{story.tag}</p>
+                          <h3 className="font-display text-[15px] font-bold text-[#14532D] line-clamp-1">{story.seedName}</h3>
+                          <p className="text-xs text-[#526355] line-clamp-2 leading-relaxed">{story.title}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Đặc sản nổi bật */}
+                <section className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-lg font-bold text-[#14532D]">Đặc sản nổi bật</h2>
+                    <button
+                      type="button"
+                      onClick={() => switchMobileTab('products')}
+                      className="text-xs font-bold text-[#16A34A] inline-flex items-center gap-0.5 cursor-pointer min-h-[36px] px-1"
+                    >
+                      <span>Xem tất cả</span>
+                      <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {products.filter((p) => p.isActive !== false).slice(0, 4).map((p) => (
+                      <div key={p.id} className="bg-white/95 rounded-2xl border border-emerald-200/90 overflow-hidden flex flex-col justify-between shadow-xs">
+                        <button type="button" onClick={() => handleQuickOrder(p)} className="text-left cursor-pointer">
+                          <div className="aspect-[4/3] bg-[#F7F4EA] overflow-hidden">
+                            {p.imageUrl ? (
+                              <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[11px] font-bold text-emerald-700">Hạt Lành</div>
+                            )}
+                          </div>
+                          <div className="p-2.5 space-y-1">
+                            <h3 className="text-[13px] font-bold text-[#14532D] line-clamp-2 leading-snug min-h-[36px]">{p.name}</h3>
+                            <p className="font-mono tabular-nums text-sm font-extrabold text-[#16A34A]">{formatVND(p.price)}</p>
+                          </div>
+                        </button>
+                        <div className="px-2.5 pb-2.5">
+                          <button type="button" onClick={() => handleQuickOrder(p)} className="w-full min-h-[36px] py-1.5 rounded-xl bg-[#16A34A] active:bg-[#15803D] text-white text-xs font-bold cursor-pointer">
+                            Đặt ngay
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Cam kết 3 Không */}
+                <section className="bg-white/90 rounded-2xl border border-emerald-200/80 p-3.5">
+                  <div className="grid grid-cols-3 gap-2 text-center divide-x divide-emerald-100">
+                    <div className="px-1">
+                      <p className="text-xs font-extrabold text-[#14532D]">100% Sạch</p>
+                      <p className="text-[11px] text-[#526355] mt-0.5">Hạt quê Tràng Xá</p>
+                    </div>
+                    <div className="px-1">
+                      <p className="text-xs font-extrabold text-[#14532D]">3 Không</p>
+                      <p className="text-[11px] text-[#526355] mt-0.5">Không bảo quản</p>
+                    </div>
+                    <div className="px-1">
+                      <p className="text-xs font-extrabold text-[#14532D]">Tem QR</p>
+                      <p className="text-[11px] text-[#526355] mt-0.5">Truy xuất rõ mẻ</p>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* TAB 2: SẢN PHẨM (2 CỘT + BOTTOM SHEET) */}
+            {activeMobileTab === 'products' && (
+              <div className="space-y-3.5">
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <h1 className="font-display text-xl font-extrabold text-[#14532D]">Gian Hàng Hạt Lành</h1>
+                    <p className="text-xs text-[#526355] mt-0.5">Chạm sản phẩm để đặt hàng nhanh (COD)</p>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditProductModal({
+                          isNew: true,
+                          id: 'sp-' + Date.now(),
+                          sku: 'HL-' + String(Date.now()).slice(-4),
+                          name: 'Sữa Hạt Lạc Đỏ & Đậu Quê (Chai 500ml)',
+                          category: 'sua-hat',
+                          packaging: 'Chai 500ml',
+                          ingredients: 'Lạc đỏ Tràng Xá, đậu nành, mắc ca, vừng vàng, đường phèn tự nhiên.',
+                          description: 'Sữa hạt nấu thủ công từ hạt quê sạch Tràng Xá, thơm béo tự nhiên.',
+                          price: 45000,
+                          stock: 20,
+                          inStock: true,
+                          isActive: true,
+                          imageUrl: (products[0] && products[0].imageUrl) || '',
+                          latestBatchCode: 'TX-SH-051226',
+                          latestRoastDate: new Date().toISOString().slice(0, 10),
+                        })
+                      }
+                      className="px-3 py-2 rounded-xl bg-[#15803D] text-white text-xs font-bold shrink-0 cursor-pointer"
+                    >
+                      + Thêm SP
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-3.5 px-3.5 no-scrollbar">
+                  {['all', 'muoi-vung', 'keo-lac', 'bot-ngu-coc', 'sua-hat', 'combo'].map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setCatFilter(c)}
+                      className={'px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer ' + (catFilter === c ? 'bg-[#16A34A] text-white shadow-xs' : 'bg-white/95 text-[#14532D] border border-emerald-200')}
+                    >
+                      {CATEGORY_LABELS[c]}
+                    </button>
+                  ))}
+                </div>
+
+                {visibleProducts.length === 0 ? (
+                  <div className="py-12 text-center rounded-2xl bg-white/90 border border-emerald-200">
+                    <p className="text-sm text-[#526355]">Chưa có sản phẩm trong danh mục này.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    {visibleProducts.map((p) => (
+                      <article key={p.id} className="bg-white/95 rounded-2xl border border-emerald-200/90 overflow-hidden flex flex-col justify-between shadow-xs">
+                        <div>
+                          <div onClick={() => handleQuickOrder(p)} className="aspect-[4/3] bg-[#F7F4EA] overflow-hidden cursor-pointer relative">
+                            {p.imageUrl ? (
+                              <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-xs text-emerald-700 font-bold">Hạt Lành</div>
+                            )}
+                          </div>
+                          <div className="p-2.5 space-y-1">
+                            <p className="text-[11px] text-[#526355] truncate">{p.packaging} · Còn {p.stock}</p>
+                            <h3 onClick={() => handleQuickOrder(p)} className="text-[13px] font-bold text-[#14532D] leading-snug line-clamp-2 min-h-[36px] cursor-pointer">
+                              {p.name}
+                            </h3>
+                            <p className="font-mono tabular-nums text-[15px] font-extrabold text-[#16A34A] pt-0.5">
+                              {formatVND(p.price)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="px-2.5 pb-2.5 pt-1 space-y-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleQuickOrder(p)}
+                              className="flex-1 min-h-[38px] py-2 px-2 rounded-xl bg-[#16A34A] active:bg-[#15803D] text-white text-xs font-bold cursor-pointer"
+                            >
+                              Đặt ngay
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActiveProduct(p)}
+                              aria-label={'Xem chi tiết ' + p.name}
+                              className="w-[38px] h-[38px] rounded-xl border border-emerald-200 bg-[#F8FAF4] text-[#14532D] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                            >
+                              <Icon name="BookOpen" className="w-4 h-4" />
+                            </button>
+                          </div>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setEditProductModal({ ...p, isNew: false })}
+                              className="w-full py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold cursor-pointer"
+                            >
+                              Sửa SP (Admin)
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: HÀNH TRÌNH (VUỐT NGANG + TAB CON + POPUP CHI TIẾT) */}
+            {activeMobileTab === 'journey' && (
+              <div className="space-y-5">
+                <div>
+                  <h1 className="font-display text-xl font-extrabold text-[#14532D]">Hành Trình Hạt Lành</h1>
+                  <p className="text-xs text-[#526355] mt-0.5">Vuốt ngang từng mục và chạm vào thẻ để xem chi tiết</p>
+                </div>
+
+                <div className="flex items-center gap-1 p-1 bg-white/95 rounded-xl border border-emerald-200 overflow-x-auto no-scrollbar">
+                  {[
+                    ['all', 'Tất cả'],
+                    ['steps', '8 Bước'],
+                    ['videos', 'Video thực tế'],
+                    ['members', 'Người gieo hạt'],
+                  ].map(([subId, subLabel]) => (
+                    <button
+                      key={subId}
+                      type="button"
+                      onClick={() => setMobileJourneySubTab(subId)}
+                      className={'flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer ' + (mobileJourneySubTab === subId ? 'bg-[#16A34A] text-white shadow-xs' : 'text-[#14532D]')}
+                    >
+                      {subLabel}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 3A: 8 bước khởi nghiệp */}
+                {(mobileJourneySubTab === 'all' || mobileJourneySubTab === 'steps') && (
+                  <section className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-display text-base font-bold text-[#14532D]">Hành trình khởi nghiệp ({startupJourney.length} bước)</h2>
+                      <span className="text-[11px] font-medium text-[#526355]">Vuốt ngang →</span>
+                    </div>
+                    <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1.5 -mx-3.5 px-3.5 no-scrollbar">
+                      {startupJourney.map((item) => (
+                        <button
+                          key={item.step + '-' + item.title}
+                          type="button"
+                          onClick={() => setMobileStepModal(item)}
+                          className="w-[74vw] max-w-[265px] shrink-0 snap-start text-left bg-white/95 rounded-2xl border border-[#EAE5D9] p-4 shadow-xs active:scale-[0.98] transition-transform cursor-pointer flex flex-col justify-between gap-3"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="w-8 h-8 rounded-lg bg-[#D4A853] text-[#1A3321] font-mono tabular-nums font-extrabold text-sm inline-flex items-center justify-center">
+                                {String(item.step).padStart(2, '0')}
+                              </span>
+                              <span className="text-[11px] font-semibold text-[#16A34A]">
+                                Bước {item.step}/{startupJourney.length}
+                              </span>
+                            </div>
+                            <h3 className="font-display text-[15px] font-bold text-[#1A3321] leading-snug">{item.title}</h3>
+                            <p className="text-xs text-[#4A5550] line-clamp-3 leading-relaxed">{item.description}</p>
+                          </div>
+                          <span className="text-xs font-bold text-[#16A34A]">Xem chi tiết →</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* 3B: Video khảo sát vườn mắc ca & quy trình thực tế */}
+                {(mobileJourneySubTab === 'all' || mobileJourneySubTab === 'videos') && (
+                  <section className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-display text-base font-bold text-[#14532D]">Video khảo sát &amp; thực tế</h2>
+                      <span className="text-[11px] font-medium text-[#526355]">{videos.length} video</span>
+                    </div>
+                    <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1.5 -mx-3.5 px-3.5 no-scrollbar">
+                      {videos.map((vid) => {
+                        const thumbSrc = resolveVideoThumbnailStandalone(vid);
+                        const descText = vid.description || vid.caption || '';
+                        return (
+                          <button
+                            key={vid.id}
+                            type="button"
+                            onClick={() => setPlayingVideo(vid)}
+                            className="w-[80vw] max-w-[300px] shrink-0 snap-start text-left bg-white/95 rounded-2xl border border-emerald-200/90 overflow-hidden shadow-xs active:scale-[0.98] transition-transform cursor-pointer"
+                          >
+                            <div className="relative h-40 w-full bg-[#165B33] overflow-hidden">
+                              {thumbSrc && (
+                                <img src={thumbSrc} alt={vid.title || 'Video dự án'} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                              )}
+                              <div className="absolute inset-0 bg-black/30 flex flex-col items-center justify-center">
+                                <div className="w-11 h-11 rounded-full border-2 border-[#EAB308] bg-black/30 flex items-center justify-center">
+                                  <svg className="w-4 h-4 text-[#EAB308] fill-current ml-0.5" viewBox="0 0 24 24">
+                                    <path d="M8 5v14l11-7z" />
+                                  </svg>
+                                </div>
+                                <span className="text-white text-xs font-semibold mt-1.5 drop-shadow">Bấm để phát video</span>
+                              </div>
+                            </div>
+                            <div className="p-3 space-y-1">
+                              <h3 className="text-sm font-bold text-[#165B33] line-clamp-2 leading-snug">{vid.title}</h3>
+                              {descText && <p className="text-xs text-[#4B5B4D] line-clamp-2 leading-relaxed">{descText}</p>}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {/* 3C: Hồ sơ Người gieo hạt */}
+                {(mobileJourneySubTab === 'all' || mobileJourneySubTab === 'members') && (
+                  <section className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-display text-base font-bold text-[#14532D]">Hồ sơ Người gieo hạt</h2>
+                      <span className="text-[11px] font-medium text-[#526355]">{members.length} thành viên</span>
+                    </div>
+                    <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1.5 -mx-3.5 px-3.5 no-scrollbar">
+                      {members.map((person) => (
+                        <button
+                          key={person.id}
+                          type="button"
+                          onClick={() => setSelectedPerson(person)}
+                          className="w-[62vw] max-w-[220px] shrink-0 snap-start text-left bg-white/95 rounded-2xl border border-[#EAE5D9] overflow-hidden shadow-xs active:scale-[0.98] transition-transform cursor-pointer"
+                        >
+                          <div className="w-full h-44 bg-[#F5F2EB] overflow-hidden flex items-center justify-center">
+                            {person.photoUrl ? (
+                              <img src={person.photoUrl} alt={person.name} className="w-full h-full object-cover object-top" />
+                            ) : (
+                              <div className="text-center text-[#1E5631]/65 px-3">
+                                <Icon name="Users" className="w-9 h-9 mx-auto mb-1" />
+                                <p className="text-xs font-bold line-clamp-1">{person.name}</p>
+                              </div>
+                            )}
+                          </div>
+                          <div className="p-3 space-y-1">
+                            <p className="text-[11px] font-semibold text-[#9A6B16] truncate">{person.badge || person.group}</p>
+                            <h3 className="font-display text-sm font-extrabold text-[#1A3321] line-clamp-1">{person.name}</h3>
+                            <p className="text-xs text-[#4A5550] line-clamp-2 leading-snug">{person.role}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+
+            {/* TAB 4: ĐƠN & LIÊN HỆ */}
+            {activeMobileTab === 'contact' && (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="font-display text-xl font-extrabold text-[#14532D]">Đơn Hàng &amp; Liên Hệ</h1>
+                  <p className="text-xs text-[#526355] mt-0.5">Tra cứu đơn trực tuyến, kết nối nhanh &amp; quản trị dự án</p>
+                </div>
+
+                {/* Tra cứu đơn hàng Online */}
+                <section className="bg-white/95 rounded-2xl border border-emerald-200/90 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-extrabold text-[#14532D]">Tra cứu đơn hàng online</h2>
+                    <button
+                      type="button"
+                      onClick={() => { setOrderLookupOpen(true); fetchOrders(false); }}
+                      className="text-xs font-bold text-[#16A34A] cursor-pointer"
+                    >
+                      Mở đầy đủ →
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={mobileOrderSearch}
+                      onChange={(e) => setMobileOrderSearch(e.target.value)}
+                      placeholder="Nhập SĐT hoặc Mã đơn..."
+                      className="flex-1 px-3.5 py-2.5 text-sm bg-[#F8FAF4] border border-emerald-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#16A34A]/30 min-h-[44px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (mobileOrderSearch.trim()) setLookupQuery(mobileOrderSearch.trim());
+                        setLookupSearched(true);
+                        setOrderLookupOpen(true);
+                        fetchOrders(false);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-[#16A34A] text-white text-xs font-bold whitespace-nowrap min-h-[44px] cursor-pointer"
+                    >
+                      Tra cứu
+                    </button>
+                  </div>
+
+                  {mobileOrderSearch.trim().length > 0 && (() => {
+                    const q = mobileOrderSearch.trim().toLowerCase();
+                    const digits = q.replace(/[^0-9]/g, '');
+                    const hits = orders.filter((o) => {
+                      const ph = String(o.customer_phone || o.customerPhone || '').replace(/[^0-9]/g, '');
+                      const cd = String(o.order_code || o.orderCode || '').toLowerCase();
+                      const nm = String(o.customer_name || o.customerName || '').toLowerCase();
+                      return (digits.length >= 4 && ph.includes(digits)) || cd.includes(q) || nm.includes(q);
+                    }).slice(0, 5);
+                    if (hits.length === 0) {
+                      return <p className="text-xs text-[#526355] text-center py-2">Không tìm thấy đơn khớp. Bấm &ldquo;Tra cứu&rdquo; để kiểm tra toàn bộ.</p>;
+                    }
+                    return (
+                      <div className="space-y-2 pt-1">
+                        {hits.map((ord) => (
+                          <button
+                            key={ord.id}
+                            type="button"
+                            onClick={() => {
+                              setLookupQuery(String(ord.order_code || ord.customer_phone || mobileOrderSearch));
+                              setLookupSearched(true);
+                              setOrderLookupOpen(true);
+                            }}
+                            className="w-full text-left p-3 rounded-xl bg-[#F8FAF4] border border-emerald-200/80 space-y-1 cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-xs font-extrabold text-[#14532D]">#{ord.order_code || ord.orderCode}</span>
+                              <span className="text-[11px] font-bold text-[#15803D]">{canonicalizeRealtimeStatusStandalone(ord.status)}</span>
+                            </div>
+                            <p className="text-xs text-[#4B5B4D] truncate">{ord.customer_name || ord.customerName} · {ord.customer_phone || ord.customerPhone}</p>
+                            <div className="flex items-center justify-between text-xs pt-0.5">
+                              <span className="text-[#526355]">{ord.tracking_code ? ('VTP: ' + ord.tracking_code) : 'Đang cập nhật vận đơn'}</span>
+                              <span className="font-mono tabular-nums font-extrabold text-[#16A34A]">{formatVND(ord.total_amount || ord.totalAmount || 0)}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </section>
+
+                {/* Hotline + Facebook + Zalo */}
+                <section className="bg-white/95 rounded-2xl border border-emerald-200/90 p-4 space-y-3 shadow-xs">
+                  <h2 className="text-sm font-extrabold text-[#14532D]">Liên hệ trực tiếp Hạt Lành Tràng Xá</h2>
+                  <a
+                    href={'tel:' + String(phoneDisplay || '0817822301').replace(/[^0-9]/g, '')}
+                    className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#14532D] active:bg-[#0F3D21] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-xs"
+                  >
+                    <Icon name="Phone" className="w-4 h-4 text-[#FEF08A]" />
+                    <span>Gọi nhanh Hotline: {phoneDisplay}</span>
+                  </a>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <a
+                      href="https://www.facebook.com/share/1R2xTq4BQM/?mibextid=wwXIfr"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#1877F2] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs"
+                    >
+                      <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
+                        <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                      </svg>
+                      <span>Facebook</span>
+                    </a>
+                    <a
+                      href={'https://zalo.me/' + String(phoneDisplay || '0817822301').replace(/[^0-9]/g, '')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#0068FF] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+                    >
+                      <span className="font-black text-xs tracking-tight">Zalo</span>
+                      <span>Chat ngay</span>
+                    </a>
+                  </div>
+                  <div className="pt-2 border-t border-emerald-100 space-y-1.5 text-xs text-[#4B5B4D]">
+                    <p><a href="mailto:hatlanhtrangxa@gmail.com" className="hover:text-[#14532D] font-medium">hatlanhtrangxa@gmail.com</a></p>
+                    <p>Xã Tràng Xá, tỉnh Thái Nguyên · Trường THCS Tràng Xá – Phân hiệu Đông Bo</p>
+                  </div>
+                </section>
+
+                {/* Khu vực Quản trị viên (?edit=1) */}
+                <section className="bg-white/95 rounded-2xl border border-emerald-200/90 p-4 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-extrabold text-[#14532D]">Khu vực Quản trị viên</h2>
+                    <span className="font-mono text-[11px] text-[#526355]">?edit=1</span>
+                  </div>
+                  {isAdmin ? (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setOrdersModalOpen(true)}
+                        className="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[#14532D] text-white text-xs font-bold cursor-pointer"
+                      >
+                        📦 Quản lý Đơn hàng ({pendingOrdersCount} chờ xác nhận)
+                      </button>
+                      <div className="grid grid-cols-3 gap-2">
+                        <button type="button" onClick={() => setSupabaseModalOpen(true)} className="min-h-[40px] px-2 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[#14532D] text-xs font-bold cursor-pointer">
+                          Supabase
+                        </button>
+                        <button type="button" onClick={handleDownloadLatestHtml} className="min-h-[40px] px-2 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold cursor-pointer">
+                          Tải HTML
+                        </button>
+                        <button type="button" onClick={handleLogout} className="min-h-[40px] px-2 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer">
+                          Thoát
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setLoginOpen(true)}
+                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-emerald-300 text-[#14532D] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Icon name="ShieldCheck" className="w-4 h-4 text-[#16A34A]" />
+                      <span>Đăng nhập Quản trị viên (?edit=1)</span>
+                    </button>
+                  )}
+                </section>
+
+                {/* Lượt truy cập & Bản quyền */}
+                <div className="rounded-2xl bg-[#182B1E] text-[#F5F2EB] p-4 flex flex-col items-center gap-2.5 text-center">
+                  <div className="visitor-counter" aria-live="polite">
+                    <span className="pulse-dot" aria-hidden="true" />
+                    <span>Lượt truy cập:</span>
+                    <strong id="visit-count-mobile">{visitCount !== null ? visitCount.toLocaleString('vi-VN') : 'Đang tải...'}</strong>
+                  </div>
+                  <p className="text-[11px] text-[#9AA89F]">© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* FIXED BOTTOM NAVIGATION BAR (MOBILE ONLY) */}
+          <nav
+            aria-label="Điều hướng chính trên di động"
+            className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-emerald-200/90 shadow-[0_-4px_18px_rgba(20,83,45,0.08)]"
+          >
+            <div className="grid grid-cols-4 h-16">
+              {[
+                ['home', 'Trang chủ', 'Home'],
+                ['products', 'Sản phẩm', 'ShoppingBag'],
+                ['journey', 'Hành trình', 'Sprout'],
+                ['contact', 'Đơn & Liên hệ', 'ClipboardList'],
+              ].map(([tabId, tabLabel, iconName]) => {
+                const isAct = activeMobileTab === tabId;
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    onClick={() => switchMobileTab(tabId)}
+                    className={'relative flex flex-col items-center justify-center min-h-[48px] transition-colors cursor-pointer ' + (isAct ? 'text-[#16A34A]' : 'text-[#526355]')}
+                  >
+                    {isAct && <span className="absolute top-0 w-9 h-[3px] rounded-b-full bg-[#16A34A]" aria-hidden="true" />}
+                    <span className="relative">
+                      <Icon name={iconName} className="w-[22px] h-[22px]" />
+                      {tabId === 'products' && cartCount > 0 && (
+                        <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#16A34A] text-white text-[10px] font-mono font-bold flex items-center justify-center">
+                          {cartCount}
+                        </span>
+                      )}
+                    </span>
+                    <span className={'text-[10.5px] mt-1 leading-none whitespace-nowrap ' + (isAct ? 'font-bold text-[#14532D]' : 'font-medium')}>
+                      {tabLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* MOBILE STORY DETAIL SHEET */}
+          {mobileStoryModal && (
+            <div onClick={() => setMobileStoryModal(null)} className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center">
+              <div onClick={(e) => e.stopPropagation()} className="hltx-sheet-up w-full max-h-[85vh] bg-white rounded-t-3xl overflow-hidden flex flex-col">
+                <div className="pt-2.5 pb-1 flex justify-center"><span className="w-10 h-1.5 rounded-full bg-slate-300" /></div>
+                <div className="px-4 py-2 flex items-center justify-between border-b border-emerald-100">
+                  <h3 className="font-display text-base font-bold text-[#14532D] truncate">{mobileStoryModal.seedName}</h3>
+                  <button type="button" onClick={() => setMobileStoryModal(null)} className="w-9 h-9 rounded-full bg-emerald-50 text-[#14532D] flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+                <div className="overflow-y-auto p-4 space-y-3">
+                  <div className="h-[180px] rounded-2xl overflow-hidden">
+                    <SeedStoryIllustration seedName={mobileStoryModal.seedName} tag={mobileStoryModal.tag} />
+                  </div>
+                  <p className="text-xs font-bold text-[#16A34A]">{mobileStoryModal.tag}</p>
+                  <h4 className="font-display text-lg font-bold text-[#14532D]">{mobileStoryModal.title}</h4>
+                  <p className="text-sm text-[#1E3A24] leading-relaxed">{mobileStoryModal.legendOrigin}</p>
+                  <p className="text-xs text-[#4B5B4D] bg-[#F0FDF4] p-3 rounded-xl leading-relaxed">
+                    <strong>Hương vị Tràng Xá:</strong> {mobileStoryModal.meaning}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatFilter(mobileStoryModal.linkedCategory || 'all');
+                      setMobileStoryModal(null);
+                      switchMobileTab('products');
+                    }}
+                    className="w-full min-h-[46px] rounded-xl bg-[#16A34A] text-white text-sm font-bold cursor-pointer"
+                  >
+                    Xem sản phẩm từ {mobileStoryModal.seedName}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MOBILE JOURNEY STEP DETAIL SHEET */}
+          {mobileStepModal && (
+            <div onClick={() => setMobileStepModal(null)} className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center">
+              <div onClick={(e) => e.stopPropagation()} className="hltx-sheet-up w-full max-h-[80vh] bg-white rounded-t-3xl overflow-hidden flex flex-col">
+                <div className="pt-2.5 pb-1 flex justify-center"><span className="w-10 h-1.5 rounded-full bg-slate-300" /></div>
+                <div className="px-4 py-2.5 flex items-center justify-between border-b border-[#EAE5D9]">
+                  <span className="text-xs font-extrabold text-[#9A6B16]">Bước {String(mobileStepModal.step).padStart(2, '0')} · Hành trình khởi nghiệp</span>
+                  <button type="button" onClick={() => setMobileStepModal(null)} className="w-9 h-9 rounded-full bg-stone-100 text-[#1A3321] flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+                <div className="p-5 space-y-3 overflow-y-auto">
+                  <h3 className="font-display text-xl font-extrabold text-[#1A3321]">{mobileStepModal.title}</h3>
+                  <p className="text-sm text-[#4A5550] leading-relaxed">{mobileStepModal.description}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MOBILE PASSPORT QR SHEET */}
+          {mobilePassportOpen && (
+            <div onClick={() => setMobilePassportOpen(false)} className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center">
+              <div onClick={(e) => e.stopPropagation()} className="hltx-sheet-up w-full max-h-[85vh] bg-white rounded-t-3xl overflow-hidden flex flex-col">
+                <div className="pt-2.5 pb-1 flex justify-center"><span className="w-10 h-1.5 rounded-full bg-slate-300" /></div>
+                <div className="px-4 py-2.5 border-b border-emerald-100 flex items-center justify-between">
+                  <h3 className="font-display text-base font-bold text-[#14532D]">Hạt Passport · Truy xuất QR</h3>
+                  <button type="button" onClick={() => setMobilePassportOpen(false)} className="w-9 h-9 rounded-full bg-emerald-50 text-[#14532D] flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+                <div className="p-4 space-y-4 overflow-y-auto">
+                  {activePassport ? (
+                    <div className="p-4 rounded-2xl bg-[#FFFDF7] border border-emerald-200 space-y-3">
+                      <div className="flex items-center gap-3.5">
+                        <img
+                          src={getQrImgUrl('HATLANHTRANGXA:' + activePassport.batchCode, 120)}
+                          alt={'QR ' + activePassport.batchCode}
+                          className="w-20 h-20 object-contain shrink-0 rounded-xl border border-emerald-200 bg-white p-1"
+                        />
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-xs font-bold text-[#16A34A]">Mẻ rang xác thực mới nhất</p>
+                          <h4 className="font-display text-base font-bold text-[#14532D] leading-snug">{activePassport.productName}</h4>
+                          <p className="font-mono text-xs font-bold text-[#1E3A24]">{activePassport.batchCode} · {formatDateVN(activePassport.roastedDate)}</p>
+                        </div>
+                      </div>
+                      <p className="text-xs text-[#4B5B4D] leading-relaxed">{activePassport.originNote}</p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-[#526355] text-center py-4">Mỗi hũ sản phẩm đều có tem QR truy xuất mẻ rang tại Tràng Xá.</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => { setMobilePassportOpen(false); switchMobileTab('products'); }}
+                    className="w-full min-h-[46px] rounded-xl bg-[#16A34A] text-white text-sm font-bold cursor-pointer"
+                  >
+                    Xem gian hàng sản phẩm
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
       <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-14 space-y-9 sm:space-y-10">
         {/* SECTION 1: BANNER 6D ĐỒI NÚI HẠT LÀNH TRÀNG XÁ */}
         <section
@@ -5918,6 +6674,8 @@ function App() {
           </div>
         </div>
       </footer>
+      </>
+      )}
 
       {/* MODAL CHI TIẾT NGƯỜI GIEO HẠT (2 CỘT) */}
       {selectedPerson && (
@@ -6038,11 +6796,14 @@ function App() {
         </div>
       )}
 
-      {/* BẢNG ĐẶT HÀNG NHANH 1 CHẠM (CENTERED CHECKOUT MODAL) */}
+      {/* BẢNG ĐẶT HÀNG NHANH 1 CHẠM (MOBILE BOTTOM SHEET / DESKTOP CENTERED MODAL) */}
       {cartOpen && (
-        <div onClick={handleCloseCheckoutModal} className="fixed inset-0 z-50 bg-[#142818]/60 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-4">
-          <div onClick={(e) => e.stopPropagation()} className="bg-[#FFFDF7] w-full max-w-2xl max-h-[92vh] rounded-2xl sm:rounded-3xl border border-emerald-300 shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-4 sm:px-6 py-3.5 bg-[#F0FDF4] border-b border-emerald-200 flex items-center justify-between gap-3 shrink-0">
+        <div onClick={handleCloseCheckoutModal} className="fixed inset-0 z-50 bg-[#142818]/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div onClick={(e) => e.stopPropagation()} className="hltx-sheet-up bg-[#FFFDF7] w-full max-w-2xl max-h-[90vh] sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl border-t sm:border border-emerald-300 shadow-2xl flex flex-col overflow-hidden">
+            <div className="sm:hidden bg-[#F0FDF4] pt-2.5 pb-1 flex justify-center shrink-0">
+              <span className="w-10 h-1.5 rounded-full bg-emerald-900/20" aria-hidden="true" />
+            </div>
+            <div className="px-4 sm:px-6 py-3 sm:py-3.5 bg-[#F0FDF4] border-b border-emerald-200 flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <h3 className="font-display text-base sm:text-lg font-bold text-[#14532D] truncate">
                   {confirmedOrderSlip ? 'Phiếu Xác Nhận Đặt Hàng' : 'Đặt Hàng Nhanh — Hạt Lành Tràng Xá'}
@@ -6884,7 +7645,7 @@ function App() {
 
       {/* TOAST THÔNG BÁO */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#14532D] text-white px-4 py-3 rounded-xl shadow-xl border border-[#22C55E] text-xs font-bold max-w-sm">
+        <div className="fixed bottom-20 md:bottom-5 right-3 sm:right-5 left-3 sm:left-auto z-50 bg-[#14532D] text-white px-4 py-3 rounded-xl shadow-xl border border-[#22C55E] text-xs font-bold max-w-sm ml-auto">
           {toast}
         </div>
       )}
@@ -7151,6 +7912,20 @@ export async function exportStandaloneHtml({
       0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
       70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
       100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    @keyframes hltx-sheet-up {
+      from { opacity: 0.5; transform: translateY(28px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hltx-sheet-up {
+      animation: hltx-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
     }
   </style>
 </head>

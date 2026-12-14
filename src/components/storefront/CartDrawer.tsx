@@ -153,16 +153,21 @@ export function CartDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#142818]/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#142818]/60 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Đặt hàng nhanh Hạt Lành Tràng Xá"
     >
       <div className="absolute inset-0" onClick={handleClose} aria-hidden="true" />
 
-      <div className="relative z-10 w-full max-w-2xl max-h-[92vh] bg-[#FFFDF7] rounded-2xl sm:rounded-3xl flex flex-col border border-[#2E7D32]/20 shadow-2xl overflow-hidden">
+      <div className="hltx-sheet-up relative z-10 w-full max-w-2xl max-h-[90vh] sm:max-h-[92vh] bg-[#FFFDF7] rounded-t-3xl sm:rounded-3xl flex flex-col border-t sm:border border-[#2E7D32]/20 shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom)]">
+        {/* Mobile Bottom-Sheet Drag Handle */}
+        <div className="sm:hidden bg-[#F0FDF4] pt-2.5 pb-1 flex justify-center shrink-0">
+          <span className="w-10 h-1.5 rounded-full bg-emerald-900/20" aria-hidden="true" />
+        </div>
+
         {/* Modal Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#F0FDF4] border-b border-emerald-200/90 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 bg-[#F0FDF4] border-b border-emerald-200/90 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-[#16A34A] text-white inline-flex items-center justify-center shrink-0 shadow-xs">
               {confirmedOrder ? (
