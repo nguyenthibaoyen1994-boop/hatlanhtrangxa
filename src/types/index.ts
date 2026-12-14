@@ -24,6 +24,9 @@ export interface Product {
   latestRoastDate: string; // YYYY-MM-DD
   farmerHousehold: string;
   priceSetByAdmin?: boolean; // Bảo lưu vĩnh viễn tên & giá bán do Admin đặt
+  rating?: number; // Điểm đánh giá sao (1.0 - 5.0, mặc định 5.0)
+  soldCount?: number; // Số lượng sản phẩm đã bán thực tế
+  sold_count?: number; // Alias đồng bộ từ Supabase
   recipe: RecipeItem[];
 }
 

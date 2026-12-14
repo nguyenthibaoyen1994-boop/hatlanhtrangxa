@@ -273,6 +273,45 @@ function Icon({ name, className = 'w-4 h-4' }) {
   return <span ref={ref} className="inline-flex items-center justify-center shrink-0" aria-hidden="true" />;
 }
 
+function GoldStarIcon({ className = 'w-3.5 h-3.5' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className + ' text-amber-400 fill-amber-400 shrink-0'} aria-hidden="true">
+      <path d="M12 2.25l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.14l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.25z" />
+    </svg>
+  );
+}
+
+function normalizeProductRatingStandalone(raw) {
+  if (raw === undefined || raw === null || raw === '') return 5.0;
+  const parsed = Number(String(raw).replace(',', '.').trim());
+  if (!Number.isFinite(parsed)) return 5.0;
+  const clamped = Math.min(5, Math.max(1, parsed));
+  return Math.round(clamped * 10) / 10;
+}
+
+function formatProductRatingStandalone(raw) {
+  return normalizeProductRatingStandalone(raw).toFixed(1);
+}
+
+function getProductSoldCountStandalone(p) {
+  if (!p) return 0;
+  const raw = p.soldCount !== undefined ? p.soldCount : p.sold_count;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return Math.round(parsed);
+}
+
+function getProductUnitLabelStandalone(packaging) {
+  const s = String(packaging || '').toLowerCase();
+  if (/hũ|\\bhu\\b/.test(s)) return 'hũ';
+  if (/gói|\\bgoi\\b/.test(s)) return 'gói';
+  if (/túi|\\btui\\b/.test(s)) return 'túi';
+  if (/chai/.test(s)) return 'chai';
+  if (/hộp|\\bhop\\b/.test(s)) return 'hộp';
+  if (/combo|\\bset\\b/.test(s)) return 'combo';
+  return 'sản phẩm';
+}
+
 const BAKED = (() => {
   try {
     const el = document.getElementById('hltx-baked-data');
@@ -2840,6 +2879,8 @@ function App() {
           price: String(Math.max(0, Number(p.price) || 0)),
           costPrice: String(Math.max(0, Number(p.costPrice) || 0)),
           stock: String(Math.max(0, Math.round(Number(p.stock) || 0))),
+          rating: formatProductRatingStandalone(p.rating),
+          soldCount: String(getProductSoldCountStandalone(p)),
         };
       });
       return next;
@@ -2897,15 +2938,22 @@ function App() {
       price: String(target.price || 0),
       costPrice: String(target.costPrice || 0),
       stock: String(target.stock || 0),
+      rating: formatProductRatingStandalone(target.rating),
+      soldCount: String(getProductSoldCountStandalone(target)),
     };
     const nextPrice = Math.max(0, Math.round(Number(String(draft.price || '').replace(/[^\\d]/g, '')) || 0));
     const nextCost = Math.max(0, Math.round(Number(String(draft.costPrice || '').replace(/[^\\d]/g, '')) || 0));
     const nextStock = Math.max(0, Math.round(Number(String(draft.stock || '').replace(/[^\\d]/g, '')) || 0));
+    const nextRating = normalizeProductRatingStandalone(draft.rating);
+    const nextSold = Math.max(0, Math.round(Number(String(draft.soldCount || '').replace(/[^\\d]/g, '')) || 0));
     const updatedProduct = {
       ...target,
       price: nextPrice,
       costPrice: nextCost,
       stock: nextStock,
+      rating: nextRating,
+      soldCount: nextSold,
+      sold_count: nextSold,
       inStock: nextStock > 0,
       priceSetByAdmin: true,
     };
@@ -2920,7 +2968,7 @@ function App() {
     setTimeout(() => setSavedQuickProductId((curr) => (curr === productId ? '' : curr)), 2400);
     showToast(
       (pricingOk || siteOk)
-        ? '✅ Đã lưu "' + updatedProduct.name + '" (' + nextPrice.toLocaleString('vi-VN') + ' đ) lên Supabase!'
+        ? '✅ Đã lưu "' + updatedProduct.name + '" (' + nextPrice.toLocaleString('vi-VN') + ' đ · ★' + nextRating.toFixed(1) + ' · Đã bán ' + nextSold + ') lên Supabase!'
         : 'Đã lưu cục bộ "' + updatedProduct.name + '" — chưa đồng bộ được Supabase.'
     );
   };
@@ -3569,6 +3617,75 @@ function App() {
     setTimeout(() => setCopiedTrackingId((curr) => (curr === orderId ? '' : curr)), 2200);
   };
 
+  // Cập nhật trạng thái đơn hàng & tự động cộng dồn lượt bán thực tế khi chuyển sang "Đã hoàn thành"
+  const handleChangeOrderStatusAndSyncSold = async (orderObj, nextRtStatus) => {
+    if (!orderObj || !orderObj.id) return;
+    const prevRaw = String(orderObj.status || '').trim().toLowerCase();
+    const wasDelivered =
+      prevRaw === 'delivered' ||
+      prevRaw === 'completed' ||
+      prevRaw === 'đã hoàn thành' ||
+      prevRaw === 'đã giao / đã nhận' ||
+      prevRaw === 'hoàn thành';
+    const nextCanon = canonicalizeRealtimeStatusStandalone(nextRtStatus);
+
+    await changeStatus(orderObj.id, nextCanon);
+
+    if (!wasDelivered && nextCanon === 'Đã hoàn thành') {
+      const normalizeNameKeyLocal = (v) =>
+        String(v || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\\u0300-\\u036f]/g, '')
+          .replace(/đ/g, 'd')
+          .replace(/[^a-z0-9]/g, '');
+      const qtyById = {};
+      const qtyByName = {};
+      if (Array.isArray(orderObj.items) && orderObj.items.length > 0) {
+        orderObj.items.forEach((it) => {
+          const q = Math.max(1, Math.round(Number(it.qty || it.quantity) || 1));
+          if (it.id || it.productId) {
+            const k = String(it.id || it.productId);
+            qtyById[k] = (qtyById[k] || 0) + q;
+          }
+          if (it.name || it.productName) {
+            const nk = normalizeNameKeyLocal(it.name || it.productName);
+            if (nk) qtyByName[nk] = (qtyByName[nk] || 0) + q;
+          }
+        });
+      } else if (orderObj.items_summary) {
+        String(orderObj.items_summary)
+          .split(/,\\s*(?![^()]*\\))|\\n|;/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .forEach((seg) => {
+            const m = seg.match(/^(.+?)\\s*[x×*]\\s*(\\d+)\\s*$/i);
+            const nm = (m ? m[1] : seg).trim();
+            const q = m ? Math.max(1, parseInt(m[2], 10) || 1) : 1;
+            const nk = normalizeNameKeyLocal(nm);
+            if (nk) qtyByName[nk] = (qtyByName[nk] || 0) + q;
+          });
+      }
+      let changed = false;
+      const nextProducts = products.map((p) => {
+        let delta = qtyById[String(p.id)] || 0;
+        if (delta === 0) {
+          const pk = normalizeNameKeyLocal(p.name);
+          if (pk && qtyByName[pk]) delta = qtyByName[pk];
+        }
+        if (delta <= 0) return p;
+        changed = true;
+        const nextSold = getProductSoldCountStandalone(p) + delta;
+        return { ...p, soldCount: nextSold, sold_count: nextSold };
+      });
+      if (changed) {
+        setProducts(nextProducts);
+        try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(nextProducts)); } catch (err) {}
+        await persistSiteContentToCloud({ products: nextProducts }, false);
+      }
+    }
+  };
+
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     if (!editProductModal) return;
@@ -3576,6 +3693,10 @@ function App() {
     item.price = Math.max(0, Number(item.price) || 0);
     item.costPrice = Math.max(0, Number(item.costPrice) || 0);
     item.stock = Math.max(0, Math.round(Number(item.stock) || 0));
+    item.rating = normalizeProductRatingStandalone(item.rating);
+    const cleanSold = Math.max(0, Math.round(Number(item.soldCount !== undefined ? item.soldCount : item.sold_count) || 0));
+    item.soldCount = cleanSold;
+    item.sold_count = cleanSold;
     const next = isNew ? [...products, item] : products.map((p) => (p.id === item.id ? item : p));
     setProducts(next);
     setEditProductModal(null);
@@ -4452,15 +4573,21 @@ function App() {
                 price: String(item.price || 0),
                 costPrice: String(item.costPrice || 0),
                 stock: String(item.stock || 0),
+                rating: formatProductRatingStandalone(item.rating),
+                soldCount: String(getProductSoldCountStandalone(item)),
               };
               const pNum = Math.max(0, Number(String(draft.price || '').replace(/[^\\d]/g, '')) || 0);
               const cNum = Math.max(0, Number(String(draft.costPrice || '').replace(/[^\\d]/g, '')) || 0);
               const sNum = Math.max(0, Math.round(Number(String(draft.stock || '').replace(/[^\\d]/g, '')) || 0));
+              const rNum = normalizeProductRatingStandalone(draft.rating);
+              const soldNum = Math.max(0, Math.round(Number(String(draft.soldCount || '').replace(/[^\\d]/g, '')) || 0));
               const unitProfit = pNum - cNum;
               const isDirty =
                 pNum !== Math.max(0, Number(item.price) || 0) ||
                 cNum !== Math.max(0, Number(item.costPrice) || 0) ||
-                sNum !== Math.max(0, Math.round(Number(item.stock) || 0));
+                sNum !== Math.max(0, Math.round(Number(item.stock) || 0)) ||
+                rNum !== normalizeProductRatingStandalone(item.rating) ||
+                soldNum !== getProductSoldCountStandalone(item);
               const isSavingThis = savingQuickProductId === item.id;
               const isSavedThis = savedQuickProductId === item.id;
 
@@ -4471,7 +4598,7 @@ function App() {
                   className={'rounded-xl border p-3 transition-colors ' + (isDirty ? 'border-emerald-400 bg-emerald-50/40' : 'border-stone-200 bg-stone-50/50')}
                 >
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-end">
-                    <div className="lg:col-span-4 min-w-0">
+                    <div className="lg:col-span-3 min-w-0">
                       <div className="font-bold text-sm text-stone-900 truncate">{item.name}</div>
                       <div className="text-[11px] text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-2">
                         <span>{item.packaging || '500g'}</span>
@@ -4482,7 +4609,7 @@ function App() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 lg:col-span-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 lg:col-span-7">
                       <div>
                         <label className="block text-[11px] font-semibold text-stone-600 mb-1">Giá bán (VNĐ)</label>
                         <input
@@ -4516,7 +4643,7 @@ function App() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">Tồn kho / Mở bán</label>
+                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">Tồn kho</label>
                         <input
                           type="number"
                           min={0}
@@ -4529,6 +4656,39 @@ function App() {
                             }))
                           }
                           className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-xs sm:text-sm font-bold text-stone-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-amber-800 mb-1">★ Sao (1–5)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={5}
+                          step={0.1}
+                          value={draft.rating}
+                          onChange={(e) =>
+                            setQuickDrafts((prev) => ({
+                              ...prev,
+                              [item.id]: { ...draft, rating: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50/40 font-mono text-xs sm:text-sm font-bold text-amber-700"
+                        />
+                      </div>
+                      <div className="col-span-2 sm:col-span-1">
+                        <label className="block text-[11px] font-semibold text-emerald-800 mb-1">Đã bán</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={draft.soldCount}
+                          onChange={(e) =>
+                            setQuickDrafts((prev) => ({
+                              ...prev,
+                              [item.id]: { ...draft, soldCount: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50/40 font-mono text-xs sm:text-sm font-bold text-emerald-900"
                         />
                       </div>
                     </div>
@@ -5146,7 +5306,11 @@ function App() {
                       ingredients: 'Lạc đỏ Tràng Xá, đậu nành, hạt sen, vừng vàng, đường phèn tự nhiên.',
                       description: 'Sữa hạt nấu thủ công từ hạt quê sạch Tràng Xá, thơm béo tự nhiên, không chất bảo quản.',
                       price: 45000,
+                      costPrice: 22000,
                       stock: 20,
+                      rating: 5.0,
+                      soldCount: 0,
+                      sold_count: 0,
                       inStock: true,
                       isActive: true,
                       imageUrl: (products[0] && products[0].imageUrl) || '',
@@ -5223,9 +5387,21 @@ function App() {
                   </div>
                 </div>
                 <div className="px-4 pb-4 pt-3 border-t border-emerald-900/10 space-y-2.5">
-                  <div className="flex items-baseline justify-between">
-                    <span className="font-mono text-lg font-extrabold text-[#16A34A]">{formatVND(p.price)}</span>
-                    <span className="text-xs font-semibold text-[#15803D]">Còn {p.stock} phần</span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-mono text-lg font-extrabold text-[#16A34A]">{formatVND(p.price)}</span>
+                      <span className="text-xs font-semibold text-[#15803D]">Còn {p.stock} phần</span>
+                    </div>
+                    <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
+                      <span className="inline-flex items-center gap-0.5 text-[#F2A31B]" aria-label={'Đánh giá ' + formatProductRatingStandalone(p.rating) + ' trên 5 sao'}>
+                        <GoldStarIcon className="w-3.5 h-3.5" />
+                        <span className="font-bold tabular-nums text-[#B45309]">{formatProductRatingStandalone(p.rating)}</span>
+                      </span>
+                      <span className="text-stone-300" aria-hidden="true">•</span>
+                      <span className="text-[#526355] font-medium">
+                        Đã bán <strong className="font-mono font-bold text-[#1E3A24]">{getProductSoldCountStandalone(p).toLocaleString('vi-VN')}</strong> {getProductUnitLabelStandalone(p.packaging)}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button type="button" onClick={() => handleQuickOrder(p)} className="flex-1 py-2.5 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold cursor-pointer">
@@ -5238,10 +5414,10 @@ function App() {
                   {isAdmin && (
                     <button
                       type="button"
-                      onClick={() => setEditProductModal({ ...p, isNew: false })}
+                      onClick={() => setEditProductModal({ ...p, rating: normalizeProductRatingStandalone(p.rating), soldCount: getProductSoldCountStandalone(p), isNew: false })}
                       className="w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold cursor-pointer"
                     >
-                      Sửa tên / Giá / Ảnh (Admin)
+                      Sửa tên / Giá / Đánh giá / Ảnh (Admin)
                     </button>
                   )}
                 </div>
@@ -5367,7 +5543,7 @@ function App() {
                                     key={k}
                                     type="button"
                                     disabled={updatingTrackId === o.id}
-                                    onClick={async () => { setUpdatingTrackId(o.id); await changeStatus(o.id, ST_CFG[k].rt); setUpdatingTrackId(''); showToast('Đã cập nhật trạng thái sang "' + ST_CFG[k].label + '"'); }}
+                                    onClick={async () => { setUpdatingTrackId(o.id); await handleChangeOrderStatusAndSyncSold(o, ST_CFG[k].rt); setUpdatingTrackId(''); showToast('Đã cập nhật trạng thái sang "' + ST_CFG[k].label + '"'); }}
                                     className={'px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ' + (stKey === k ? ST_CFG[k].active : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50')}
                                   >
                                     {lbl}
@@ -6699,6 +6875,16 @@ function App() {
             {activeProduct.imageUrl && <img src={activeProduct.imageUrl} alt={activeProduct.name} className="w-full h-60 object-cover object-center" />}
             <div className="p-6 space-y-3">
               <h3 className="font-display text-2xl font-bold text-[#14532D]">{activeProduct.name}</h3>
+              <div className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-xs font-medium text-[#526355]">
+                <span className="inline-flex items-center gap-0.5 text-[#F2A31B]">
+                  <GoldStarIcon className="w-3.5 h-3.5" />
+                  <strong className="font-bold tabular-nums text-[#B45309]">{formatProductRatingStandalone(activeProduct.rating)}</strong>
+                </span>
+                <span className="text-stone-300" aria-hidden="true">•</span>
+                <span>Đã bán <strong className="font-mono font-bold text-[#1E3A24]">{getProductSoldCountStandalone(activeProduct).toLocaleString('vi-VN')}</strong> sản phẩm</span>
+                <span className="text-stone-300" aria-hidden="true">•</span>
+                <span className="text-[#15803D] font-semibold">Truy xuất nguồn gốc QR</span>
+              </div>
               <p className="font-mono text-xl font-extrabold text-[#16A34A]">{formatVND(activeProduct.price)} · {activeProduct.packaging}</p>
               <p className="text-sm text-[#374151] leading-relaxed">{activeProduct.description}</p>
               <p className="text-xs bg-[#F0FDF4] p-3 rounded-xl text-[#14532D]"><strong>Thành phần:</strong> {activeProduct.ingredients}</p>
@@ -6834,7 +7020,17 @@ function App() {
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <p className="font-bold text-sm text-[#14532D] leading-snug">{item.product.name}</p>
-                                  <p className="text-xs text-stone-500">{item.product.packaging} · Đơn giá: <span className="font-mono font-semibold text-[#15803D]">{formatVND(item.product.price)}</span></p>
+                                  <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-[#526355] mt-0.5">
+                                    <span className="inline-flex items-center gap-0.5 text-[#F2A31B]">
+                                      <GoldStarIcon className="w-3 h-3" />
+                                      <strong className="font-bold tabular-nums text-[#B45309]">{formatProductRatingStandalone(item.product.rating)}</strong>
+                                    </span>
+                                    <span className="text-stone-300" aria-hidden="true">•</span>
+                                    <span>Đã bán <strong className="font-mono font-bold text-[#1E3A24]">{getProductSoldCountStandalone(item.product).toLocaleString('vi-VN')}</strong> sản phẩm</span>
+                                    <span className="text-stone-300" aria-hidden="true">•</span>
+                                    <span className="text-[#15803D] font-semibold">Truy xuất nguồn gốc QR</span>
+                                  </div>
+                                  <p className="text-xs text-stone-500 mt-0.5">{item.product.packaging} · Đơn giá: <span className="font-mono font-semibold text-[#15803D]">{formatVND(item.product.price)}</span></p>
                                 </div>
                                 <button
                                   type="button"
@@ -7031,6 +7227,31 @@ function App() {
               <label className="text-[11px] font-bold text-stone-600">
                 Tồn kho (hũ)
                 <input type="number" min={0} placeholder="Tồn kho" value={editProductModal.stock || 0} onChange={(e) => setEditProductModal({ ...editProductModal, stock: e.target.value })} className="mt-1 w-full p-2 rounded-xl border text-sm font-mono font-bold" />
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80">
+              <label className="text-[11px] font-bold text-amber-950">
+                Số sao đánh giá (1.0 – 5.0)
+                <input
+                  type="number"
+                  min={1}
+                  max={5}
+                  step={0.1}
+                  value={editProductModal.rating !== undefined ? editProductModal.rating : 5.0}
+                  onChange={(e) => setEditProductModal({ ...editProductModal, rating: e.target.value })}
+                  className="mt-1 w-full p-2 rounded-xl border border-amber-300 bg-white text-sm font-mono font-bold text-amber-700"
+                />
+              </label>
+              <label className="text-[11px] font-bold text-amber-950">
+                Số lượng đã bán (thực tế)
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={editProductModal.soldCount !== undefined ? editProductModal.soldCount : getProductSoldCountStandalone(editProductModal)}
+                  onChange={(e) => setEditProductModal({ ...editProductModal, soldCount: e.target.value })}
+                  className="mt-1 w-full p-2 rounded-xl border border-amber-300 bg-white text-sm font-mono font-bold text-[#14532D]"
+                />
               </label>
             </div>
             <input placeholder="Quy cách (VD: Hũ 500g)" value={editProductModal.packaging} onChange={(e) => setEditProductModal({ ...editProductModal, packaging: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
@@ -7481,7 +7702,7 @@ function App() {
                               <button
                                 key={st}
                                 type="button"
-                                onClick={() => { changeStatus(order.id, st); showToast('✅ Đã chuyển đơn #' + order.order_code + ' sang "' + st + '" (Đã gửi thông báo cho khách)'); }}
+                                onClick={() => { handleChangeOrderStatusAndSyncSold(order, st); showToast('✅ Đã chuyển đơn #' + order.order_code + ' sang "' + st + '" (Đã gửi thông báo cho khách)'); }}
                                 className={'px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ' + ((order.status || 'Chờ xác nhận') === st ? 'bg-[#14532D] text-white border-[#14532D]' : 'bg-white text-[#14532D] border-emerald-300')}
                               >
                                 {st === 'Chờ xác nhận' ? '⏳ ' : st === 'Đang giao hàng' ? '🚚 ' : '✅ '}{st}

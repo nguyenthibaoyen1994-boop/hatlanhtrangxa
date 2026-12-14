@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ProjectFinanceSettings } from '../../services/financeSyncService';
 import { Order, Product } from '../../types';
+import { getProductSoldCount, normalizeProductRating } from '../../utils/productMetrics';
 
 interface AdminInventoryStatsProps {
   products: Product[];
@@ -9,7 +10,7 @@ interface AdminInventoryStatsProps {
   onSaveFinanceSettings?: (settings: ProjectFinanceSettings) => Promise<void>;
   onQuickSaveProduct?: (
     productId: string,
-    patch: { price: number; costPrice: number; stock: number }
+    patch: { price: number; costPrice: number; stock: number; rating?: number; soldCount?: number; sold_count?: number }
   ) => Promise<void>;
   onSyncPricingTable?: () => Promise<void>;
 }
@@ -97,9 +98,9 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
   const [savingFinance, setSavingFinance] = useState(false);
   const [syncingPricing, setSyncingPricing] = useState(false);
 
-  // Draft values cho chỉnh sửa nhanh từng sản phẩm (Giá bán, Giá vốn, Tồn kho)
+  // Draft values cho chỉnh sửa nhanh từng sản phẩm (Giá bán, Giá vốn, Tồn kho, Đánh giá sao, Đã bán)
   const [drafts, setDrafts] = useState<
-    Record<string, { price: string; costPrice: string; stock: string }>
+    Record<string, { price: string; costPrice: string; stock: string; rating: string; soldCount: string }>
   >({});
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
 
@@ -119,12 +120,14 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
 
   useEffect(() => {
     setDrafts((prev) => {
-      const next: Record<string, { price: string; costPrice: string; stock: string }> = {};
+      const next: Record<string, { price: string; costPrice: string; stock: string; rating: string; soldCount: string }> = {};
       products.forEach((p) => {
         next[p.id] = {
           price: String(Number(p.price) || 0),
           costPrice: String(Number(p.costPrice) || 0),
           stock: String(Number(p.stock) || 0),
+          rating: normalizeProductRating(p.rating).toFixed(1),
+          soldCount: String(getProductSoldCount(p)),
         };
       });
       // Giữ đồng bộ khi products cập nhật
@@ -320,10 +323,15 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
     if (!d) return;
     setSavingProductId(productId);
     try {
+      const cleanRating = normalizeProductRating(d.rating);
+      const cleanSold = Math.max(0, Math.round(Number(d.soldCount) || 0));
       await onQuickSaveProduct(productId, {
         price: Math.max(0, Math.round(Number(d.price) || 0)),
         costPrice: Math.max(0, Math.round(Number(d.costPrice) || 0)),
         stock: Math.max(0, Math.round(Number(d.stock) || 0)),
+        rating: cleanRating,
+        soldCount: cleanSold,
+        sold_count: cleanSold,
       });
     } finally {
       setSavingProductId(null);
@@ -749,14 +757,20 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                 price: String(p.price),
                 costPrice: String(p.costPrice),
                 stock: String(p.stock),
+                rating: normalizeProductRating(p.rating).toFixed(1),
+                soldCount: String(getProductSoldCount(p)),
               };
               const livePrice = Math.max(0, Number(d.price) || 0);
               const liveCost = Math.max(0, Number(d.costPrice) || 0);
+              const liveRating = normalizeProductRating(d.rating);
+              const liveSold = Math.max(0, Math.round(Number(d.soldCount) || 0));
               const liveUnitProfit = livePrice - liveCost;
               const isDirty =
                 livePrice !== Number(p.price) ||
                 liveCost !== Number(p.costPrice) ||
-                Math.max(0, Math.round(Number(d.stock) || 0)) !== Number(p.stock);
+                Math.max(0, Math.round(Number(d.stock) || 0)) !== Number(p.stock) ||
+                liveRating !== normalizeProductRating(p.rating) ||
+                liveSold !== getProductSoldCount(p);
 
               return (
                 <div
@@ -764,7 +778,7 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                   id={`hltx-react-quick-prod-${p.id}`}
                   className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-stone-50/60"
                 >
-                  <div className="min-w-0 lg:w-64 shrink-0">
+                  <div className="min-w-0 lg:w-56 shrink-0">
                     <div className="font-bold text-sm text-stone-900 leading-snug">{p.name}</div>
                     <div className="text-[11px] text-stone-500 mt-0.5">
                       {p.packaging} · Lãi/SP:{' '}
@@ -778,7 +792,7 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 flex-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 flex-1">
                     <label className="text-[11px] font-semibold text-stone-600">
                       Giá bán (VNĐ)
                       <input
@@ -812,7 +826,7 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                       />
                     </label>
                     <label className="text-[11px] font-semibold text-stone-600">
-                      Tồn kho / Mở bán
+                      Tồn kho
                       <input
                         type="number"
                         min={0}
@@ -824,6 +838,39 @@ export const AdminInventoryStats: React.FC<AdminInventoryStatsProps> = ({
                           }))
                         }
                         className="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-stone-300 bg-white font-mono text-xs sm:text-sm font-bold text-stone-900"
+                      />
+                    </label>
+                    <label className="text-[11px] font-semibold text-amber-800">
+                      ★ Sao (1–5)
+                      <input
+                        type="number"
+                        min={1}
+                        max={5}
+                        step={0.1}
+                        value={d.rating}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [p.id]: { ...d, rating: e.target.value },
+                          }))
+                        }
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50/40 font-mono text-xs sm:text-sm font-bold text-amber-700"
+                      />
+                    </label>
+                    <label className="text-[11px] font-semibold text-emerald-800 col-span-2 sm:col-span-1">
+                      Đã bán
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={d.soldCount}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [p.id]: { ...d, soldCount: e.target.value },
+                          }))
+                        }
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50/40 font-mono text-xs sm:text-sm font-bold text-emerald-900"
                       />
                     </label>
                   </div>

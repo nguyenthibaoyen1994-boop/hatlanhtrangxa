@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Check, Minus, Plus, QrCode, ShoppingBag, X } from 'lucide-react';
+import { Check, Minus, Plus, QrCode, ShoppingBag, Star, X } from 'lucide-react';
 import { CATEGORY_LABELS } from '../../data/seedData';
 import { formatVND } from '../../services/dataService';
 import { Product } from '../../types';
+import { formatProductRating, getProductSoldCount } from '../../utils/productMetrics';
 import { SafeImage } from '../common/SafeImage';
 
 interface ProductDetailModalProps {
@@ -69,6 +70,24 @@ export function ProductDetailModal({
                 <h2 className="font-display text-2xl font-bold text-[#1C2A1E] leading-tight">
                   {product.name}
                 </h2>
+                <div className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-xs font-medium text-[#526355]">
+                  <span className="inline-flex items-center gap-0.5 text-[#F2A31B]">
+                    <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+                    <strong className="font-bold tabular-nums text-[#B45309]">
+                      {formatProductRating(product.rating)}
+                    </strong>
+                  </span>
+                  <span className="text-stone-300" aria-hidden="true">•</span>
+                  <span>
+                    Đã bán{' '}
+                    <strong className="font-mono font-bold text-[#1E3A24]">
+                      {getProductSoldCount(product).toLocaleString('vi-VN')}
+                    </strong>{' '}
+                    sản phẩm
+                  </span>
+                  <span className="text-stone-300" aria-hidden="true">•</span>
+                  <span className="text-[#15803D] font-semibold">Truy xuất nguồn gốc QR</span>
+                </div>
                 <div className="flex items-baseline gap-3">
                   <span className="font-mono tabular-nums text-xl font-bold text-[#2E7D32]">
                     {formatVND(product.price)}

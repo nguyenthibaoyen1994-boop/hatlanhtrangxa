@@ -5,6 +5,7 @@ import { formatDateVN, formatVND } from '../../services/dataService';
 import { ProjectFinanceSettings } from '../../services/financeSyncService';
 import { Order, Product, ProductCategory } from '../../types';
 import { compressImageForCloud } from '../../utils/imageCompression';
+import { getProductSoldCount, normalizeProductRating } from '../../utils/productMetrics';
 import { SafeImage } from '../common/SafeImage';
 import { AdminInventoryStats } from './AdminInventoryStats';
 
@@ -31,6 +32,8 @@ interface ProductFormState {
   price: number;
   costPrice: number;
   stock: number;
+  rating: number;
+  soldCount: number;
   inStock: boolean;
   isActive: boolean;
   imageUrl: string;
@@ -50,6 +53,8 @@ const EMPTY_FORM: ProductFormState = {
   price: 95000,
   costPrice: 48000,
   stock: 20,
+  rating: 5.0,
+  soldCount: 0,
   inStock: true,
   isActive: true,
   imageUrl: PRODUCT_IMAGE_OPTIONS[0].url,
@@ -99,6 +104,8 @@ export function ProductsTab({
       price: product.price,
       costPrice: product.costPrice,
       stock: product.stock,
+      rating: normalizeProductRating(product.rating),
+      soldCount: getProductSoldCount(product),
       inStock: product.inStock,
       isActive: product.isActive !== false,
       imageUrl: product.imageUrl,
@@ -111,10 +118,15 @@ export function ProductsTab({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
+    const cleanRating = normalizeProductRating(form.rating);
+    const cleanSoldCount = Math.max(0, Math.round(Number(form.soldCount) || 0));
 
     if (editingId) {
       await onUpdateProduct(editingId, {
         ...form,
+        rating: cleanRating,
+        soldCount: cleanSoldCount,
+        sold_count: cleanSoldCount,
         name: form.name.trim(),
         packaging: form.packaging.trim(),
         ingredients: form.ingredients.trim(),
@@ -124,6 +136,9 @@ export function ProductsTab({
     } else {
       await onCreateProduct({
         ...form,
+        rating: cleanRating,
+        soldCount: cleanSoldCount,
+        sold_count: cleanSoldCount,
         name: form.name.trim(),
         packaging: form.packaging.trim(),
         ingredients: form.ingredients.trim(),
@@ -639,6 +654,40 @@ export function ProductsTab({
                     value={form.stock}
                     onChange={(e) => setForm({ ...form, stock: Math.max(0, Number(e.target.value) || 0) })}
                     className="w-full px-3 py-2 text-sm font-mono bg-white border border-[#2E7D32]/20 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-3.5 rounded-lg bg-amber-50/70 border border-amber-200/80">
+                <div>
+                  <label className="block text-xs font-semibold text-amber-950 mb-1">
+                    Số sao đánh giá (1.0 – 5.0)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    step={0.1}
+                    value={form.rating}
+                    onChange={(e) =>
+                      setForm({ ...form, rating: Number(e.target.value) || 5 })
+                    }
+                    className="w-full px-3 py-2 text-sm font-mono font-bold text-amber-700 bg-white border border-amber-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-amber-950 mb-1">
+                    Số lượng đã bán (thực tế / hội chợ)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={form.soldCount}
+                    onChange={(e) =>
+                      setForm({ ...form, soldCount: Math.max(0, Math.round(Number(e.target.value) || 0)) })
+                    }
+                    className="w-full px-3 py-2 text-sm font-mono font-bold text-[#14532D] bg-white border border-amber-300 rounded-lg"
                   />
                 </div>
               </div>

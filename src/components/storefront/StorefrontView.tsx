@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sprout,
+  Star,
 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
@@ -16,6 +17,11 @@ import {
   SCHOOL_ORIGIN,
 } from '../../data/seedData';
 import { formatDateVN, formatVND } from '../../services/dataService';
+import {
+  formatProductRating,
+  getProductSoldCount,
+  getProductUnitLabel,
+} from '../../utils/productMetrics';
 import {
   Order,
   Product,
@@ -105,7 +111,7 @@ interface StorefrontViewProps {
   onSaveFinanceSettings?: (settings: ProjectFinanceSettings) => Promise<void>;
   onQuickSaveProduct?: (
     productId: string,
-    patch: { price: number; costPrice: number; stock: number }
+    patch: { price: number; costPrice: number; stock: number; rating?: number; soldCount?: number; sold_count?: number }
   ) => Promise<void>;
   onSyncPricingTable?: () => Promise<void>;
 }
@@ -634,18 +640,40 @@ export function StorefrontView({
                           </p>
                         </div>
 
-                        <div className="pt-3 border-t border-[#2B5938]/10 space-y-3">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="font-mono tabular-nums text-lg font-extrabold text-[#16A34A]">
-                              {formatVND(product.price)}
-                            </span>
-                            <span
-                              className={`text-xs font-semibold ${
-                                isAvailable ? 'text-[#15803D]' : 'text-[#B45309]'
-                              }`}
-                            >
-                              {isAvailable ? `Còn ${product.stock} phần` : 'Tạm hết mẻ'}
-                            </span>
+                        <div className="pt-3 border-t border-[#2B5938]/10 space-y-2.5">
+                          <div className="space-y-1.5">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="font-mono tabular-nums text-lg font-extrabold text-[#16A34A]">
+                                {formatVND(product.price)}
+                              </span>
+                              <span
+                                className={`text-xs font-semibold ${
+                                  isAvailable ? 'text-[#15803D]' : 'text-[#B45309]'
+                                }`}
+                              >
+                                {isAvailable ? `Còn ${product.stock} phần` : 'Tạm hết mẻ'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
+                              <span
+                                className="inline-flex items-center gap-0.5 text-[#F2A31B]"
+                                aria-label={`Đánh giá ${formatProductRating(product.rating)} trên 5 sao`}
+                              >
+                                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+                                <span className="font-bold tabular-nums text-[#B45309]">
+                                  {formatProductRating(product.rating)}
+                                </span>
+                              </span>
+                              <span className="text-stone-300" aria-hidden="true">•</span>
+                              <span className="text-[#526355] font-medium">
+                                Đã bán{' '}
+                                <strong className="font-mono font-bold text-[#1E3A24]">
+                                  {getProductSoldCount(product).toLocaleString('vi-VN')}
+                                </strong>{' '}
+                                {getProductUnitLabel(product.packaging)}
+                              </span>
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-2">

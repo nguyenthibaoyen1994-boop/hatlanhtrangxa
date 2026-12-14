@@ -8,6 +8,7 @@ import {
   Phone,
   Plus,
   ShoppingBag,
+  Star,
   Trash2,
   Truck,
   X,
@@ -20,6 +21,7 @@ import {
 } from '../../data/seedData';
 import { formatDateTimeVN, formatVND } from '../../services/dataService';
 import { CartItem, Order, Product } from '../../types';
+import { formatProductRating, getProductSoldCount } from '../../utils/productMetrics';
 import { SafeImage } from '../common/SafeImage';
 
 interface CartDrawerProps {
@@ -374,7 +376,25 @@ export function CartDrawer({
                               <h4 className="text-sm sm:text-[15px] font-bold text-[#14532D] leading-snug">
                                 {product.name}
                               </h4>
-                              <p className="text-xs text-[#526355]">
+                              <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-[#526355] mt-0.5">
+                                <span className="inline-flex items-center gap-0.5 text-[#F2A31B]">
+                                  <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
+                                  <strong className="font-bold tabular-nums text-[#B45309]">
+                                    {formatProductRating(product.rating)}
+                                  </strong>
+                                </span>
+                                <span className="text-stone-300" aria-hidden="true">•</span>
+                                <span>
+                                  Đã bán{' '}
+                                  <strong className="font-mono font-bold text-[#1E3A24]">
+                                    {getProductSoldCount(product).toLocaleString('vi-VN')}
+                                  </strong>{' '}
+                                  sản phẩm
+                                </span>
+                                <span className="text-stone-300" aria-hidden="true">•</span>
+                                <span className="text-[#15803D] font-semibold">Truy xuất nguồn gốc QR</span>
+                              </div>
+                              <p className="text-xs text-[#526355] mt-0.5">
                                 {product.packaging} · Đơn giá:{' '}
                                 <span className="font-mono font-semibold text-[#15803D]">
                                   {formatVND(product.price)}

@@ -86,6 +86,7 @@ import {
   SeedMaker,
   StorefrontNav,
 } from './types';
+import { getProductSoldCount, normalizeProductRating } from './utils/productMetrics';
 import { exportStandaloneHtml } from './utils/standaloneHtmlExporter';
 import { toValidOrderUuid } from './utils/viettelPost';
 
@@ -483,6 +484,99 @@ export default function App() {
     [realtimeOrders, orders]
   );
 
+  // Tự động cộng dồn số lượng đã bán thực tế khi Admin xác nhận đơn chuyển sang "Đã hoàn thành"
+  const bumpProductSoldCountOnDelivered = useCallback(
+    async (
+      orderId: string,
+      prevStatusRaw: string | undefined,
+      nextRtStatus: RealtimeOrderStatus
+    ) => {
+      if (nextRtStatus !== 'Đã hoàn thành') return;
+      const prevNorm = String(prevStatusRaw || '').trim().toLowerCase();
+      const wasAlreadyDelivered =
+        prevNorm === 'delivered' ||
+        prevNorm === 'completed' ||
+        prevNorm === 'đã hoàn thành' ||
+        prevNorm === 'đã giao / đã nhận' ||
+        prevNorm === 'hoàn thành';
+      if (wasAlreadyDelivered) return;
+
+      const rtOrder = realtimeOrders.find((o) => o.id === orderId);
+      const localOrder = orders.find((o) => o.id === orderId);
+      const qtyByProductId = new Map<string, number>();
+      const qtyByNameKey = new Map<string, number>();
+
+      const normalizeNameKey = (v: string) =>
+        String(v || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/đ/g, 'd')
+          .replace(/[^a-z0-9]/g, '');
+
+      if (rtOrder && Array.isArray(rtOrder.items) && rtOrder.items.length > 0) {
+        rtOrder.items.forEach((it) => {
+          const qty = Math.max(1, Math.round(Number(it.qty) || 1));
+          if (it.id) qtyByProductId.set(String(it.id), (qtyByProductId.get(String(it.id)) || 0) + qty);
+          if (it.name) {
+            const key = normalizeNameKey(it.name);
+            if (key) qtyByNameKey.set(key, (qtyByNameKey.get(key) || 0) + qty);
+          }
+        });
+      } else if (localOrder && Array.isArray(localOrder.items) && localOrder.items.length > 0) {
+        localOrder.items.forEach((it) => {
+          const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
+          if (it.productId) {
+            qtyByProductId.set(String(it.productId), (qtyByProductId.get(String(it.productId)) || 0) + qty);
+          }
+          if (it.productName) {
+            const key = normalizeNameKey(it.productName);
+            if (key) qtyByNameKey.set(key, (qtyByNameKey.get(key) || 0) + qty);
+          }
+        });
+      } else if (rtOrder?.items_summary) {
+        String(rtOrder.items_summary)
+          .split(/,\s*(?![^()]*\))|\n|;/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .forEach((seg) => {
+            const m = seg.match(/^(.+?)\s*[x×*]\s*(\d+)\s*$/i);
+            const name = (m ? m[1] : seg).trim();
+            const qty = m ? Math.max(1, parseInt(m[2], 10) || 1) : 1;
+            const key = normalizeNameKey(name);
+            if (key) qtyByNameKey.set(key, (qtyByNameKey.get(key) || 0) + qty);
+          });
+      }
+
+      if (qtyByProductId.size === 0 && qtyByNameKey.size === 0) return;
+
+      let changed = false;
+      const nextProducts = products.map((p) => {
+        let delta = qtyByProductId.get(String(p.id)) || 0;
+        if (delta === 0) {
+          const pKey = normalizeNameKey(p.name);
+          if (pKey && qtyByNameKey.has(pKey)) {
+            delta = qtyByNameKey.get(pKey) || 0;
+          }
+        }
+        if (delta <= 0) return p;
+        changed = true;
+        const nextSold = getProductSoldCount(p) + delta;
+        return {
+          ...p,
+          soldCount: nextSold,
+          sold_count: nextSold,
+        };
+      });
+
+      if (!changed) return;
+      productService.syncFromCloud(nextProducts);
+      setProducts(nextProducts);
+      await upsertSiteContentPatch({ products: nextProducts });
+    },
+    [realtimeOrders, orders, products]
+  );
+
   // Admin Handlers
   const handleUpdateOrderStatus = useCallback(
     async (orderId: string, status: OrderStatus) => {
@@ -492,12 +586,19 @@ export default function App() {
       await changeRealtimeOrderStatus(orderId, rtStatus, fallback);
       const nextOrders = await orderService.updateStatus(orderId, status);
       setOrders(nextOrders);
+      await bumpProductSoldCountOnDelivered(orderId, fallback?.status, rtStatus);
       const codeLabel = fallback?.order_code ? ` #${fallback.order_code}` : '';
       showToast(
         `✅ Đã chuyển đơn${codeLabel} sang "${rtStatus}" (Khách hàng đã thấy cập nhật)`
       );
     },
-    [canManageOrders, findFallbackOrder, changeRealtimeOrderStatus, showToast]
+    [
+      canManageOrders,
+      findFallbackOrder,
+      changeRealtimeOrderStatus,
+      bumpProductSoldCountOnDelivered,
+      showToast,
+    ]
   );
 
   const handleChangeRealtimeStatus = useCallback(
@@ -510,12 +611,19 @@ export default function App() {
         realtimeStatusToAppStatus(status)
       );
       setOrders(nextOrders);
+      await bumpProductSoldCountOnDelivered(orderId, fallback?.status, status);
       const codeLabel = fallback?.order_code ? ` #${fallback.order_code}` : '';
       showToast(
         `✅ Đã chuyển đơn${codeLabel} sang "${status}" (Đã gửi thông báo cho khách)`
       );
     },
-    [canManageOrders, findFallbackOrder, changeRealtimeOrderStatus, showToast]
+    [
+      canManageOrders,
+      findFallbackOrder,
+      changeRealtimeOrderStatus,
+      bumpProductSoldCountOnDelivered,
+      showToast,
+    ]
   );
 
   const handleSaveTrackingCode = useCallback(
@@ -632,7 +740,17 @@ export default function App() {
         showToast('Chỉ tài khoản Admin mới được thêm sản phẩm & đặt giá.');
         return;
       }
-      const nextProducts = await productService.create(payload);
+      const cleanRating = normalizeProductRating(payload.rating);
+      const cleanSold = Math.max(
+        0,
+        Math.round(Number(payload.soldCount ?? payload.sold_count ?? 0) || 0)
+      );
+      const nextProducts = await productService.create({
+        ...payload,
+        rating: cleanRating,
+        soldCount: cleanSold,
+        sold_count: cleanSold,
+      });
       setProducts(nextProducts);
       const [cloudRes, pricingRes] = await Promise.all([
         upsertSiteContentPatch({ products: nextProducts }),
@@ -653,7 +771,19 @@ export default function App() {
         showToast('Chỉ tài khoản Admin mới được sửa tên & giá sản phẩm.');
         return;
       }
-      const nextProducts = await productService.update(id, patch);
+      const normalizedPatch: Partial<Product> = { ...patch };
+      if (patch.rating !== undefined) {
+        normalizedPatch.rating = normalizeProductRating(patch.rating);
+      }
+      if (patch.soldCount !== undefined || patch.sold_count !== undefined) {
+        const cleanSold = Math.max(
+          0,
+          Math.round(Number(patch.soldCount ?? patch.sold_count ?? 0) || 0)
+        );
+        normalizedPatch.soldCount = cleanSold;
+        normalizedPatch.sold_count = cleanSold;
+      }
+      const nextProducts = await productService.update(id, normalizedPatch);
       setProducts(nextProducts);
       const [cloudRes, pricingRes] = await Promise.all([
         upsertSiteContentPatch({ products: nextProducts }),
