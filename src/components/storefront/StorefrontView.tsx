@@ -36,7 +36,6 @@ import { ContentExpandModal } from './ContentExpandModal';
 import { Footer } from './Footer';
 import { HatVideoSection } from './HatVideoSection';
 import { ImpactCircularSection } from './ImpactCircularSection';
-import { LinkQrEvidenceSection } from './LinkQrEvidenceSection';
 import { OneTouchStoriesBanner } from './OneTouchStoriesBanner';
 import { OrderTrackingSystem } from './OrderTrackingSystem';
 import { ProjectEvidenceSection } from './ProjectEvidenceSection';
@@ -720,19 +719,6 @@ export function StorefrontView({
           />
         </div>
 
-        {/* PHÂN KHU "LINK & QR" MINH CHỨNG VIDEO / LIÊN KẾT */}
-        <div
-          className={vis(
-            mobileTab === 'journey' && mobileJourneySubTab === 'evidence',
-            activeNav === 'home' || activeNav === 'evidence' || activeNav === 'qr'
-          )}
-        >
-          <LinkQrEvidenceSection
-            isAdminProp={isAuthenticated}
-            showToast={showToast}
-          />
-        </div>
-
         {/* PHÂN KHU "HẠT VIDEO" — QUÁ TRÌNH SẢN XUẤT THỰC TẾ */}
         <div
           className={vis(
@@ -949,7 +935,11 @@ export function StorefrontView({
             activeNav === 'map'
           )}
         >
-          <HatMapSection onSelectNav={onSelectNav} />
+          <HatMapSection
+            onSelectNav={onSelectNav}
+            isAdmin={isAuthenticated}
+            showToast={showToast}
+          />
         </div>
 
         {/* SECTION 5: HẠT STORY */}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, FormEvent } from 'react';
 import {
   ArrowRight,
   Briefcase,
@@ -10,27 +10,56 @@ import {
   MapPin,
   Navigation,
   Palette,
+  Pencil,
+  Plus,
   QrCode,
+  Save,
   Sprout,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { SCHOOL_ORIGIN } from '../../data/seedData';
+import {
+  getCachedSiteContent,
+  RawMaterialZoneItem,
+  SITE_CONTENT_UPDATED_EVENT,
+  SiteContentData,
+  upsertSiteContentPatch,
+} from '../../services/siteContentService';
 import { StorefrontNav } from '../../types';
 import { useOfficialBrandLogo } from './BrandLogo';
 
 interface PortalSectionNavProps {
   onSelectNav: (nav: StorefrontNav) => void;
+  isAdmin?: boolean;
+  showToast?: (message: string) => void;
 }
 
-const MAP_ZONES = [
+const HAT_MAP_LS_KEY = 'hltx_hat_map_zones_v1';
+
+const DIAGRAM_PIN_SLOTS: Array<{ cx: number; cy: number }> = [
+  { cx: 135, cy: 118 },
+  { cx: 285, cy: 86 },
+  { cx: 215, cy: 185 },
+  { cx: 92, cy: 182 },
+  { cx: 332, cy: 162 },
+  { cx: 205, cy: 74 },
+  { cx: 78, cy: 82 },
+  { cx: 338, cy: 108 },
+];
+
+export const DEFAULT_MAP_ZONES: RawMaterialZoneItem[] = [
   {
     id: 'dong-bo',
-    code: 'VÙNG 01 · XÓM ĐÔNG BO',
+    code: 'VÙNG 01 • XÓM ĐÔNG BO',
     title: 'Vùng lạc đỏ & vừng vàng',
-    address: 'Xóm Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    address: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    mapInput: '21.682, 106.038',
+    mapQuery: 'Trường THCS Tràng Xá, Thái Nguyên',
     lat: 21.682,
     lng: 106.038,
     coords: '21.682°N · 106.038°E',
-    altitude: 'Đồi đất pha cát · 180m',
+    altitude: 'Đồi đất pha cát • 180m',
     harvest: 'Vụ Xuân (Tháng 5–6) & Vụ Thu (Tháng 10–11)',
     summary: `Canh tác theo hướng an toàn tại ${SCHOOL_ORIGIN}, cho hạt lạc đỏ chắc mẩy, giàu dầu bùi và vừng vàng thơm đậm.`,
     products: 'Muối vừng truyền thống Tràng Xá, Kẹo Lạc Giòn Tan Truyền Thống',
@@ -39,13 +68,15 @@ const MAP_ZONES = [
   },
   {
     id: 'dau-que',
-    code: 'VÙNG 02 · NƯƠNG ĐẬU TRÀNG XÁ',
+    code: 'VÙNG 02 • NƯƠNG ĐẬU TRÀNG XÁ',
     title: 'Vùng đậu quê & ngũ cốc',
     address: 'Xã Tràng Xá, tỉnh Thái Nguyên',
+    mapInput: '21.694, 106.056',
+    mapQuery: 'Xã Tràng Xá, tỉnh Thái Nguyên',
     lat: 21.694,
     lng: 106.056,
     coords: '21.694°N · 106.056°E',
-    altitude: 'Triền đồi trung du · 215m',
+    altitude: 'Triền đồi trung du • 215m',
     harvest: 'Thu hoạch luân canh quanh năm',
     summary:
       'Đậu đen xanh lòng, đậu đỏ, đậu xanh và gạo lứt bản địa được tuyển chọn kỹ lưỡng trước khi rang hạ thổ và xay mịn từng mẻ nhỏ.',
@@ -55,13 +86,15 @@ const MAP_ZONES = [
   },
   {
     id: 'xuong-rang',
-    code: 'TRUNG TÂM · XƯỞNG BẾP HẠT LÀNH',
+    code: 'TRUNG TÂM • XƯỞNG BẾP HẠT LÀNH',
     title: 'Xưởng rang thủ công & đóng gói QR',
     address: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    mapInput: '21.675, 106.049',
+    mapQuery: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
     lat: 21.675,
     lng: 106.049,
     coords: '21.675°N · 106.049°E',
-    altitude: 'Phân hiệu Đông Bo · Xã Tràng Xá',
+    altitude: 'Phân hiệu Đông Bo • Xã Tràng Xá',
     harvest: 'Rang mới hàng tuần theo đơn',
     summary:
       'Kiểm soát nhiệt độ rang từng mẻ nhỏ trên chảo gang, đóng hũ/túi kín khí ngay trong ngày và dán mã Hạt Passport QR truy xuất minh bạch.',
@@ -71,14 +104,205 @@ const MAP_ZONES = [
   },
 ];
 
-function buildGoogleMapsEmbedUrl(query: string): string {
-  const safeQuery = query.trim() || 'Trường THCS Tràng Xá, Thái Nguyên';
-  return `https://maps.google.com/maps?q=${encodeURIComponent(safeQuery)}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
+function parseZoneLocation(
+  rawInput: string | undefined,
+  address: string,
+  fallbackQuery?: string
+): {
+  lat?: number;
+  lng?: number;
+  coords: string;
+  embedQuery: string;
+  externalUrl: string;
+} {
+  const input = String(rawInput || '').trim();
+  const safeAddr = String(address || '').trim() || 'Trường THCS Tràng Xá, Thái Nguyên';
+  const isUrl = /^https?:\/\//i.test(input);
+
+  // 1) Tìm tọa độ từ link Google Maps (@lat,lng hoặc !3dLAT!4dLNG) hoặc chuỗi "lat, lng"
+  let lat: number | undefined;
+  let lng: number | undefined;
+  const atMatch = input.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  const bangMatch = input.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  const qCoordMatch = input.match(/[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  const plainCoordMatch = !isUrl
+    ? input.match(/(-?\d+(?:\.\d+)?)\s*°?\s*[NSns]?\s*[,;·•\s]+\s*(-?\d+(?:\.\d+)?)\s*°?\s*[EWew]?/)
+    : null;
+
+  const coordHit = atMatch || bangMatch || qCoordMatch || plainCoordMatch;
+  if (coordHit) {
+    const pLat = parseFloat(coordHit[1]);
+    const pLng = parseFloat(coordHit[2]);
+    if (
+      Number.isFinite(pLat) &&
+      Number.isFinite(pLng) &&
+      Math.abs(pLat) <= 90 &&
+      Math.abs(pLng) <= 180
+    ) {
+      lat = pLat;
+      lng = pLng;
+    }
+  }
+
+  if (lat !== undefined && lng !== undefined) {
+    const coords = `${Math.abs(lat).toFixed(3)}°${lat >= 0 ? 'N' : 'S'} · ${Math.abs(lng).toFixed(3)}°${lng >= 0 ? 'E' : 'W'}`;
+    const coordStr = `${lat},${lng}`;
+    return {
+      lat,
+      lng,
+      coords,
+      embedQuery: coordStr,
+      externalUrl: isUrl
+        ? input
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordStr)}`,
+    };
+  }
+
+  if (isUrl) {
+    let extractedQuery = '';
+    try {
+      const parsed = new URL(input);
+      const qParam = parsed.searchParams.get('q') || parsed.searchParams.get('query');
+      if (qParam) {
+        extractedQuery = qParam;
+      } else {
+        const placeMatch = parsed.pathname.match(/\/place\/([^/]+)/);
+        if (placeMatch && placeMatch[1]) {
+          extractedQuery = decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
+        }
+      }
+    } catch {
+      // keep safe address fallback
+    }
+    return {
+      coords: 'Vị trí Google Maps',
+      embedQuery: extractedQuery || safeAddr,
+      externalUrl: input,
+    };
+  }
+
+  const query = input || fallbackQuery || safeAddr;
+  return {
+    coords: 'Xã Tràng Xá · Thái Nguyên',
+    embedQuery: query,
+    externalUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+  };
 }
 
-function buildDirectionsUrl(query: string): string {
-  const safeQuery = query.trim() || 'Trường THCS Tràng Xá, Thái Nguyên';
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(safeQuery)}`;
+function buildGoogleMapsEmbedUrl(zone: RawMaterialZoneItem): string {
+  const loc = parseZoneLocation(
+    zone.mapInput || zone.mapUrl || (zone.lat !== undefined && zone.lng !== undefined ? `${zone.lat}, ${zone.lng}` : ''),
+    zone.address,
+    zone.mapQuery
+  );
+  // Với các vùng mặc định có mapQuery rõ tên địa danh, giữ độ chính xác cao khi chưa có link riêng
+  const query =
+    zone.mapInput && zone.mapInput.trim() && zone.id !== 'dong-bo' && zone.id !== 'dau-que' && zone.id !== 'xuong-rang'
+      ? loc.embedQuery
+      : zone.mapInput && /^https?:\/\//i.test(zone.mapInput.trim())
+        ? loc.embedQuery
+        : zone.mapQuery || loc.embedQuery;
+  return `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
+}
+
+function buildDirectionsUrl(zone: RawMaterialZoneItem): string {
+  if (zone.mapUrl && /^https?:\/\//i.test(zone.mapUrl.trim())) {
+    return zone.mapUrl.trim();
+  }
+  const loc = parseZoneLocation(
+    zone.mapInput || (zone.lat !== undefined && zone.lng !== undefined ? `${zone.lat}, ${zone.lng}` : ''),
+    zone.address,
+    zone.mapQuery
+  );
+  if (zone.mapInput && /^https?:\/\//i.test(zone.mapInput.trim())) {
+    return zone.mapInput.trim();
+  }
+  const query =
+    zone.id === 'dong-bo' && zone.mapQuery
+      ? zone.mapQuery
+      : zone.mapInput && !/^https?:\/\//i.test(zone.mapInput.trim())
+        ? loc.embedQuery
+        : zone.mapQuery || zone.address || 'Trường THCS Tràng Xá, Thái Nguyên';
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+function normalizeZonesList(raw: unknown): RawMaterialZoneItem[] {
+  if (!Array.isArray(raw) || raw.length === 0) return DEFAULT_MAP_ZONES;
+  const cleaned = raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item, idx) => {
+      const slot = DIAGRAM_PIN_SLOTS[idx % DIAGRAM_PIN_SLOTS.length];
+      const address = String(item.address || '').trim() || 'Xã Tràng Xá, tỉnh Thái Nguyên';
+      const mapInput = String(item.mapInput || item.mapUrl || '').trim();
+      const loc = parseZoneLocation(mapInput, address, String(item.mapQuery || ''));
+      return {
+        id: String(item.id || `zone-${idx + 1}`),
+        code: String(item.code || `VÙNG ${String(idx + 1).padStart(2, '0')} • TRÀNG XÁ`),
+        title: String(item.title || 'Vùng nguyên liệu Hạt Lành'),
+        address,
+        mapInput: mapInput || (item.lat && item.lng ? `${item.lat}, ${item.lng}` : ''),
+        mapQuery: String(item.mapQuery || loc.embedQuery),
+        mapUrl: /^https?:\/\//i.test(mapInput) ? mapInput : String(item.mapUrl || ''),
+        lat: typeof item.lat === 'number' ? item.lat : loc.lat,
+        lng: typeof item.lng === 'number' ? item.lng : loc.lng,
+        coords: String(item.coords || loc.coords),
+        altitude: String(item.altitude || 'Đồi trung du • Tràng Xá'),
+        harvest: String(item.harvest || 'Thu hoạch theo mùa vụ'),
+        summary: String(item.summary || ''),
+        products: String(item.products || ''),
+        cx: typeof item.cx === 'number' ? item.cx : slot.cx,
+        cy: typeof item.cy === 'number' ? item.cy : slot.cy,
+      };
+    });
+  return cleaned.length > 0 ? cleaned : DEFAULT_MAP_ZONES;
+}
+
+function readInitialMapZones(): RawMaterialZoneItem[] {
+  const cached = getCachedSiteContent();
+  if (Array.isArray(cached.hat_map_zones) && cached.hat_map_zones.length > 0) {
+    return normalizeZonesList(cached.hat_map_zones);
+  }
+  try {
+    if (typeof window !== 'undefined') {
+      const raw = window.localStorage.getItem(HAT_MAP_LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return normalizeZonesList(parsed);
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_MAP_ZONES;
+}
+
+function formatQuickZoneLabel(zone: RawMaterialZoneItem, idx: number): string {
+  const code = String(zone.code || '').trim();
+  if (!code) return `Vùng ${String(idx + 1).padStart(2, '0')} - ${zone.title}`;
+  const parts = code.split(/[·•|-]/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const toTitleCase = (txt: string) =>
+      txt
+        .toLowerCase()
+        .replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
+    return `${toTitleCase(parts[0])} - ${toTitleCase(parts.slice(1).join(' '))}`;
+  }
+  return code;
+}
+
+interface ZoneFormState {
+  isNew: boolean;
+  id: string;
+  code: string;
+  title: string;
+  address: string;
+  mapInput: string;
+  summary: string;
+  altitude: string;
+  harvest: string;
+  products: string;
 }
 
 const BRAND_SWATCHES = [
@@ -109,14 +333,152 @@ const BRAND_SWATCHES = [
   },
 ];
 
-export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
-  const [selectedZoneId, setSelectedZoneId] = useState<string>(MAP_ZONES[0].id);
+export function HatMapSection({ onSelectNav, isAdmin = false, showToast }: PortalSectionNavProps) {
+  const [rawMaterialZones, setRawMaterialZones] = useState<RawMaterialZoneItem[]>(() =>
+    readInitialMapZones()
+  );
+  const [selectedZoneId, setSelectedZoneId] = useState<string>(
+    () => readInitialMapZones()[0]?.id || DEFAULT_MAP_ZONES[0].id
+  );
   const [mapMode, setMapMode] = useState<'live' | 'diagram'>('live');
-  const activeZone = MAP_ZONES.find((z) => z.id === selectedZoneId) || MAP_ZONES[0];
+  const [zoneModal, setZoneModal] = useState<ZoneFormState | null>(null);
+  const [savingZone, setSavingZone] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [localNotice, setLocalNotice] = useState<string>('');
+
+  const notify = (msg: string) => {
+    if (showToast) {
+      showToast(msg);
+    } else {
+      setLocalNotice(msg);
+      window.setTimeout(() => setLocalNotice((c) => (c === msg ? '' : c)), 3500);
+    }
+  };
+
+  useEffect(() => {
+    const handleSiteContentUpdated = (event: Event) => {
+      const custom = event as CustomEvent<SiteContentData>;
+      if (Array.isArray(custom.detail?.hat_map_zones) && custom.detail.hat_map_zones.length > 0) {
+        const synced = normalizeZonesList(custom.detail.hat_map_zones);
+        setRawMaterialZones(synced);
+        setSelectedZoneId((prev) =>
+          synced.some((z) => z.id === prev) ? prev : synced[0].id
+        );
+      }
+    };
+    window.addEventListener(SITE_CONTENT_UPDATED_EVENT, handleSiteContentUpdated);
+    return () => window.removeEventListener(SITE_CONTENT_UPDATED_EVENT, handleSiteContentUpdated);
+  }, []);
+
+  const activeZone =
+    rawMaterialZones.find((z) => z.id === selectedZoneId) ||
+    rawMaterialZones[0] ||
+    DEFAULT_MAP_ZONES[0];
+
+  const openAddZoneModal = () => {
+    const nextNum = String(rawMaterialZones.length + 1).padStart(2, '0');
+    setZoneModal({
+      isNew: true,
+      id: `zone-${Date.now()}`,
+      code: `VÙNG ${nextNum} • XÓM LÀ BO`,
+      title: '',
+      address: 'Xã Tràng Xá, tỉnh Thái Nguyên',
+      mapInput: '',
+      summary: '',
+      altitude: 'Đồi đất pha cát • 180m',
+      harvest: 'Thu hoạch theo mùa vụ',
+      products: '',
+    });
+  };
+
+  const openEditZoneModal = (zone: RawMaterialZoneItem) => {
+    setZoneModal({
+      isNew: false,
+      id: zone.id,
+      code: zone.code,
+      title: zone.title,
+      address: zone.address,
+      mapInput:
+        zone.mapInput ||
+        zone.mapUrl ||
+        (zone.lat !== undefined && zone.lng !== undefined ? `${zone.lat}, ${zone.lng}` : ''),
+      summary: zone.summary,
+      altitude: zone.altitude,
+      harvest: zone.harvest,
+      products: zone.products,
+    });
+  };
+
+  const persistZones = async (nextZones: RawMaterialZoneItem[], successMessage: string) => {
+    setRawMaterialZones(nextZones);
+    try {
+      window.localStorage.setItem(HAT_MAP_LS_KEY, JSON.stringify(nextZones));
+    } catch {
+      // ignore quota errors
+    }
+    const res = await upsertSiteContentPatch({ hat_map_zones: nextZones });
+    notify(res.ok ? successMessage : `${successMessage} (đã lưu cục bộ)`);
+  };
+
+  const handleSaveZone = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!zoneModal || !zoneModal.title.trim() || !zoneModal.address.trim()) return;
+    setSavingZone(true);
+    const loc = parseZoneLocation(zoneModal.mapInput, zoneModal.address);
+    const existingIdx = rawMaterialZones.findIndex((z) => z.id === zoneModal.id);
+    const slotIdx = existingIdx >= 0 ? existingIdx : rawMaterialZones.length;
+    const slot = DIAGRAM_PIN_SLOTS[slotIdx % DIAGRAM_PIN_SLOTS.length];
+    const existingZone = existingIdx >= 0 ? rawMaterialZones[existingIdx] : null;
+
+    const cleanZone: RawMaterialZoneItem = {
+      id: zoneModal.id,
+      code:
+        zoneModal.code.trim() ||
+        `VÙNG ${String(slotIdx + 1).padStart(2, '0')} • TRÀNG XÁ`,
+      title: zoneModal.title.trim(),
+      address: zoneModal.address.trim(),
+      mapInput: zoneModal.mapInput.trim(),
+      mapQuery: loc.embedQuery,
+      mapUrl: /^https?:\/\//i.test(zoneModal.mapInput.trim()) ? zoneModal.mapInput.trim() : '',
+      lat: loc.lat,
+      lng: loc.lng,
+      coords: loc.coords,
+      altitude: zoneModal.altitude.trim() || 'Đồi trung du • Tràng Xá',
+      harvest: zoneModal.harvest.trim() || 'Thu hoạch theo mùa vụ',
+      summary: zoneModal.summary.trim() || `Canh tác theo hướng an toàn tại ${zoneModal.address.trim()}.`,
+      products: zoneModal.products.trim() || 'Sản phẩm Hạt Lành Tràng Xá',
+      cx: existingZone ? existingZone.cx : slot.cx,
+      cy: existingZone ? existingZone.cy : slot.cy,
+    };
+
+    const nextZones = zoneModal.isNew
+      ? [...rawMaterialZones, cleanZone]
+      : rawMaterialZones.map((z) => (z.id === cleanZone.id ? cleanZone : z));
+
+    setSelectedZoneId(cleanZone.id);
+    setMapMode('live');
+    setZoneModal(null);
+    await persistZones(nextZones, 'Đã lưu vùng nguyên liệu thành công!');
+    setSavingZone(false);
+  };
+
+  const handleConfirmDeleteZone = async (zoneId: string) => {
+    if (rawMaterialZones.length <= 1) {
+      notify('Cần giữ lại ít nhất 1 vùng nguyên liệu trên Hạt Map.');
+      setConfirmDeleteId(null);
+      return;
+    }
+    const nextZones = rawMaterialZones.filter((z) => z.id !== zoneId);
+    setConfirmDeleteId(null);
+    setSelectedZoneId(nextZones[0].id);
+    await persistZones(nextZones, 'Đã xóa vùng nguyên liệu khỏi Hạt Map!');
+  };
+
+  const hubZone = rawMaterialZones[rawMaterialZones.length - 1] || activeZone;
 
   return (
     <section id="hat-map" className="space-y-6 scroll-mt-24">
-      <div className="bg-white rounded-2xl p-5 sm:p-8 border border-[#2B5938]/12 space-y-6">
+      <div className="bg-white rounded-2xl p-5 sm:p-8 border border-[#2B5938]/12 space-y-5">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1.5">
             <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
@@ -124,24 +486,67 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
               <span>Hạt Map · Vùng nguyên liệu Tràng Xá</span>
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24]">
-              {SCHOOL_ORIGIN}
+              {activeZone.address || SCHOOL_ORIGIN}
             </h2>
             <p className="text-sm text-[#526355] max-w-2xl">
               Chọn từng điểm vùng trên bản đồ thực tế hoặc sơ đồ minh họa để xem vị trí canh tác, mùa vụ và chỉ đường tới vùng nguyên liệu Hạt Lành.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onSelectNav('passport')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#2B5938]/20 text-xs font-semibold text-[#2B5938] hover:bg-[#E8F5E9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <QrCode className="w-4 h-4" />
-            <span>Tra cứu Hạt Passport</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={openAddZoneModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Thêm vùng nguyên liệu</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onSelectNav('passport')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#2B5938]/20 text-xs font-semibold text-[#2B5938] hover:bg-[#E8F5E9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              <span>Tra cứu Hạt Passport</span>
+            </button>
+          </div>
         </div>
 
-        {/* Interactive Map Panel (Live OpenStreetMap + Schematic Terrain Diagram) + Active Zone Dossier */}
+        {localNotice && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-semibold text-[#15803D]">
+            {localNotice}
+          </div>
+        )}
+
+        {/* Thanh chọn nhanh các điểm vùng (Vuốt ngang gọn gàng trên Mobile & Desktop) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1.5 snap-x">
+          {rawMaterialZones.map((zone, idx) => {
+            const isSelected = zone.id === activeZone.id;
+            return (
+              <button
+                key={zone.id}
+                type="button"
+                onClick={() => {
+                  setSelectedZoneId(zone.id);
+                  setConfirmDeleteId(null);
+                }}
+                className={`snap-start inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#15803D] text-white border-[#15803D] shadow-sm'
+                    : 'bg-[#F8FAF4] text-[#1E3A24] border-[#2B5938]/20 hover:bg-[#ECFDF5] hover:border-[#16A34A]/50'
+                }`}
+              >
+                <MapPin className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-amber-300' : 'text-[#16A34A]'}`} />
+                <span>{formatQuickZoneLabel(zone, idx)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Interactive Map Panel + Active Zone Dossier */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           <div
             data-hl-no-expand="true"
@@ -186,13 +591,9 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
               {/* Chế độ 1: Nhúng iframe Google Maps vùng nguyên liệu Hạt Lành Tràng Xá */}
               {mapMode === 'live' ? (
                 <iframe
-                  key={activeZone.id}
+                  key={`${activeZone.id}-${activeZone.mapQuery || activeZone.address}`}
                   title={`Bản đồ vùng nguyên liệu Hạt Lành Tràng Xá - ${activeZone.title}`}
-                  src={buildGoogleMapsEmbedUrl(
-                    activeZone.id === 'dong-bo'
-                      ? 'Trường THCS Tràng Xá, Thái Nguyên'
-                      : activeZone.address
-                  )}
+                  src={buildGoogleMapsEmbedUrl(activeZone)}
                   width="100%"
                   height="380"
                   allowFullScreen
@@ -205,7 +606,7 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
                   viewBox="0 0 420 260"
                   className="w-full h-[380px]"
                   role="img"
-                  aria-label="Sơ đồ 3 vùng nguyên liệu và xưởng rang Hạt Lành Tràng Xá"
+                  aria-label="Sơ đồ các vùng nguyên liệu và xưởng rang Hạt Lành Tràng Xá"
                 >
                   {/* Topographic contour hills */}
                   <path
@@ -234,24 +635,26 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
                   />
 
                   {/* Supply Route Connectors */}
-                  <path
-                    d="M135,118 Q175,155 215,185"
-                    fill="none"
-                    stroke="#D97706"
-                    strokeWidth="2"
-                    strokeDasharray="5 4"
-                  />
-                  <path
-                    d="M285,86 Q255,140 215,185"
-                    fill="none"
-                    stroke="#2B5938"
-                    strokeWidth="2"
-                    strokeDasharray="5 4"
-                  />
+                  {rawMaterialZones.map((zone, idx) => {
+                    if (zone.id === hubZone.id) return null;
+                    const midX = (zone.cx + hubZone.cx) / 2;
+                    const midY = (zone.cy + hubZone.cy) / 2 + (idx % 2 === 0 ? 12 : -12);
+                    return (
+                      <path
+                        key={`route-${zone.id}`}
+                        d={`M${zone.cx},${zone.cy} Q${midX},${midY} ${hubZone.cx},${hubZone.cy}`}
+                        fill="none"
+                        stroke={idx % 2 === 0 ? '#D97706' : '#2B5938'}
+                        strokeWidth="2"
+                        strokeDasharray="5 4"
+                      />
+                    );
+                  })}
 
                   {/* Clickable Zone Pins */}
-                  {MAP_ZONES.map((zone, idx) => {
+                  {rawMaterialZones.map((zone, idx) => {
                     const isActive = zone.id === activeZone.id;
+                    const numLabel = String(idx + 1).padStart(2, '0');
                     return (
                       <g
                         key={zone.id}
@@ -284,7 +687,7 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
                           fill={isActive ? '#FFFFFF' : '#2B5938'}
                           fontFamily="JetBrains Mono, monospace"
                         >
-                          0{idx + 1}
+                          {numLabel}
                         </text>
                         <rect
                           x={zone.cx - 58}
@@ -326,11 +729,7 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
                 </div>
 
                 <a
-                  href={buildDirectionsUrl(
-                    activeZone.id === 'dong-bo'
-                      ? 'Trường THCS Tràng Xá, Thái Nguyên'
-                      : activeZone.address
-                  )}
+                  href={buildDirectionsUrl(activeZone)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-1.5 bg-gradient-to-r from-[#16A34A] to-[#15803D] hover:from-[#15803D] hover:to-[#166534] text-white text-xs font-bold px-3.5 py-2 rounded-full whitespace-nowrap shrink-0 shadow-sm transition-transform hover:-translate-y-0.5"
@@ -343,13 +742,55 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
             </div>
 
             <p className="text-xs text-[#526355]">
-              Nhấp vào từng thẻ vùng hạt bên dưới hoặc các điểm 01, 02, 03 trên sơ đồ để định vị nhanh trên bản đồ thực tế.
+              Nhấp vào thanh chọn nhanh phía trên, từng thẻ vùng bên dưới hoặc các điểm trên sơ đồ để định vị nhanh trên bản đồ thực tế.
             </p>
           </div>
 
           <div className="lg:col-span-5 rounded-2xl border border-[#2B5938]/15 bg-[#FFFDF7] p-5 sm:p-6 flex flex-col justify-between gap-5">
             <div className="space-y-3">
-              <p className="font-mono text-xs font-semibold text-[#D97706]">{activeZone.code}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-xs font-semibold text-[#D97706]">{activeZone.code}</p>
+                {isAdmin && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditZoneModal(activeZone)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#15803D] text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>Sửa vùng này</span>
+                    </button>
+                    {confirmDeleteId === activeZone.id ? (
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmDeleteZone(activeZone.id)}
+                          className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Xác nhận xóa
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Hủy
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(activeZone.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Xóa</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <h3 className="font-display text-xl font-bold text-[#1E3A24]">
                 {activeZone.title}
               </h3>
@@ -377,11 +818,7 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
 
             <div className="space-y-2">
               <a
-                href={buildDirectionsUrl(
-                  activeZone.id === 'dong-bo'
-                    ? 'Trường THCS Tràng Xá, Thái Nguyên'
-                    : activeZone.address
-                )}
+                href={buildDirectionsUrl(activeZone)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[#16A34A] text-[#15803D] hover:bg-[#15803D] hover:text-white text-xs font-bold transition-colors"
@@ -403,9 +840,9 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
           </div>
         </div>
 
-        {/* 3 Clickable Zone Cards */}
+        {/* Clickable Zone Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {MAP_ZONES.map((zone, idx) => {
+          {rawMaterialZones.map((zone, idx) => {
             const selected = zone.id === activeZone.id;
             return (
               <div
@@ -414,6 +851,7 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
                 onClick={() => {
                   setSelectedZoneId(zone.id);
                   setMapMode('live');
+                  setConfirmDeleteId(null);
                 }}
                 className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                   selected
@@ -423,8 +861,25 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
               >
                 <div>
                   <div className="flex items-center justify-between text-xs font-mono mb-1.5">
-                    <span className="font-semibold text-[#D97706]">0{idx + 1}</span>
-                    <MapPin className="w-3.5 h-3.5 text-[#16A34A]" />
+                    <span className="font-semibold text-[#D97706]">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditZoneModal(zone);
+                          }}
+                          title="Sửa vùng nguyên liệu"
+                          className="p-1 rounded-md text-[#15803D] hover:bg-emerald-100 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <MapPin className="w-3.5 h-3.5 text-[#16A34A]" />
+                    </div>
                   </div>
                   <p className="font-bold text-sm text-[#1E3A24]">{zone.title}</p>
                   <p className="text-[11.5px] font-medium text-[#15803D] mt-0.5">{zone.address}</p>
@@ -432,11 +887,7 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
                 </div>
 
                 <a
-                  href={buildDirectionsUrl(
-                    zone.id === 'dong-bo'
-                      ? 'Trường THCS Tràng Xá, Thái Nguyên'
-                      : zone.address
-                  )}
+                  href={buildDirectionsUrl(zone)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
@@ -451,6 +902,171 @@ export function HatMapSection({ onSelectNav }: PortalSectionNavProps) {
           })}
         </div>
       </div>
+
+      {/* Modal Admin Thêm / Sửa Vùng Nguyên Liệu */}
+      {isAdmin && zoneModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          onClick={() => setZoneModal(null)}
+        >
+          <form
+            onSubmit={handleSaveZone}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-emerald-200 shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 my-auto"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-emerald-100 pb-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#16A34A]">
+                  Quản trị Hạt Map · Supabase Sync
+                </p>
+                <h3 className="font-display text-lg font-bold text-[#14532D]">
+                  {zoneModal.isNew ? 'Thêm vùng nguyên liệu mới' : 'Chỉnh sửa vùng nguyên liệu'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoneModal(null)}
+                className="p-2 rounded-full hover:bg-stone-100 text-stone-500 cursor-pointer"
+                aria-label="Đóng biểu mẫu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#1E3A24]">
+                  Mã &amp; Tên xóm / Tiểu vùng *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={zoneModal.code}
+                  onChange={(e) => setZoneModal({ ...zoneModal, code: e.target.value })}
+                  placeholder="VD: VÙNG 02 • XÓM LÀ BO"
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#1E3A24]">
+                  Tên vùng nguyên liệu (Tiêu đề lớn) *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={zoneModal.title}
+                  onChange={(e) => setZoneModal({ ...zoneModal, title: e.target.value })}
+                  placeholder="VD: Vùng mắc ca & chè xanh hữu cơ"
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#1E3A24]">
+                Địa chỉ chi tiết *
+              </label>
+              <input
+                required
+                type="text"
+                value={zoneModal.address}
+                onChange={(e) => setZoneModal({ ...zoneModal, address: e.target.value })}
+                placeholder="VD: Xóm Là Bo, xã Tràng Xá, tỉnh Thái Nguyên"
+                className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#1E3A24]">
+                Tọa độ GPS (Vĩ độ, Kinh độ) hoặc Link Google Maps
+              </label>
+              <input
+                type="text"
+                value={zoneModal.mapInput}
+                onChange={(e) => setZoneModal({ ...zoneModal, mapInput: e.target.value })}
+                placeholder="VD: 21.682, 106.038 hoặc dán https://maps.google.com/..."
+                className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm font-mono"
+              />
+              <p className="text-[11px] text-[#526355]">
+                Hệ thống tự động tạo bản đồ nhúng Google Maps và nút chỉ đường chính xác theo tọa độ, link hoặc địa chỉ này.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#1E3A24]">
+                Mô tả phương thức canh tác
+              </label>
+              <textarea
+                rows={3}
+                value={zoneModal.summary}
+                onChange={(e) => setZoneModal({ ...zoneModal, summary: e.target.value })}
+                placeholder="VD: Canh tác theo hướng an toàn tại xóm Là Bo, không thuốc trừ sâu hóa học..."
+                className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#1E3A24]">
+                  Đặc điểm địa hình
+                </label>
+                <input
+                  type="text"
+                  value={zoneModal.altitude}
+                  onChange={(e) => setZoneModal({ ...zoneModal, altitude: e.target.value })}
+                  placeholder="VD: Đồi đất pha cát • 180m"
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#1E3A24]">
+                  Mùa vụ thu hoạch
+                </label>
+                <input
+                  type="text"
+                  value={zoneModal.harvest}
+                  onChange={(e) => setZoneModal({ ...zoneModal, harvest: e.target.value })}
+                  placeholder="VD: Vụ Xuân (Tháng 5–6) & Vụ Thu (Tháng 10–11)"
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#1E3A24]">
+                Sản phẩm ứng dụng
+              </label>
+              <input
+                type="text"
+                value={zoneModal.products}
+                onChange={(e) => setZoneModal({ ...zoneModal, products: e.target.value })}
+                placeholder="VD: Muối vừng truyền thống Tràng Xá, Kẹo Lạc Giòn Tan Truyền Thống"
+                className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-emerald-100">
+              <button
+                type="button"
+                onClick={() => setZoneModal(null)}
+                className="px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="submit"
+                disabled={savingZone}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingZone ? 'Đang lưu...' : 'Lưu vùng nguyên liệu'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   );
 }

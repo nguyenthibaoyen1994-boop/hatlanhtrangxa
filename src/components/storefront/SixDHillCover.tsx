@@ -188,14 +188,21 @@ export function SixDHillCover({
               onChange={handleBannerLogoUpload}
             />
 
-            <h1
-              className="font-display text-[clamp(20px,5.6vw,32px)] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-[#15803D] leading-tight sm:leading-none text-center sm:whitespace-nowrap break-words"
-              style={{
-                textShadow: '0 3px 0 rgba(20, 83, 45, 0.16)',
-              }}
-            >
-              Hạt Lành Tràng Xá
-            </h1>
+            <div className="flex flex-col items-center sm:items-start text-center sm:text-left min-w-0">
+              <h1
+                className="font-display text-[clamp(20px,5.6vw,32px)] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-[#15803D] leading-tight sm:leading-none sm:whitespace-nowrap break-words"
+                style={{
+                  textShadow: '0 3px 0 rgba(20, 83, 45, 0.16)',
+                }}
+              >
+                Hạt Lành Tràng Xá
+              </h1>
+              <p className="mt-1 sm:mt-2 text-[11.5px] sm:text-sm md:text-base font-bold tracking-wide text-[#0A5C4B] leading-snug text-balance">
+                Trường THCS Tràng Xá - Phân hiệu Đông Bo{' '}
+                <span className="text-[#D97706] mx-0.5">•</span>{' '}
+                <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
+              </p>
+            </div>
           </div>
         </div>
 

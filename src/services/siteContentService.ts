@@ -37,6 +37,25 @@ export interface OrderStatusMutation {
   updated_at: string;
 }
 
+export interface RawMaterialZoneItem {
+  id: string;
+  code: string;
+  title: string;
+  address: string;
+  mapInput?: string;
+  mapQuery?: string;
+  mapUrl?: string;
+  lat?: number;
+  lng?: number;
+  coords: string;
+  altitude: string;
+  harvest: string;
+  summary: string;
+  products: string;
+  cx: number;
+  cy: number;
+}
+
 export interface SiteContentData {
   hotline?: string;
   products?: Product[];
@@ -50,6 +69,7 @@ export interface SiteContentData {
   circularItems?: unknown[];
   impactItems?: unknown[];
   projectMessages?: unknown[];
+  hat_map_zones?: RawMaterialZoneItem[];
   orderStatuses?: Record<string, OrderStatusMutation>;
   updatedAt?: string;
 }
@@ -193,6 +213,9 @@ function mirrorToSectionLocalStorage(data: SiteContentData): void {
   }
   if (Array.isArray(data.projectMessages)) {
     safeSet('hltx_project_messages_v1', data.projectMessages);
+  }
+  if (Array.isArray(data.hat_map_zones) && data.hat_map_zones.length > 0) {
+    safeSet('hltx_hat_map_zones_v1', data.hat_map_zones);
   }
 }
 

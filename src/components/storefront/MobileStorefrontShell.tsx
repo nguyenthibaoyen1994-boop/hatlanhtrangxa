@@ -7,7 +7,6 @@ import {
   ChevronUp,
   ClipboardList,
   Edit3,
-  ExternalLink,
   Home,
   ImagePlus,
   Info,
@@ -44,7 +43,6 @@ import { QrVisual } from '../common/QrVisual';
 import { SafeImage } from '../common/SafeImage';
 import { useOfficialBrandLogo } from './BrandLogo';
 import { HatVideoItem } from './HatVideoSection';
-import { LinkQrEvidenceItem } from './LinkQrEvidenceSection';
 import { EvidencePhotoItem } from './ProjectEvidenceSection';
 import { INITIAL_SEED_SOWER_MEMBERS } from './SeedSowersSection';
 import { SEED_STORIES } from './SeedStoriesSection';
@@ -250,12 +248,6 @@ export function MobileStorefrontShell({
     return readLocalArray<EvidencePhotoItem>('hltx_admin_evidence_photos_v1') || [];
   });
 
-  const [linkQrItems, setLinkQrItems] = useState<LinkQrEvidenceItem[]>(() => {
-    const cached = getCachedSiteContent().linkQrItems;
-    if (Array.isArray(cached) && cached.length > 0) return cached as LinkQrEvidenceItem[];
-    return readLocalArray<LinkQrEvidenceItem>('hatlanh_link_qr_evidences_v1') || [];
-  });
-
   // Popups / Detail Modals
   const [activeStory, setActiveStory] = useState<MobileSeedStory | null>(null);
   const [activeVideo, setActiveVideo] = useState<HatVideoItem | null>(null);
@@ -267,16 +259,6 @@ export function MobileStorefrontShell({
     note: string;
     date: string;
     previews: string[];
-  } | null>(null);
-  const [linkQrFormModal, setLinkQrFormModal] = useState<{
-    isNew: boolean;
-    id: string;
-    badge: string;
-    title: string;
-    description: string;
-    date: string;
-    url: string;
-    actionLabel: string;
   } | null>(null);
   const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
@@ -303,9 +285,6 @@ export function MobileStorefrontShell({
       if (Array.isArray(detail.evidencePhotos)) {
         setEvidencePhotos(detail.evidencePhotos as EvidencePhotoItem[]);
       }
-      if (Array.isArray(detail.linkQrItems)) {
-        setLinkQrItems(detail.linkQrItems as LinkQrEvidenceItem[]);
-      }
     };
     window.addEventListener(SITE_CONTENT_UPDATED_EVENT, onSiteContentUpdated);
     return () => window.removeEventListener(SITE_CONTENT_UPDATED_EVENT, onSiteContentUpdated);
@@ -319,16 +298,6 @@ export function MobileStorefrontShell({
       // ignore storage quota errors
     }
     await upsertSiteContentPatch({ evidencePhotos: next });
-  };
-
-  const persistLinkQrItems = async (next: LinkQrEvidenceItem[]) => {
-    setLinkQrItems(next);
-    try {
-      window.localStorage.setItem('hatlanh_link_qr_evidences_v1', JSON.stringify(next));
-    } catch {
-      // ignore storage quota errors
-    }
-    await upsertSiteContentPatch({ linkQrItems: next });
   };
 
   const handleSaveEvidenceForm = async (e: React.FormEvent) => {
@@ -367,30 +336,6 @@ export function MobileStorefrontShell({
     const next = [...newItems, ...evidencePhotos];
     setEvidenceFormModal(null);
     await persistEvidencePhotos(next);
-  };
-
-  const handleSaveLinkQrForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isAuthenticated || !linkQrFormModal || !linkQrFormModal.title.trim() || !linkQrFormModal.url.trim()) {
-      return;
-    }
-    const safeUrl = /^https?:\/\//i.test(linkQrFormModal.url.trim())
-      ? linkQrFormModal.url.trim()
-      : 'https://hatlanhtrangxa.vn';
-    const cleanItem: LinkQrEvidenceItem = {
-      id: linkQrFormModal.id,
-      badge: linkQrFormModal.badge.trim() || 'Minh chứng',
-      title: linkQrFormModal.title.trim(),
-      description: linkQrFormModal.description.trim(),
-      date: linkQrFormModal.date.trim() || new Date().toISOString().slice(0, 10),
-      url: safeUrl,
-      actionLabel: linkQrFormModal.actionLabel.trim() || 'Mở tài liệu',
-    };
-    const next = linkQrFormModal.isNew
-      ? [cleanItem, ...linkQrItems]
-      : linkQrItems.map((x) => (x.id === cleanItem.id ? cleanItem : x));
-    setLinkQrFormModal(null);
-    await persistLinkQrItems(next);
   };
 
   const activeProducts = useMemo(
@@ -1149,123 +1094,6 @@ export function MobileStorefrontShell({
                     </div>
                   )}
                 </section>
-
-                {/* 4B: Tài liệu Link & QR minh chứng */}
-                {(linkQrItems.length > 0 || isAuthenticated) && (
-                  <section className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 px-0.5">
-                      <h2 className="font-display text-sm font-extrabold text-[#14532D]">
-                        Tài liệu Link &amp; QR ({linkQrItems.length})
-                      </h2>
-                      {isAuthenticated && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setLinkQrFormModal({
-                              isNew: true,
-                              id: `qr-${Date.now()}`,
-                              badge: 'Tài liệu minh chứng',
-                              title: '',
-                              description: '',
-                              date: new Date().toISOString().slice(0, 10),
-                              url: '',
-                              actionLabel: 'Mở tài liệu',
-                            })
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#274734] text-white text-[11px] font-bold cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Thêm Link</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {linkQrItems.map((item) => {
-                        const embedUrl = resolveEmbedUrl(item.url);
-                        return (
-                          <article
-                            key={item.id}
-                            className="bg-white/95 rounded-2xl border border-emerald-100 p-3 shadow-2xs flex items-start gap-3"
-                          >
-                            <div className="shrink-0 rounded-xl border border-stone-200 bg-white p-1.5">
-                              <QrVisual code={item.url} size={58} />
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#16A34A]">
-                                {item.badge}
-                              </p>
-                              <h3 className="font-display text-[13px] font-bold text-[#14532D] leading-snug line-clamp-2">
-                                {item.title}
-                              </h3>
-                              {item.description && (
-                                <p className="text-[11px] text-[#526355] line-clamp-2 leading-relaxed">
-                                  {item.description}
-                                </p>
-                              )}
-                              <div className="pt-1 flex flex-wrap items-center gap-1.5">
-                                {embedUrl ? (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setActiveVideo({
-                                        id: item.id,
-                                        title: item.title,
-                                        caption: item.description,
-                                        badge: item.badge,
-                                        sourceType: 'url',
-                                        videoUrl: item.url,
-                                        thumbnailUrl: '',
-                                      })
-                                    }
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16A34A] text-white text-[11px] font-bold cursor-pointer"
-                                  >
-                                    <Play className="w-3 h-3 fill-current" />
-                                    <span>{item.actionLabel || 'Xem video'}</span>
-                                  </button>
-                                ) : (
-                                  <a
-                                    href={item.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16A34A] text-white text-[11px] font-bold"
-                                  >
-                                    <ExternalLink className="w-3 h-3" />
-                                    <span>{item.actionLabel || 'Mở tài liệu'}</span>
-                                  </a>
-                                )}
-
-                                {isAuthenticated && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setLinkQrFormModal({ ...item, isNew: false })
-                                      }
-                                      className="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold cursor-pointer"
-                                    >
-                                      Sửa
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const next = linkQrItems.filter((x) => x.id !== item.id);
-                                        void persistLinkQrItems(next);
-                                      }}
-                                      className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold cursor-pointer"
-                                    >
-                                      Xóa
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
               </div>
             )}
           </div>
@@ -1986,89 +1814,6 @@ export function MobileStorefrontShell({
                 <button
                   type="button"
                   onClick={() => setEvidenceFormModal(null)}
-                  className="px-4 min-h-[44px] rounded-xl border border-emerald-200 text-sm font-bold cursor-pointer"
-                >
-                  Hủy
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Admin Add / Edit Link & QR Modal */}
-      {isAuthenticated && linkQrFormModal && (
-        <div
-          onClick={() => setLinkQrFormModal(null)}
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center"
-        >
-          <form
-            onSubmit={handleSaveLinkQrForm}
-            onClick={(e) => e.stopPropagation()}
-            className="hltx-sheet-up w-full max-h-[85vh] bg-white rounded-t-3xl overflow-hidden flex flex-col pb-[env(safe-area-inset-bottom)]"
-          >
-            <div className="pt-2.5 pb-1 flex justify-center">
-              <span className="w-10 h-1.5 rounded-full bg-slate-300" />
-            </div>
-            <div className="px-4 py-2.5 border-b border-emerald-100 flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-[#14532D]">
-                {linkQrFormModal.isNew ? 'Thêm Link & QR minh chứng' : 'Sửa Link & QR'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setLinkQrFormModal(null)}
-                className="w-9 h-9 rounded-full bg-emerald-50 text-[#14532D] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-4 space-y-3 overflow-y-auto">
-              <input
-                placeholder="Nhãn (VD: Video quy trình)"
-                value={linkQrFormModal.badge}
-                onChange={(e) =>
-                  setLinkQrFormModal({ ...linkQrFormModal, badge: e.target.value })
-                }
-                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
-              />
-              <input
-                required
-                placeholder="Tiêu đề *"
-                value={linkQrFormModal.title}
-                onChange={(e) =>
-                  setLinkQrFormModal({ ...linkQrFormModal, title: e.target.value })
-                }
-                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
-              />
-              <input
-                required
-                type="url"
-                placeholder="URL (https://...) *"
-                value={linkQrFormModal.url}
-                onChange={(e) =>
-                  setLinkQrFormModal({ ...linkQrFormModal, url: e.target.value })
-                }
-                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
-              />
-              <textarea
-                rows={2}
-                placeholder="Mô tả ngắn"
-                value={linkQrFormModal.description}
-                onChange={(e) =>
-                  setLinkQrFormModal({ ...linkQrFormModal, description: e.target.value })
-                }
-                className="w-full p-2.5 rounded-xl border border-emerald-200 text-sm"
-              />
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="submit"
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#274734] text-white text-sm font-bold cursor-pointer"
-                >
-                  Lưu
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLinkQrFormModal(null)}
                   className="px-4 min-h-[44px] rounded-xl border border-emerald-200 text-sm font-bold cursor-pointer"
                 >
                   Hủy

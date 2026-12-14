@@ -35,6 +35,7 @@ interface BakedDataPayload {
   circularItems: unknown[];
   impactItems: unknown[];
   messages: unknown[];
+  hatMapZones?: unknown[];
   orders: unknown[];
   projectFinance?: {
     initialCapital: number;
@@ -308,6 +309,7 @@ const LS_KEYS = {
   CIRCULAR: 'hatlanh_circular_items_v1',
   IMPACT: 'hatlanh_impact_items_v1',
   MESSAGES: 'hltx_project_messages_v1',
+  HAT_MAP_ZONES: 'hltx_hat_map_zones_v1',
   ORDERS: 'hltx_orders_backup_v1',
   LOGO: 'hl_trang_xa_official_logo_v3',
   SUPABASE: 'hltx_supabase_sync_cfg_v1',
@@ -329,7 +331,6 @@ const NAV_ITEMS = [
   ['nguoi-gieo-hat', 'Người gieo hạt'],
   ['minh-chung-du-an', 'Minh chứng'],
   ['truy-xuat', 'Passport'],
-  ['link-qr-minh-chung', 'Quét QR'],
   ['hat-map', 'Hạt Map'],
   ['hat-story', 'Hạt Story'],
   ['pitch-brand-hub', 'Pitch'],
@@ -486,15 +487,30 @@ const JOURNEY_STEPS = [
   { step: 8, title: 'Thử nghiệm thị trường', description: 'Đưa sản phẩm tiếp cận người tiêu dùng, đo lường phản ứng thị trường và tối ưu hóa quy trình.' },
 ];
 
+const DIAGRAM_PIN_SLOTS = [
+  { cx: 135, cy: 118 },
+  { cx: 285, cy: 86 },
+  { cx: 215, cy: 185 },
+  { cx: 92, cy: 182 },
+  { cx: 332, cy: 162 },
+  { cx: 205, cy: 74 },
+  { cx: 78, cy: 82 },
+  { cx: 338, cy: 108 },
+];
+
 const MAP_ZONES = [
   {
     id: 'dong-bo',
-    code: 'VÙNG 01 · XÓM ĐÔNG BO',
+    code: 'VÙNG 01 • XÓM ĐÔNG BO',
     title: 'Vùng lạc đỏ & vừng vàng',
-    address: 'Xóm Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    address: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    mapInput: '21.682, 106.038',
     mapQuery: 'Trường THCS Tràng Xá, Thái Nguyên',
+    mapUrl: '',
+    lat: 21.682,
+    lng: 106.038,
     coords: '21.682°N · 106.038°E',
-    altitude: 'Đồi đất pha cát · 180m',
+    altitude: 'Đồi đất pha cát • 180m',
     harvest: 'Vụ Xuân (Tháng 5–6) & Vụ Thu (Tháng 10–11)',
     summary: 'Canh tác theo hướng an toàn tại Trường THCS Tràng Xá - Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên, cho hạt lạc đỏ chắc mẩy, giàu dầu bùi và vừng vàng thơm đậm.',
     products: 'Muối vừng truyền thống Tràng Xá, Kẹo Lạc Giòn Tan Truyền Thống',
@@ -503,12 +519,16 @@ const MAP_ZONES = [
   },
   {
     id: 'dau-que',
-    code: 'VÙNG 02 · NƯƠNG ĐẬU TRÀNG XÁ',
+    code: 'VÙNG 02 • NƯƠNG ĐẬU TRÀNG XÁ',
     title: 'Vùng đậu quê & ngũ cốc',
     address: 'Xã Tràng Xá, tỉnh Thái Nguyên',
+    mapInput: '21.694, 106.056',
     mapQuery: 'Xã Tràng Xá, tỉnh Thái Nguyên',
+    mapUrl: '',
+    lat: 21.694,
+    lng: 106.056,
     coords: '21.694°N · 106.056°E',
-    altitude: 'Triền đồi trung du · 215m',
+    altitude: 'Triền đồi trung du • 215m',
     harvest: 'Thu hoạch luân canh quanh năm',
     summary: 'Đậu đen xanh lòng, đậu đỏ, đậu xanh và gạo lứt bản địa được tuyển chọn kỹ lưỡng trước khi rang hạ thổ và xay mịn từng mẻ nhỏ.',
     products: 'Bột ngũ cốc dinh dưỡng Tràng Xá',
@@ -517,12 +537,16 @@ const MAP_ZONES = [
   },
   {
     id: 'xuong-rang',
-    code: 'TRUNG TÂM · XƯỞNG BẾP HẠT LÀNH',
+    code: 'TRUNG TÂM • XƯỞNG BẾP HẠT LÀNH',
     title: 'Xưởng rang thủ công & đóng gói QR',
     address: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    mapInput: '21.675, 106.049',
     mapQuery: 'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên',
+    mapUrl: '',
+    lat: 21.675,
+    lng: 106.049,
     coords: '21.675°N · 106.049°E',
-    altitude: 'Phân hiệu Đông Bo · Xã Tràng Xá',
+    altitude: 'Phân hiệu Đông Bo • Xã Tràng Xá',
     harvest: 'Rang mới hàng tuần theo đơn',
     summary: 'Kiểm soát nhiệt độ rang từng mẻ nhỏ trên chảo gang, đóng hũ/túi kín khí ngay trong ngày và dán mã Hạt Passport QR truy xuất minh bạch.',
     products: 'Toàn bộ dòng sản phẩm & Combo Quà Quê',
@@ -530,6 +554,137 @@ const MAP_ZONES = [
     cy: 185,
   },
 ];
+
+function parseZoneLocationStandalone(rawInput, address, fallbackQuery) {
+  const input = String(rawInput || '').trim();
+  const safeAddr = String(address || '').trim() || 'Trường THCS Tràng Xá, Thái Nguyên';
+  const isUrl = /^https?:\\/\\//i.test(input);
+  let lat;
+  let lng;
+  const atMatch = input.match(/@(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)/);
+  const bangMatch = input.match(/!3d(-?\\d+(?:\\.\\d+)?)!4d(-?\\d+(?:\\.\\d+)?)/);
+  const qCoordMatch = input.match(/[?&](?:q|query|ll)=(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)/);
+  const plainCoordMatch = !isUrl
+    ? input.match(/(-?\\d+(?:\\.\\d+)?)\\s*°?\\s*[NSns]?\\s*[,;·•\\s]+\\s*(-?\\d+(?:\\.\\d+)?)\\s*°?\\s*[EWew]?/)
+    : null;
+  const coordHit = atMatch || bangMatch || qCoordMatch || plainCoordMatch;
+  if (coordHit) {
+    const pLat = parseFloat(coordHit[1]);
+    const pLng = parseFloat(coordHit[2]);
+    if (Number.isFinite(pLat) && Number.isFinite(pLng) && Math.abs(pLat) <= 90 && Math.abs(pLng) <= 180) {
+      lat = pLat;
+      lng = pLng;
+    }
+  }
+  if (lat !== undefined && lng !== undefined) {
+    const coords = Math.abs(lat).toFixed(3) + '°' + (lat >= 0 ? 'N' : 'S') + ' · ' + Math.abs(lng).toFixed(3) + '°' + (lng >= 0 ? 'E' : 'W');
+    const coordStr = lat + ',' + lng;
+    return {
+      lat: lat,
+      lng: lng,
+      coords: coords,
+      embedQuery: coordStr,
+      externalUrl: isUrl ? input : ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(coordStr)),
+    };
+  }
+  if (isUrl) {
+    let extractedQuery = '';
+    try {
+      const parsed = new URL(input);
+      const qParam = parsed.searchParams.get('q') || parsed.searchParams.get('query');
+      if (qParam) {
+        extractedQuery = qParam;
+      } else {
+        const placeMatch = parsed.pathname.match(/\\/place\\/([^/]+)/);
+        if (placeMatch && placeMatch[1]) {
+          extractedQuery = decodeURIComponent(placeMatch[1].replace(/\\+/g, ' '));
+        }
+      }
+    } catch (e) {}
+    return {
+      coords: 'Vị trí Google Maps',
+      embedQuery: extractedQuery || safeAddr,
+      externalUrl: input,
+    };
+  }
+  const query = input || fallbackQuery || safeAddr;
+  return {
+    coords: 'Xã Tràng Xá · Thái Nguyên',
+    embedQuery: query,
+    externalUrl: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query),
+  };
+}
+
+function buildZoneEmbedUrlStandalone(zone) {
+  const rawInput = (zone && (zone.mapInput || zone.mapUrl)) || (zone && zone.lat !== undefined && zone.lng !== undefined ? (zone.lat + ', ' + zone.lng) : '');
+  const loc = parseZoneLocationStandalone(rawInput, zone && zone.address, zone && zone.mapQuery);
+  const isDefaultId = zone && (zone.id === 'dong-bo' || zone.id === 'dau-que' || zone.id === 'xuong-rang');
+  const query = (zone && zone.mapInput && /^https?:\\/\\//i.test(String(zone.mapInput).trim()))
+    ? loc.embedQuery
+    : (zone && zone.mapInput && String(zone.mapInput).trim() && !isDefaultId)
+      ? loc.embedQuery
+      : ((zone && zone.mapQuery) || loc.embedQuery);
+  return 'https://maps.google.com/maps?q=' + encodeURIComponent(query) + '&t=&z=14&ie=UTF8&iwloc=&output=embed';
+}
+
+function buildZoneDirectionsUrlStandalone(zone) {
+  if (zone && zone.mapUrl && /^https?:\\/\\//i.test(String(zone.mapUrl).trim())) {
+    return String(zone.mapUrl).trim();
+  }
+  if (zone && zone.mapInput && /^https?:\\/\\//i.test(String(zone.mapInput).trim())) {
+    return String(zone.mapInput).trim();
+  }
+  const rawInput = (zone && zone.mapInput) || (zone && zone.lat !== undefined && zone.lng !== undefined ? (zone.lat + ', ' + zone.lng) : '');
+  const loc = parseZoneLocationStandalone(rawInput, zone && zone.address, zone && zone.mapQuery);
+  const query = (zone && zone.id === 'dong-bo' && zone.mapQuery)
+    ? zone.mapQuery
+    : (zone && zone.mapInput && String(zone.mapInput).trim())
+      ? loc.embedQuery
+      : ((zone && (zone.mapQuery || zone.address)) || 'Trường THCS Tràng Xá, Thái Nguyên');
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+}
+
+function normalizeZonesStandalone(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) return MAP_ZONES;
+  const cleaned = raw
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) => {
+      const slot = DIAGRAM_PIN_SLOTS[idx % DIAGRAM_PIN_SLOTS.length];
+      const address = String(item.address || '').trim() || 'Xã Tràng Xá, tỉnh Thái Nguyên';
+      const mapInput = String(item.mapInput || item.mapUrl || '').trim();
+      const loc = parseZoneLocationStandalone(mapInput, address, String(item.mapQuery || ''));
+      return {
+        id: String(item.id || ('zone-' + (idx + 1))),
+        code: String(item.code || ('VÙNG ' + String(idx + 1).padStart(2, '0') + ' • TRÀNG XÁ')),
+        title: String(item.title || 'Vùng nguyên liệu Hạt Lành'),
+        address: address,
+        mapInput: mapInput || (item.lat !== undefined && item.lng !== undefined ? (item.lat + ', ' + item.lng) : ''),
+        mapQuery: String(item.mapQuery || loc.embedQuery),
+        mapUrl: /^https?:\\/\\//i.test(mapInput) ? mapInput : String(item.mapUrl || ''),
+        lat: typeof item.lat === 'number' ? item.lat : loc.lat,
+        lng: typeof item.lng === 'number' ? item.lng : loc.lng,
+        coords: String(item.coords || loc.coords),
+        altitude: String(item.altitude || 'Đồi trung du • Tràng Xá'),
+        harvest: String(item.harvest || 'Thu hoạch theo mùa vụ'),
+        summary: String(item.summary || ''),
+        products: String(item.products || ''),
+        cx: typeof item.cx === 'number' ? item.cx : slot.cx,
+        cy: typeof item.cy === 'number' ? item.cy : slot.cy,
+      };
+    });
+  return cleaned.length > 0 ? cleaned : MAP_ZONES;
+}
+
+function formatQuickZoneLabelStandalone(zone, idx) {
+  const code = String((zone && zone.code) || '').trim();
+  if (!code) return 'Vùng ' + String(idx + 1).padStart(2, '0') + ' - ' + ((zone && zone.title) || '');
+  const parts = code.split(/[·•|-]/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const toTitleCase = (txt) => txt.toLowerCase().replace(/(^|\\s)\\S/g, (ch) => ch.toUpperCase());
+    return toTitleCase(parts[0]) + ' - ' + toTitleCase(parts.slice(1).join(' '));
+  }
+  return code;
+}
 
 function formatVND(n) {
   return new Intl.NumberFormat('vi-VN').format(Number(n) || 0) + '₫';
@@ -2427,8 +2582,27 @@ function App() {
   const [editStoryModal, setEditStoryModal] = useState(null);
   const [editJourneyModal, setEditJourneyModal] = useState(null);
 
-  const [selectedZoneId, setSelectedZoneId] = useState(MAP_ZONES[0].id);
+  const [rawMaterialZones, setRawMaterialZones] = useState(() =>
+    normalizeZonesStandalone(
+      readLocalOrBaked(
+        LS_KEYS.HAT_MAP_ZONES,
+        Array.isArray(BAKED.hatMapZones) && BAKED.hatMapZones.length > 0 ? BAKED.hatMapZones : MAP_ZONES
+      )
+    )
+  );
+  const [selectedZoneId, setSelectedZoneId] = useState(() => {
+    const init = normalizeZonesStandalone(
+      readLocalOrBaked(
+        LS_KEYS.HAT_MAP_ZONES,
+        Array.isArray(BAKED.hatMapZones) && BAKED.hatMapZones.length > 0 ? BAKED.hatMapZones : MAP_ZONES
+      )
+    );
+    return (init[0] && init[0].id) || MAP_ZONES[0].id;
+  });
   const [mapMode, setMapMode] = useState('live');
+  const [editZoneModal, setEditZoneModal] = useState(null);
+  const [confirmDeleteZoneId, setConfirmDeleteZoneId] = useState('');
+  const [savingZone, setSavingZone] = useState(false);
   const [batchCode, setBatchCode] = useState((BAKED.batches && BAKED.batches[0] && BAKED.batches[0].batchCode) || 'TX-MV-021226');
 
   const [copiedHex, setCopiedHex] = useState('');
@@ -2463,6 +2637,7 @@ function App() {
   useEffect(() => { try { localStorage.setItem(LS_KEYS.CIRCULAR, JSON.stringify(circularItems)); } catch (e) {} }, [circularItems]);
   useEffect(() => { try { localStorage.setItem(LS_KEYS.IMPACT, JSON.stringify(impactItems)); } catch (e) {} }, [impactItems]);
   useEffect(() => { try { localStorage.setItem(LS_KEYS.MESSAGES, JSON.stringify(messages)); } catch (e) {} }, [messages]);
+  useEffect(() => { try { localStorage.setItem(LS_KEYS.HAT_MAP_ZONES, JSON.stringify(rawMaterialZones)); } catch (e) {} }, [rawMaterialZones]);
   useEffect(() => { try { if (brandLogo) localStorage.setItem(LS_KEYS.LOGO, brandLogo); } catch (e) {} }, [brandLogo]);
   useEffect(() => { try { localStorage.setItem(LS_KEYS.SUPABASE, JSON.stringify(supabaseConfig)); } catch (e) {} }, [supabaseConfig]);
 
@@ -2514,6 +2689,11 @@ function App() {
     }
     if (Array.isArray(content.projectMessages) && content.projectMessages.length > 0) {
       setMessages(content.projectMessages);
+    }
+    if (Array.isArray(content.hat_map_zones) && content.hat_map_zones.length > 0) {
+      const normalizedZones = normalizeZonesStandalone(content.hat_map_zones);
+      setRawMaterialZones(normalizedZones);
+      setSelectedZoneId((prev) => (normalizedZones.some((z) => z.id === prev) ? prev : normalizedZones[0].id));
     }
     if (typeof content.hotline === 'string' && content.hotline.trim()) {
       setHotline(content.hotline.trim());
@@ -2581,6 +2761,7 @@ function App() {
       circularItems: (overrides && overrides.circularItems !== undefined) ? overrides.circularItems : circularItems,
       impactItems: (overrides && overrides.impactItems !== undefined) ? overrides.impactItems : impactItems,
       projectMessages: (overrides && overrides.projectMessages !== undefined) ? overrides.projectMessages : messages,
+      hat_map_zones: (overrides && overrides.hat_map_zones !== undefined) ? overrides.hat_map_zones : rawMaterialZones,
       projectFinance: nextFinance,
       initialCapital: nextFinance.initialCapital,
       orderStatuses: existingOrderStatuses,
@@ -3599,7 +3780,95 @@ function App() {
     [selectedSeedStory, seedStories]
   );
 
-  const activeZone = MAP_ZONES.find((z) => z.id === selectedZoneId) || MAP_ZONES[0];
+  const activeZone = rawMaterialZones.find((z) => z.id === selectedZoneId) || rawMaterialZones[0] || MAP_ZONES[0];
+  const hubZone = rawMaterialZones[rawMaterialZones.length - 1] || activeZone;
+
+  const openAddZoneModal = () => {
+    const nextNum = String(rawMaterialZones.length + 1).padStart(2, '0');
+    setEditZoneModal({
+      isNew: true,
+      id: 'zone-' + Date.now(),
+      code: 'VÙNG ' + nextNum + ' • XÓM LÀ BO',
+      title: '',
+      address: 'Xã Tràng Xá, tỉnh Thái Nguyên',
+      mapInput: '',
+      summary: '',
+      altitude: 'Đồi đất pha cát • 180m',
+      harvest: 'Thu hoạch theo mùa vụ',
+      products: '',
+    });
+  };
+
+  const openEditZoneModal = (zone) => {
+    setEditZoneModal({
+      isNew: false,
+      id: zone.id,
+      code: zone.code || '',
+      title: zone.title || '',
+      address: zone.address || '',
+      mapInput: zone.mapInput || zone.mapUrl || (zone.lat !== undefined && zone.lng !== undefined ? (zone.lat + ', ' + zone.lng) : ''),
+      summary: zone.summary || '',
+      altitude: zone.altitude || '',
+      harvest: zone.harvest || '',
+      products: zone.products || '',
+    });
+  };
+
+  const handleSaveZoneStandalone = async (e) => {
+    e.preventDefault();
+    if (!editZoneModal || !editZoneModal.title.trim() || !editZoneModal.address.trim()) return;
+    setSavingZone(true);
+    const loc = parseZoneLocationStandalone(editZoneModal.mapInput, editZoneModal.address);
+    const existingIdx = rawMaterialZones.findIndex((z) => z.id === editZoneModal.id);
+    const slotIdx = existingIdx >= 0 ? existingIdx : rawMaterialZones.length;
+    const slot = DIAGRAM_PIN_SLOTS[slotIdx % DIAGRAM_PIN_SLOTS.length];
+    const existingZone = existingIdx >= 0 ? rawMaterialZones[existingIdx] : null;
+    const cleanInput = String(editZoneModal.mapInput || '').trim();
+    const cleanZone = {
+      id: editZoneModal.id,
+      code: editZoneModal.code.trim() || ('VÙNG ' + String(slotIdx + 1).padStart(2, '0') + ' • TRÀNG XÁ'),
+      title: editZoneModal.title.trim(),
+      address: editZoneModal.address.trim(),
+      mapInput: cleanInput,
+      mapQuery: loc.embedQuery,
+      mapUrl: /^https?:\\/\\//i.test(cleanInput) ? cleanInput : '',
+      lat: loc.lat,
+      lng: loc.lng,
+      coords: loc.coords,
+      altitude: editZoneModal.altitude.trim() || 'Đồi trung du • Tràng Xá',
+      harvest: editZoneModal.harvest.trim() || 'Thu hoạch theo mùa vụ',
+      summary: editZoneModal.summary.trim() || ('Canh tác theo hướng an toàn tại ' + editZoneModal.address.trim() + '.'),
+      products: editZoneModal.products.trim() || 'Sản phẩm Hạt Lành Tràng Xá',
+      cx: existingZone ? existingZone.cx : slot.cx,
+      cy: existingZone ? existingZone.cy : slot.cy,
+    };
+    const nextZones = editZoneModal.isNew
+      ? [...rawMaterialZones, cleanZone]
+      : rawMaterialZones.map((z) => (z.id === cleanZone.id ? cleanZone : z));
+    setRawMaterialZones(nextZones);
+    setSelectedZoneId(cleanZone.id);
+    setMapMode('live');
+    setEditZoneModal(null);
+    try { localStorage.setItem(LS_KEYS.HAT_MAP_ZONES, JSON.stringify(nextZones)); } catch (err) {}
+    const ok = await persistSiteContentToCloud({ hat_map_zones: nextZones }, false);
+    setSavingZone(false);
+    showToast(ok ? 'Đã lưu vùng nguyên liệu thành công!' : 'Đã lưu vùng nguyên liệu thành công! (lưu cục bộ)');
+  };
+
+  const handleConfirmDeleteZoneStandalone = async (zoneId) => {
+    if (rawMaterialZones.length <= 1) {
+      showToast('Cần giữ lại ít nhất 1 vùng nguyên liệu trên Hạt Map.');
+      setConfirmDeleteZoneId('');
+      return;
+    }
+    const nextZones = rawMaterialZones.filter((z) => z.id !== zoneId);
+    setRawMaterialZones(nextZones);
+    setConfirmDeleteZoneId('');
+    setSelectedZoneId(nextZones[0].id);
+    try { localStorage.setItem(LS_KEYS.HAT_MAP_ZONES, JSON.stringify(nextZones)); } catch (err) {}
+    await persistSiteContentToCloud({ hat_map_zones: nextZones }, false);
+    showToast('Đã xóa vùng nguyên liệu khỏi Hạt Map!');
+  };
 
   const activePassport = useMemo(() => {
     const q = batchCode.trim().toUpperCase();
@@ -4750,9 +5019,16 @@ function App() {
                     }}
                   />
                 </label>
-                <h1 className="font-display text-2xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-[#15803D] leading-tight sm:leading-none">
-                  Hạt Lành Tràng Xá
-                </h1>
+                <div className="flex flex-col items-center sm:items-start text-center sm:text-left min-w-0">
+                  <h1 className="font-display text-[clamp(22px,5.8vw,34px)] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-[#15803D] leading-tight sm:leading-none">
+                    Hạt Lành Tràng Xá
+                  </h1>
+                  <p className="mt-1 sm:mt-2 text-[11.5px] sm:text-sm md:text-base font-bold tracking-wide text-[#0A5C4B] leading-snug text-balance">
+                    Trường THCS Tràng Xá - Phân hiệu Đông Bo{' '}
+                    <span className="text-[#D97706] mx-0.5">•</span>{' '}
+                    <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
+                  </p>
+                </div>
               </div>
             </div>
             <div>
@@ -5380,101 +5656,6 @@ function App() {
           )}
         </section>
 
-        {/* SECTION 7: LINK & QR MINH CHỨNG */}
-        <section id="link-qr-minh-chung" className={(mobileTab === 'journey' && mobileJourneySubTab === 'evidence' ? 'block ' : 'hidden ') + 'md:block w-full rounded-[28px] border border-emerald-900/15 bg-[#FAF9F5] p-6 shadow-sm sm:p-8 scroll-mt-24'}>
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="mb-1.5 text-xs font-extrabold uppercase tracking-wider text-[#2E5A40]">LINK &amp; QR</p>
-              <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#1A2E22] sm:text-3xl">
-                <span className="font-mono">{linkQrEvidences.length}</span> minh chứng
-              </h2>
-            </div>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() =>
-                  setEditLinkQrModal({
-                    isNew: true,
-                    id: 'qr-' + Date.now(),
-                    badge: 'Video quy trình',
-                    title: '',
-                    description: '',
-                    date: new Date().toISOString().slice(0, 10),
-                    url: '',
-                    actionLabel: 'Xem video',
-                  })
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#274734] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#1D3627] cursor-pointer"
-              >
-                <Icon name="Plus" className="w-4 h-4" />
-                <span>Thêm Link &amp; QR</span>
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-4">
-            {linkQrEvidences.map((item) => {
-              const safeUrl = sanitizeExternalUrl(item.url);
-              const embedInfo = getEmbedVideoInfo(safeUrl);
-              return (
-                <article key={item.id} className="flex flex-col gap-5 rounded-[22px] border border-stone-200/80 bg-white p-5 shadow-sm hover:shadow-md sm:flex-row sm:items-center sm:p-6">
-                  <div className="flex shrink-0 flex-col items-center justify-center self-center rounded-2xl border border-stone-200 bg-white px-4 py-3.5 sm:self-stretch">
-                    <img src={getQrImgUrl(safeUrl, 160)} alt={'Mã QR - ' + item.title} className="h-28 w-28 object-contain sm:h-32 sm:w-32" />
-                    <span className="mt-2 text-xs font-bold text-[#234A34]">Quét để mở</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#2B543D]">{item.badge}</span>
-                      {isAdmin && (
-                        <div className="flex items-center gap-1.5">
-                          <button type="button" onClick={() => setEditLinkQrModal({ ...item, isNew: false })} className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer">Sửa</button>
-                          <button type="button" onClick={async () => { const next = linkQrEvidences.filter((x) => x.id !== item.id); setLinkQrEvidences(next); await persistSiteContentToCloud({ linkQrItems: next }, true); }} className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer">Xóa</button>
-                        </div>
-                      )}
-                    </div>
-                    <h3 className="font-display mt-2 text-lg font-bold leading-snug text-[#1D3B2A] sm:text-xl">{item.title}</h3>
-                    {item.description && <p className="mt-1.5 text-sm leading-relaxed text-[#4E5D54]">{item.description}</p>}
-                    {item.date && <p className="mt-2 font-mono text-xs font-medium text-stone-500">{item.date}</p>}
-                    <div className="mt-2.5 w-full overflow-hidden rounded-xl bg-[#F1F3F2] px-3.5 py-2.5">
-                      <p className="truncate font-mono text-xs font-medium text-[#3B5947] sm:text-sm">{safeUrl}</p>
-                    </div>
-                    <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
-                      {embedInfo ? (
-                        <button
-                          type="button"
-                          onClick={() => setPlayingVideo({ title: item.title, url: safeUrl })}
-                          className="inline-flex items-center gap-2 rounded-xl bg-[#274734] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1D3627] cursor-pointer"
-                        >
-                          <Icon name="Play" className="w-3.5 h-3.5" />
-                          <span>{item.actionLabel || 'Xem video'}</span>
-                        </button>
-                      ) : (
-                        <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#274734] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1D3627]">
-                          <Icon name="ExternalLink" className="w-3.5 h-3.5" />
-                          <span>{item.actionLabel || 'Mở liên kết'}</span>
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await copyTextSafe(safeUrl);
-                          setCopiedQrId(item.id);
-                          showToast('Đã sao chép đường dẫn minh chứng!');
-                          setTimeout(() => setCopiedQrId((c) => (c === item.id ? '' : c)), 2000);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-[#1D3B2A] hover:bg-stone-50 cursor-pointer"
-                      >
-                        <Icon name={copiedQrId === item.id ? 'Check' : 'Copy'} className="w-4 h-4 text-[#274734]" />
-                        <span>{copiedQrId === item.id ? 'Đã sao chép' : 'Sao chép'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
         {/* SECTION 8: THƯ VIỆN VIDEO DỰ ÁN (HẠT VIDEO) */}
         <section id="hat-video" className={(mobileTab === 'journey' && mobileJourneySubTab === 'videos' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-24'}>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -5770,23 +5951,53 @@ function App() {
           )}
         </section>
 
-        {/* SECTION 11: HẠT MAP (GOOGLE MAPS + SƠ ĐỒ MINH HỌA + HỒ SƠ VÙNG) */}
-        <section id="hat-map" className={(mobileTab === 'explore' && mobileExploreSubTab === 'map' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-5 sm:p-8 border border-[#2B5938]/15 space-y-6 scroll-mt-24'}>
+        {/* SECTION 11: HẠT MAP (GOOGLE MAPS + SƠ ĐỒ MINH HỌA + HỒ SƠ VÙNG + ADMIN CRUD) */}
+        <section id="hat-map" className={(mobileTab === 'explore' && mobileExploreSubTab === 'map' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-5 sm:p-8 border border-[#2B5938]/15 space-y-5 scroll-mt-24'}>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
                 <Icon name="Compass" className="w-4 h-4" />
                 <span>Hạt Map · Vùng nguyên liệu Tràng Xá</span>
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24]">{schoolOriginDisplay}</h2>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24]">{activeZone.address || schoolOriginDisplay}</h2>
               <p className="text-sm text-[#526355] max-w-2xl">
                 Chọn từng điểm vùng trên bản đồ thực tế hoặc sơ đồ minh họa để xem vị trí canh tác, mùa vụ và chỉ đường tới vùng nguyên liệu Hạt Lành.
               </p>
             </div>
-            <button type="button" onClick={() => scrollTo('truy-xuat')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#2B5938]/25 text-xs font-semibold text-[#2B5938] hover:bg-[#E8F5E9] shrink-0 cursor-pointer">
-              <Icon name="QrCode" className="w-4 h-4" />
-              <span>Tra cứu Hạt Passport</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={openAddZoneModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Icon name="Plus" className="w-4 h-4" />
+                  <span>+ Thêm vùng nguyên liệu</span>
+                </button>
+              )}
+              <button type="button" onClick={() => scrollTo('truy-xuat')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#2B5938]/25 text-xs font-semibold text-[#2B5938] hover:bg-[#E8F5E9] shrink-0 cursor-pointer">
+                <Icon name="QrCode" className="w-4 h-4" />
+                <span>Tra cứu Hạt Passport</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Thanh chọn nhanh các điểm vùng (Vuốt ngang gọn gàng trên Mobile & Desktop) */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1.5 snap-x">
+            {rawMaterialZones.map((zone, idx) => {
+              const isSelected = zone.id === activeZone.id;
+              return (
+                <button
+                  key={zone.id}
+                  type="button"
+                  onClick={() => { setSelectedZoneId(zone.id); setConfirmDeleteZoneId(''); }}
+                  className={'snap-start inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ' + (isSelected ? 'bg-[#15803D] text-white border-[#15803D] shadow-sm' : 'bg-[#F8FAF4] text-[#1E3A24] border-[#2B5938]/20 hover:bg-[#ECFDF5] hover:border-[#16A34A]/50')}
+                >
+                  <Icon name="MapPin" className={'w-3.5 h-3.5 shrink-0 ' + (isSelected ? 'text-amber-300' : 'text-[#16A34A]')} />
+                  <span>{formatQuickZoneLabelStandalone(zone, idx)}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -5818,9 +6029,9 @@ function App() {
 
                 {mapMode === 'live' ? (
                   <iframe
-                    key={activeZone.id}
+                    key={activeZone.id + '-' + (activeZone.mapQuery || activeZone.address)}
                     title={'Bản đồ vùng nguyên liệu Hạt Lành Tràng Xá - ' + activeZone.title}
-                    src={'https://maps.google.com/maps?q=' + encodeURIComponent(activeZone.mapQuery) + '&t=&z=14&ie=UTF8&iwloc=&output=embed'}
+                    src={buildZoneEmbedUrlStandalone(activeZone)}
                     width="100%"
                     height="380"
                     allowFullScreen
@@ -5832,17 +6043,31 @@ function App() {
                   <svg viewBox="0 0 420 260" className="w-full h-[380px]">
                     <path d="M-10,205 Q85,155 170,185 T350,145 T440,170 L440,270 L-10,270 Z" fill="#DCE8D4" />
                     <path d="M-10,135 Q100,85 205,120 T430,80 L430,270 L-10,270 Z" fill="#E4EEDC" opacity="0.7" />
-                    <path d="M135,118 Q175,155 215,185" fill="none" stroke="#D97706" strokeWidth="2" strokeDasharray="5 4" />
-                    <path d="M285,86 Q255,140 215,185" fill="none" stroke="#2B5938" strokeWidth="2" strokeDasharray="5 4" />
-                    {MAP_ZONES.map((zone, idx) => {
+                    {rawMaterialZones.map((zone, idx) => {
+                      if (zone.id === hubZone.id) return null;
+                      const midX = (zone.cx + hubZone.cx) / 2;
+                      const midY = (zone.cy + hubZone.cy) / 2 + (idx % 2 === 0 ? 12 : -12);
+                      return (
+                        <path
+                          key={'route-' + zone.id}
+                          d={'M' + zone.cx + ',' + zone.cy + ' Q' + midX + ',' + midY + ' ' + hubZone.cx + ',' + hubZone.cy}
+                          fill="none"
+                          stroke={idx % 2 === 0 ? '#D97706' : '#2B5938'}
+                          strokeWidth="2"
+                          strokeDasharray="5 4"
+                        />
+                      );
+                    })}
+                    {rawMaterialZones.map((zone, idx) => {
                       const isAct = zone.id === activeZone.id;
+                      const numLabel = String(idx + 1).padStart(2, '0');
                       return (
                         <g key={zone.id} onClick={() => setSelectedZoneId(zone.id)} className="cursor-pointer">
                           {isAct && <circle cx={zone.cx} cy={zone.cy} r={24} fill="#2B5938" fillOpacity="0.14" />}
                           <circle cx={zone.cx} cy={zone.cy} r={isAct ? 14 : 11} fill={isAct ? '#2B5938' : '#FFFDF7'} stroke="#2B5938" strokeWidth="2.5" />
-                          <text x={zone.cx} y={zone.cy + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill={isAct ? '#FFFFFF' : '#2B5938'}>0{idx + 1}</text>
+                          <text x={zone.cx} y={zone.cy + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill={isAct ? '#FFFFFF' : '#2B5938'}>{numLabel}</text>
                           <rect x={zone.cx - 58} y={zone.cy + 18} width="116" height="20" rx="5" fill="#FFFDF7" fillOpacity="0.92" stroke="#2B5938" strokeOpacity="0.2" />
-                          <text x={zone.cx} y={zone.cy + 31} textAnchor="middle" fontSize="9" fontWeight="600" fill="#1E3A24">{zone.title.slice(0, 22)}</text>
+                          <text x={zone.cx} y={zone.cy + 31} textAnchor="middle" fontSize="9" fontWeight="600" fill="#1E3A24">{String(zone.title || '').slice(0, 22)}</text>
                         </g>
                       );
                     })}
@@ -5855,7 +6080,7 @@ function App() {
                     <p className="text-[11.5px] text-[#4B5563] truncate">{activeZone.address}</p>
                   </div>
                   <a
-                    href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(activeZone.mapQuery)}
+                    href={buildZoneDirectionsUrlStandalone(activeZone)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold px-3.5 py-2 rounded-full whitespace-nowrap shrink-0 shadow-sm"
@@ -5869,9 +6094,53 @@ function App() {
 
             <div className="lg:col-span-5 rounded-2xl border border-[#2B5938]/15 bg-[#FFFDF7] p-5 sm:p-6 flex flex-col justify-between gap-5">
               <div className="space-y-3">
-                <p className="font-mono text-xs font-semibold text-[#D97706]">{activeZone.code}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-xs font-semibold text-[#D97706]">{activeZone.code}</p>
+                  {isAdmin && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditZoneModal(activeZone)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#15803D] text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        <Icon name="Pencil" className="w-3 h-3" />
+                        <span>Sửa vùng này</span>
+                      </button>
+                      {confirmDeleteZoneId === activeZone.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmDeleteZoneStandalone(activeZone.id)}
+                            className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Xác nhận xóa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteZoneId('')}
+                            className="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteZoneId(activeZone.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          <Icon name="Trash2" className="w-3 h-3" />
+                          <span>Xóa</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <h3 className="font-display text-xl font-bold text-[#1E3A24]">{activeZone.title}</h3>
-                <p className="text-xs font-semibold text-[#15803D]">{activeZone.address}</p>
+                <p className="text-xs font-semibold text-[#15803D] flex items-start gap-1.5">
+                  <Icon name="MapPin" className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <span>{activeZone.address}</span>
+                </p>
                 <p className="text-sm text-[#526355] leading-relaxed">{activeZone.summary}</p>
                 <dl className="pt-3 border-t border-[#2B5938]/15 space-y-2.5 text-xs">
                   <div className="flex justify-between gap-3"><dt className="text-[#526355]">Đặc điểm địa hình</dt><dd className="font-semibold text-[#1E3A24] text-right">{activeZone.altitude}</dd></div>
@@ -5881,7 +6150,7 @@ function App() {
               </div>
               <div className="space-y-2">
                 <a
-                  href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(activeZone.mapQuery)}
+                  href={buildZoneDirectionsUrlStandalone(activeZone)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[#16A34A] text-[#15803D] hover:bg-[#15803D] hover:text-white text-xs font-bold transition-colors"
@@ -5898,20 +6167,35 @@ function App() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {MAP_ZONES.map((z, idx) => (
+            {rawMaterialZones.map((z, idx) => (
               <div
                 key={z.id}
-                onClick={() => { setSelectedZoneId(z.id); setMapMode('live'); }}
+                onClick={() => { setSelectedZoneId(z.id); setMapMode('live'); setConfirmDeleteZoneId(''); }}
                 className={'p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between gap-3 ' + (z.id === activeZone.id ? 'bg-[#F0FDF4] border-[#16A34A] shadow-md' : 'bg-[#F8FAF4] border-[#2B5938]/15 hover:border-[#2B5938]/40')}
               >
                 <div>
-                  <p className="font-mono text-xs font-bold text-[#D97706]">0{idx + 1}</p>
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="font-bold text-[#D97706]">{String(idx + 1).padStart(2, '0')}</span>
+                    <div className="flex items-center gap-1.5">
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); openEditZoneModal(z); }}
+                          title="Sửa vùng nguyên liệu"
+                          className="p-1 rounded-md text-[#15803D] hover:bg-emerald-100 cursor-pointer"
+                        >
+                          <Icon name="Pencil" className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <Icon name="MapPin" className="w-3.5 h-3.5 text-[#16A34A]" />
+                    </div>
+                  </div>
                   <h3 className="font-bold text-sm text-[#1E3A24] mt-1">{z.title}</h3>
                   <p className="text-[11.5px] font-medium text-[#15803D] mt-0.5">{z.address}</p>
                   <p className="text-xs text-[#526355] mt-1.5 leading-relaxed">{z.summary}</p>
                 </div>
                 <a
-                  href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(z.mapQuery)}
+                  href={buildZoneDirectionsUrlStandalone(z)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
@@ -6714,23 +6998,6 @@ function App() {
         </div>
       )}
 
-      {/* MODAL ADMIN: THÊM / SỬA LINK & QR */}
-      {isAdmin && editLinkQrModal && (
-        <div onClick={() => setEditLinkQrModal(null)} className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
-          <form onSubmit={handleSaveLinkQr} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
-            <h3 className="font-bold text-lg text-[#14532D]">{editLinkQrModal.isNew ? 'Thêm Link & QR minh chứng' : 'Sửa Link & QR'}</h3>
-            <input placeholder="Nhãn (VD: Video quy trình)" value={editLinkQrModal.badge} onChange={(e) => setEditLinkQrModal({ ...editLinkQrModal, badge: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
-            <input required placeholder="Tiêu đề *" value={editLinkQrModal.title} onChange={(e) => setEditLinkQrModal({ ...editLinkQrModal, title: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
-            <input required type="url" placeholder="URL (https://...) *" value={editLinkQrModal.url} onChange={(e) => setEditLinkQrModal({ ...editLinkQrModal, url: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
-            <textarea rows={2} placeholder="Mô tả ngắn" value={editLinkQrModal.description} onChange={(e) => setEditLinkQrModal({ ...editLinkQrModal, description: e.target.value })} className="w-full p-2.5 rounded-xl border text-sm" />
-            <div className="flex gap-2 pt-2">
-              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#274734] text-white font-bold text-sm cursor-pointer">Lưu</button>
-              <button type="button" onClick={() => setEditLinkQrModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
-            </div>
-          </form>
-        </div>
-      )}
-
       {/* MODAL ADMIN: THÊM / SỬA TUẦN HOÀN & TÁC ĐỘNG */}
       {isAdmin && editImpactModal && (
         <div onClick={() => setEditImpactModal(null)} className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
@@ -6865,6 +7132,129 @@ function App() {
             <div className="flex gap-2 pt-2">
               <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#1E5631] text-white font-bold text-sm cursor-pointer">Lưu lên đám mây</button>
               <button type="button" onClick={() => setEditJourneyModal(null)} className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer">Hủy</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL ADMIN: THÊM / SỬA VÙNG NGUYÊN LIỆU HẠT MAP */}
+      {isAdmin && editZoneModal && (
+        <div onClick={() => setEditZoneModal(null)} className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <form onSubmit={handleSaveZoneStandalone} onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl border border-emerald-200 shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-3.5 my-auto">
+            <div className="flex items-center justify-between gap-3 border-b border-emerald-100 pb-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#16A34A]">Quản trị Hạt Map · Supabase Sync</p>
+                <h3 className="font-display text-lg font-bold text-[#14532D]">
+                  {editZoneModal.isNew ? 'Thêm vùng nguyên liệu mới' : 'Chỉnh sửa vùng nguyên liệu'}
+                </h3>
+              </div>
+              <button type="button" onClick={() => setEditZoneModal(null)} className="p-2 rounded-full hover:bg-stone-100 text-stone-500 cursor-pointer" aria-label="Đóng">
+                <Icon name="X" className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#1E3A24]">Mã &amp; Tên xóm / Tiểu vùng *</label>
+                <input
+                  required
+                  type="text"
+                  placeholder="VD: VÙNG 02 • XÓM LÀ BO"
+                  value={editZoneModal.code}
+                  onChange={(e) => setEditZoneModal({ ...editZoneModal, code: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#1E3A24]">Tên vùng nguyên liệu (Tiêu đề lớn) *</label>
+                <input
+                  required
+                  type="text"
+                  placeholder="VD: Vùng mắc ca & chè xanh hữu cơ"
+                  value={editZoneModal.title}
+                  onChange={(e) => setEditZoneModal({ ...editZoneModal, title: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#1E3A24]">Địa chỉ chi tiết *</label>
+              <input
+                required
+                type="text"
+                placeholder="VD: Xóm Là Bo, xã Tràng Xá, tỉnh Thái Nguyên"
+                value={editZoneModal.address}
+                onChange={(e) => setEditZoneModal({ ...editZoneModal, address: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#1E3A24]">Tọa độ GPS (Vĩ độ, Kinh độ) hoặc Link Google Maps</label>
+              <input
+                type="text"
+                placeholder="VD: 21.682, 106.038 hoặc dán https://maps.google.com/..."
+                value={editZoneModal.mapInput}
+                onChange={(e) => setEditZoneModal({ ...editZoneModal, mapInput: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm font-mono"
+              />
+              <p className="text-[11px] text-[#526355]">
+                Tự động tạo bản đồ nhúng Google Maps và nút chỉ đường chính xác theo tọa độ, link hoặc địa chỉ này.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#1E3A24]">Mô tả phương thức canh tác</label>
+              <textarea
+                rows={3}
+                placeholder="VD: Canh tác theo hướng an toàn tại xóm Là Bo, xã Tràng Xá..."
+                value={editZoneModal.summary}
+                onChange={(e) => setEditZoneModal({ ...editZoneModal, summary: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#1E3A24]">Đặc điểm địa hình</label>
+                <input
+                  type="text"
+                  placeholder="VD: Đồi đất pha cát • 180m"
+                  value={editZoneModal.altitude}
+                  onChange={(e) => setEditZoneModal({ ...editZoneModal, altitude: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[#1E3A24]">Mùa vụ thu hoạch</label>
+                <input
+                  type="text"
+                  placeholder="VD: Vụ Xuân (Tháng 5–6) & Vụ Thu (Tháng 10–11)"
+                  value={editZoneModal.harvest}
+                  onChange={(e) => setEditZoneModal({ ...editZoneModal, harvest: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-bold text-[#1E3A24]">Sản phẩm ứng dụng</label>
+              <input
+                type="text"
+                placeholder="VD: Muối vừng truyền thống Tràng Xá, Kẹo Lạc Giòn Tan Truyền Thống"
+                value={editZoneModal.products}
+                onChange={(e) => setEditZoneModal({ ...editZoneModal, products: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-emerald-200 focus:border-[#16A34A] focus:outline-none text-sm"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-emerald-100">
+              <button type="button" onClick={() => setEditZoneModal(null)} className="px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer">Hủy bỏ</button>
+              <button type="submit" disabled={savingZone} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-60">
+                <Icon name="Save" className="w-4 h-4" />
+                <span>{savingZone ? 'Đang lưu...' : 'Lưu vùng nguyên liệu'}</span>
+              </button>
             </div>
           </form>
         </div>
@@ -7441,6 +7831,7 @@ export async function exportStandaloneHtml({
   );
   const seedStories = readJsonLocalStorage('hltx_seed_stories_v1', []);
   const startupJourney = readJsonLocalStorage('hltx_startup_journey_v1', []);
+  const hatMapZones = readJsonLocalStorage('hltx_hat_map_zones_v1', []);
   const savedHotline = localStorage.getItem('hltx_hotline_v1') || CONTACT_PHONE;
   const savedFinance = readJsonLocalStorage('hltx_finance_settings_v1', {
     initialCapital: Math.max(0, Number(localStorage.getItem('hltx_initial_capital_v1')) || 0),
@@ -7503,6 +7894,7 @@ export async function exportStandaloneHtml({
     circularItems,
     impactItems,
     messages,
+    hatMapZones,
     orders,
     projectFinance: {
       initialCapital: Math.max(0, Number(savedFinance.initialCapital) || 0),
