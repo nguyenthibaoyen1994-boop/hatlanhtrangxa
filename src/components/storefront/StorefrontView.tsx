@@ -60,7 +60,7 @@ import {
 } from './StartupPortalSections';
 
 export type MobileBottomTabId = 'home' | 'products' | 'explore' | 'journey' | 'account';
-export type MobileExploreSubTabId = 'map' | 'story' | 'passport';
+export type MobileExploreSubTabId = 'map' | 'story' | 'pitch' | 'passport';
 export type MobileJourneySubTabId = 'evidence' | 'steps' | 'videos' | 'members';
 
 function normalizeViText(input: string): string {
@@ -324,22 +324,23 @@ export function StorefrontView({
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
               Khám phá tương tác · Chọn mục xem nhanh
             </p>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
               {(
                 [
                   ['map', 'Hạt Map'],
-                  ['story', 'Story · Pitch'],
-                  ['passport', 'QR Passport'],
+                  ['story', 'Hạt Story'],
+                  ['pitch', 'Gọi vốn'],
+                  ['passport', 'Hộ chiếu QR'],
                 ] as const
               ).map(([subId, label]) => (
                 <button
                   key={subId}
                   type="button"
                   onClick={() => onChangeMobileExploreSubTab?.(subId)}
-                  className={`px-2 py-2 rounded-xl text-[11.5px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`snap-start shrink-0 px-3 py-2 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                     mobileExploreSubTab === subId
-                      ? 'bg-[#16A34A] text-white shadow-xs'
-                      : 'bg-[#F0FDF4] text-[#14532D] hover:bg-[#DCFCE7]'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95'
                   }`}
                 >
                   {label}
@@ -542,7 +543,7 @@ export function StorefrontView({
               </div>
 
               <div
-                className="flex items-center gap-1 p-1 bg-white/90 backdrop-blur-sm rounded-xl border border-emerald-300/80 overflow-x-auto max-w-full"
+                className="flex flex-nowrap items-center gap-1 p-1 bg-white/90 backdrop-blur-sm rounded-xl border border-emerald-300/80 overflow-x-auto whitespace-nowrap no-scrollbar max-w-full"
                 role="tablist"
                 aria-label="Lọc theo danh mục sản phẩm"
               >
@@ -586,146 +587,255 @@ export function StorefrontView({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {filteredProducts.map((product) => {
-                  const isAvailable = product.inStock && product.stock > 0;
+              <>
+                {/* Khu vực lướt ngang các sản phẩm Hạt Lành Tràng Xá (Mobile & Tablet) */}
+                <div className="lg:hidden py-2 -mx-3 sm:-mx-6">
+                  <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
+                    <h3 className="text-base font-bold text-emerald-900">
+                      Đặc sản Hạt Lành Tràng Xá
+                    </h3>
+                    <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                      Vuốt sang ngang ({filteredProducts.length}) →
+                    </span>
+                  </div>
 
-                  return (
-                    <article
-                      key={product.id}
-                      className="group bg-white/90 backdrop-blur-sm rounded-2xl border border-emerald-300/80 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:border-[#16A34A]"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onOpenProductDetail(product)}
-                        className="block w-full aspect-[4/3] bg-[#F7F4EA] overflow-hidden text-left cursor-pointer"
-                      >
-                        <SafeImage
-                          src={product.imageUrl}
-                          alt={product.name}
-                          className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                      </button>
+                  {/* Container vuốt ngang */}
+                  <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-6 pb-3 snap-x snap-mandatory">
+                    {filteredProducts.map((product) => {
+                      const isAvailable = product.inStock && product.stock > 0;
+                      const soldCount = getProductSoldCount(product);
+                      const reviewSummary = computeProductReviewSummary(
+                        productReviews,
+                        product.id,
+                        product.rating
+                      );
 
-                      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2 text-xs text-[#526355]">
-                            <span className="truncate">
-                              {CATEGORY_LABELS[product.category]} · {product.packaging}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPassport(product.latestBatchCode)}
-                              className="inline-flex items-center gap-1 font-mono font-semibold shrink-0 text-[#2B5938] hover:text-[#D97706] underline-offset-2 hover:underline cursor-pointer"
-                              title={`Xem Hạt Passport ${product.latestBatchCode}`}
-                            >
-                              <QrCode className="w-3.5 h-3.5" />
-                              <span>Passport</span>
-                            </button>
-                          </div>
-
-                          <h3 className="font-display text-lg font-bold text-[#1E3A24] leading-snug">
+                      return (
+                        <article
+                          key={product.id}
+                          className="snap-center shrink-0 w-[260px] sm:w-[280px] bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden flex flex-col justify-between"
+                        >
+                          <div>
+                            {/* Ảnh sản phẩm */}
                             <button
                               type="button"
                               onClick={() => onOpenProductDetail(product)}
-                              className="text-left hover:text-[#2B5938] transition-colors cursor-pointer"
+                              className="relative block h-40 w-full bg-amber-50 overflow-hidden text-left cursor-pointer"
                             >
-                              {product.name}
+                              <SafeImage
+                                src={product.imageUrl}
+                                alt={product.name}
+                                className="w-full h-full object-cover object-center"
+                              />
+                              <span className="absolute top-2 right-2 bg-amber-500 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow">
+                                Đã bán {soldCount.toLocaleString('vi-VN')}
+                              </span>
                             </button>
-                          </h3>
 
-                          <p className="text-xs text-[#4B5B4D] bg-[#F8FAF4] rounded-xl p-2.5 leading-relaxed line-clamp-3">
-                            <strong className="text-[#1E3A24]">Thành phần:</strong>{' '}
-                            {product.ingredients}
-                          </p>
+                            {/* Thông tin sản phẩm */}
+                            <div className="p-3">
+                              <h3 className="font-bold text-gray-800 text-sm line-clamp-2 min-h-[40px]">
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenProductDetail(product)}
+                                  className="text-left hover:text-emerald-700 transition-colors cursor-pointer"
+                                >
+                                  {product.name}
+                                </button>
+                              </h3>
 
-                          <p className="text-[11px] text-[#526355] font-mono">
-                            Mẻ <strong className="text-[#1E3A24]">{product.latestBatchCode}</strong>{' '}
-                            · {formatDateVN(product.latestRoastDate)}
-                          </p>
-                        </div>
-
-                        <div className="pt-3 border-t border-[#2B5938]/10 space-y-2.5">
-                          <div className="space-y-1.5">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="font-mono tabular-nums text-lg font-extrabold text-[#16A34A]">
-                                {formatVND(product.price)}
-                              </span>
-                              <span
-                                className={`text-xs font-semibold ${
-                                  isAvailable ? 'text-[#15803D]' : 'text-[#B45309]'
-                                }`}
+                              {/* Đánh giá 5 sao */}
+                              <button
+                                type="button"
+                                onClick={() => onOpenProductDetail(product)}
+                                className="flex items-center gap-1 mt-1 text-xs text-amber-500 cursor-pointer"
+                                aria-label={`Đánh giá ${reviewSummary.averageRating.toFixed(1)} trên 5 sao`}
                               >
-                                {isAvailable ? `Còn ${product.stock} phần` : 'Tạm hết mẻ'}
-                              </span>
-                            </div>
+                                <span aria-hidden="true">★★★★★</span>
+                                <span className="text-gray-500 tabular-nums">
+                                  ({reviewSummary.averageRating.toFixed(1)})
+                                </span>
+                              </button>
 
-                            {(() => {
-                              const reviewSummary = computeProductReviewSummary(
-                                productReviews,
-                                product.id,
-                                product.rating
-                              );
-                              return (
-                                <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
-                                  <button
-                                    type="button"
-                                    onClick={() => onOpenProductDetail(product)}
-                                    className="inline-flex items-center gap-0.5 text-[#F2A31B] hover:underline cursor-pointer"
-                                    aria-label={`Đánh giá ${reviewSummary.averageRating.toFixed(1)} trên 5 sao`}
-                                  >
-                                    <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
-                                    <span className="font-bold tabular-nums text-[#B45309]">
-                                      {reviewSummary.averageRating.toFixed(1)}
-                                    </span>
-                                    {reviewSummary.hasReviews && (
-                                      <span className="text-[11px] font-medium text-[#526355] ml-0.5">
-                                        ({reviewSummary.totalReviews})
-                                      </span>
-                                    )}
-                                  </button>
-                                  <span className="text-stone-300" aria-hidden="true">•</span>
-                                  <span className="text-[#526355] font-medium">
-                                    Đã bán{' '}
-                                    <strong className="font-mono font-bold text-[#1E3A24]">
-                                      {getProductSoldCount(product).toLocaleString('vi-VN')}
-                                    </strong>{' '}
-                                    {getProductUnitLabel(product.packaging)}
-                                  </span>
-                                </div>
-                              );
-                            })()}
+                              {/* Giá bán */}
+                              <div className="mt-2 flex items-baseline justify-between gap-2">
+                                <span className="text-base font-extrabold text-emerald-700 font-mono tabular-nums">
+                                  {Number(product.price).toLocaleString('vi-VN')}đ
+                                </span>
+                                <span
+                                  className={`text-[11px] font-semibold ${
+                                    isAvailable ? 'text-emerald-700' : 'text-amber-700'
+                                  }`}
+                                >
+                                  {isAvailable ? `Còn ${product.stock}` : 'Tạm hết'}
+                                </span>
+                              </div>
+                            </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          {/* Nút bấm đặt hàng lớn chuẩn Mobile */}
+                          <div className="p-3 pt-0">
                             <button
                               type="button"
                               disabled={!isAvailable}
                               onClick={() => handleQuickOrderClick(product)}
-                              className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap ${
+                              className={`w-full py-2.5 text-sm font-bold rounded-xl transition cursor-pointer ${
                                 isAvailable
-                                  ? 'bg-[#16A34A] hover:bg-[#15803D] text-white shadow-2xs'
-                                  : 'bg-[#DCFCE7] text-[#15803D] cursor-not-allowed'
+                                  ? 'bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white'
+                                  : 'bg-emerald-100 text-emerald-700 cursor-not-allowed'
                               }`}
                             >
-                              <ShoppingBag className="w-3.5 h-3.5" />
-                              <span>{isAvailable ? 'Đặt mua ngay' : 'Tạm hết'}</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onOpenProductDetail(product)}
-                              className="px-3 py-2.5 rounded-xl border border-emerald-300 text-xs font-bold text-[#14532D] hover:bg-[#DCFCE7] transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
-                            >
-                              Chi tiết
+                              {isAvailable ? 'Đặt mua ngay' : 'Tạm hết mẻ'}
                             </button>
                           </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Lưới 4 cột đầy đủ trên Desktop (>= 1024px) */}
+                <div className="hidden lg:grid lg:grid-cols-4 gap-6">
+                  {filteredProducts.map((product) => {
+                    const isAvailable = product.inStock && product.stock > 0;
+
+                    return (
+                      <article
+                        key={product.id}
+                        className="group bg-white/90 backdrop-blur-sm rounded-2xl border border-emerald-300/80 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:border-[#16A34A]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onOpenProductDetail(product)}
+                          className="block w-full aspect-[4/3] bg-[#F7F4EA] overflow-hidden text-left cursor-pointer"
+                        >
+                          <SafeImage
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        </button>
+
+                        <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2 text-xs text-[#526355]">
+                              <span className="truncate">
+                                {CATEGORY_LABELS[product.category]} · {product.packaging}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPassport(product.latestBatchCode)}
+                                className="inline-flex items-center gap-1 font-mono font-semibold shrink-0 text-[#2B5938] hover:text-[#D97706] underline-offset-2 hover:underline cursor-pointer"
+                                title={`Xem Hạt Passport ${product.latestBatchCode}`}
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                                <span>Passport</span>
+                              </button>
+                            </div>
+
+                            <h3 className="font-display text-lg font-bold text-[#1E3A24] leading-snug">
+                              <button
+                                type="button"
+                                onClick={() => onOpenProductDetail(product)}
+                                className="text-left hover:text-[#2B5938] transition-colors cursor-pointer"
+                              >
+                                {product.name}
+                              </button>
+                            </h3>
+
+                            <p className="text-xs text-[#4B5B4D] bg-[#F8FAF4] rounded-xl p-2.5 leading-relaxed line-clamp-3">
+                              <strong className="text-[#1E3A24]">Thành phần:</strong>{' '}
+                              {product.ingredients}
+                            </p>
+
+                            <p className="text-[11px] text-[#526355] font-mono">
+                              Mẻ <strong className="text-[#1E3A24]">{product.latestBatchCode}</strong>{' '}
+                              · {formatDateVN(product.latestRoastDate)}
+                            </p>
+                          </div>
+
+                          <div className="pt-3 border-t border-[#2B5938]/10 space-y-2.5">
+                            <div className="space-y-1.5">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span className="font-mono tabular-nums text-lg font-extrabold text-[#16A34A]">
+                                  {formatVND(product.price)}
+                                </span>
+                                <span
+                                  className={`text-xs font-semibold ${
+                                    isAvailable ? 'text-[#15803D]' : 'text-[#B45309]'
+                                  }`}
+                                >
+                                  {isAvailable ? `Còn ${product.stock} phần` : 'Tạm hết mẻ'}
+                                </span>
+                              </div>
+
+                              {(() => {
+                                const reviewSummary = computeProductReviewSummary(
+                                  productReviews,
+                                  product.id,
+                                  product.rating
+                                );
+                                return (
+                                  <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenProductDetail(product)}
+                                      className="inline-flex items-center gap-0.5 text-[#F2A31B] hover:underline cursor-pointer"
+                                      aria-label={`Đánh giá ${reviewSummary.averageRating.toFixed(1)} trên 5 sao`}
+                                    >
+                                      <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+                                      <span className="font-bold tabular-nums text-[#B45309]">
+                                        {reviewSummary.averageRating.toFixed(1)}
+                                      </span>
+                                      {reviewSummary.hasReviews && (
+                                        <span className="text-[11px] font-medium text-[#526355] ml-0.5">
+                                          ({reviewSummary.totalReviews})
+                                        </span>
+                                      )}
+                                    </button>
+                                    <span className="text-stone-300" aria-hidden="true">•</span>
+                                    <span className="text-[#526355] font-medium">
+                                      Đã bán{' '}
+                                      <strong className="font-mono font-bold text-[#1E3A24]">
+                                        {getProductSoldCount(product).toLocaleString('vi-VN')}
+                                      </strong>{' '}
+                                      {getProductUnitLabel(product.packaging)}
+                                    </span>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={!isAvailable}
+                                onClick={() => handleQuickOrderClick(product)}
+                                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer min-h-[40px] whitespace-nowrap ${
+                                  isAvailable
+                                    ? 'bg-[#16A34A] hover:bg-[#15803D] text-white shadow-2xs'
+                                    : 'bg-[#DCFCE7] text-[#15803D] cursor-not-allowed'
+                                }`}
+                              >
+                                <ShoppingBag className="w-3.5 h-3.5" />
+                                <span>{isAvailable ? 'Đặt mua ngay' : 'Tạm hết'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => onOpenProductDetail(product)}
+                                className="px-3 py-2.5 rounded-xl border border-emerald-300 text-xs font-bold text-[#14532D] hover:bg-[#DCFCE7] transition-colors cursor-pointer min-h-[40px] whitespace-nowrap shrink-0"
+                              >
+                                Chi tiết
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </section>
 
@@ -1004,7 +1114,7 @@ export function StorefrontView({
         {/* SECTION 6: PITCH DECK & BRAND HUB */}
         <div
           className={vis(
-            mobileTab === 'explore' && mobileExploreSubTab === 'story',
+            mobileTab === 'explore' && mobileExploreSubTab === 'pitch',
             activeNav === 'pitch' || activeNav === 'brandhub'
           )}
         >
@@ -1030,7 +1140,7 @@ export function StorefrontView({
         {/* SECTION 8: TUẦN HOÀN BAO BÌ & TÁC ĐỘNG DỰ ÁN (HOME & PITCH/GREEN) */}
         <div
           className={vis(
-            mobileTab === 'explore' && mobileExploreSubTab === 'story',
+            mobileTab === 'explore' && mobileExploreSubTab === 'pitch',
             activeNav === 'home' || activeNav === 'pitch'
           )}
         >

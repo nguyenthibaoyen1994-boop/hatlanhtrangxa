@@ -136,13 +136,14 @@
   animation: hltx-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
+/* Ẩn thanh cuộn ngang nhưng vẫn cho phép vuốt mượt trên điện thoại */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;  /* IE và Edge */
+  scrollbar-width: none;  /* Firefox */
+  -webkit-overflow-scrolling: touch;
 }
 
 

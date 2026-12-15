@@ -267,7 +267,7 @@ export function AdminLayout({
           </div>
 
           {/* Mobile Tab Bar */}
-          <div className="lg:hidden border-t border-[#2E7D32]/10 bg-white px-2 py-1.5 overflow-x-auto">
+          <div className="lg:hidden border-t border-[#2E7D32]/10 bg-white px-2 py-1.5 overflow-x-auto no-scrollbar">
             <div className="flex items-center gap-1 min-w-max">
               {TAB_CONFIG.map((tab) => {
                 const Icon = tab.icon;

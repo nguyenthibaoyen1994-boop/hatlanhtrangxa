@@ -3292,8 +3292,30 @@ function App() {
   const [mobileExploreSubTab, setMobileExploreSubTab] = useState('map');
   const [mobileJourneySubTab, setMobileJourneySubTab] = useState('evidence');
 
+  // Danh sách các tab chính của dự án Hạt Lành Tràng Xá (vuốt ngang mượt, không xuống dòng)
+  const PROJECT_TABS = [
+    { id: 'products', label: 'Sản phẩm', targetId: 'gian-hang' },
+    { id: 'hat-map', label: 'Hạt Map', targetId: 'hat-map' },
+    { id: 'hat-story', label: 'Hạt Story', targetId: 'hat-story' },
+    { id: 'pitch', label: 'Gọi vốn', targetId: 'pitch-brand-hub' },
+    { id: 'qr-passport', label: 'Hộ chiếu QR', targetId: 'truy-xuat' },
+    { id: 'evidence', label: 'Minh chứng', targetId: 'minh-chung-du-an' },
+    { id: 'makers', label: 'Người gieo hạt', targetId: 'nguoi-gieo-hat' },
+  ];
+  const [activeTab, setActiveTab] = useState('products');
+
   const switchMobileTab = (tabId) => {
     setMobileTab(tabId);
+    if (tabId === 'products') setActiveTab('products');
+    else if (tabId === 'explore') {
+      if (mobileExploreSubTab === 'map') setActiveTab('hat-map');
+      else if (mobileExploreSubTab === 'story') setActiveTab('hat-story');
+      else if (mobileExploreSubTab === 'pitch') setActiveTab('pitch');
+      else if (mobileExploreSubTab === 'passport') setActiveTab('qr-passport');
+    } else if (tabId === 'journey') {
+      if (mobileJourneySubTab === 'evidence') setActiveTab('evidence');
+      else if (mobileJourneySubTab === 'members') setActiveTab('makers');
+    }
     try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
   };
 
@@ -3978,6 +4000,14 @@ function App() {
   }, [supabaseClient, supabaseConfig]);
 
   const scrollTo = (id) => {
+    if (id === 'gian-hang') setActiveTab('products');
+    else if (id === 'hat-map') setActiveTab('hat-map');
+    else if (id === 'hat-story' || id === 'su-tich-hat') setActiveTab('hat-story');
+    else if (id === 'pitch-brand-hub' || id === 'brand-hub-card' || id === 'tuan-hoan-tac-dong') setActiveTab('pitch');
+    else if (id === 'truy-xuat') setActiveTab('qr-passport');
+    else if (id === 'minh-chung-du-an' || id === 'link-qr-minh-chung') setActiveTab('evidence');
+    else if (id === 'nguoi-gieo-hat') setActiveTab('makers');
+
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       if (id === 'dau-trang') {
         setMobileTab('home');
@@ -3986,8 +4016,11 @@ function App() {
       } else if (id === 'hat-map') {
         setMobileExploreSubTab('map');
         setMobileTab('explore');
-      } else if (id === 'hat-story' || id === 'su-tich-hat' || id === 'pitch-brand-hub' || id === 'brand-hub-card' || id === 'tuan-hoan-tac-dong') {
+      } else if (id === 'hat-story' || id === 'su-tich-hat') {
         setMobileExploreSubTab('story');
+        setMobileTab('explore');
+      } else if (id === 'pitch-brand-hub' || id === 'brand-hub-card' || id === 'tuan-hoan-tac-dong') {
+        setMobileExploreSubTab('pitch');
         setMobileTab('explore');
       } else if (id === 'truy-xuat') {
         setMobileExploreSubTab('passport');
@@ -4025,6 +4058,35 @@ function App() {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
+
+  const handleSelectProjectTab = (tabId) => {
+    setActiveTab(tabId);
+    const matched = PROJECT_TABS.find((t) => t.id === tabId);
+    if (matched) {
+      scrollTo(matched.targetId);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onScroll = () => {
+      if (window.innerWidth < 768) return;
+      const offset = 180;
+      let current = 'products';
+      for (let i = 0; i < PROJECT_TABS.length; i += 1) {
+        const el = document.getElementById(PROJECT_TABS[i].targetId);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= offset) {
+            current = PROJECT_TABS[i].id;
+          }
+        }
+      }
+      setActiveTab((prev) => (prev === current ? prev : current));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // --- XUẤT FILE index.html HOÀN CHỈNH (LƯU CỨNG TOÀN BỘ THAY ĐỔI) ---
   const handleDownloadLatestHtml = () => {
@@ -5893,19 +5955,32 @@ function App() {
             </div>
           </div>
 
-          <div className="hidden md:flex xl:hidden border-t border-emerald-200 px-2.5 py-2 flex-wrap items-center justify-center gap-1.5">
-            {NAV_ITEMS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => scrollTo(id)}
-                className="px-2.5 py-1 rounded-full text-[11.5px] font-bold bg-white text-[#14532D] border border-emerald-200 hover:bg-[#DCFCE7] cursor-pointer"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
         </header>
+        </div>
+
+        {/* THANH TAB VUỐT NGANG DỰ ÁN HẠT LÀNH TRÀNG XÁ */}
+        <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-gray-100">
+          <div className="max-w-7xl mx-auto flex flex-nowrap items-center md:justify-center gap-2 overflow-x-auto whitespace-nowrap no-scrollbar px-3 py-2.5 snap-x">
+            {PROJECT_TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => handleSelectProjectTab(tab.id)}
+                  className={
+                    'snap-start shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 cursor-pointer ' +
+                    (isActive
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95')
+                  }
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -5916,21 +5991,22 @@ function App() {
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
               Khám phá tương tác · Chọn mục xem nhanh
             </p>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
               {[
-                ['map', 'Hạt Map'],
-                ['story', 'Story · Pitch'],
-                ['passport', 'QR Passport'],
-              ].map(([subId, label]) => (
+                ['map', 'Hạt Map', 'hat-map'],
+                ['story', 'Hạt Story', 'hat-story'],
+                ['pitch', 'Gọi vốn', 'pitch'],
+                ['passport', 'Hộ chiếu QR', 'qr-passport'],
+              ].map(([subId, label, tabKey]) => (
                 <button
                   key={subId}
                   type="button"
-                  onClick={() => setMobileExploreSubTab(subId)}
+                  onClick={() => { setMobileExploreSubTab(subId); setActiveTab(tabKey); }}
                   className={
-                    'px-2 py-2 rounded-xl text-[11.5px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ' +
+                    'snap-start shrink-0 px-3 py-2 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ' +
                     (mobileExploreSubTab === subId
-                      ? 'bg-[#16A34A] text-white shadow-xs'
-                      : 'bg-[#F0FDF4] text-[#14532D] hover:bg-[#DCFCE7]')
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95')
                   }
                 >
                   {label}
@@ -6222,7 +6298,7 @@ function App() {
         </section>
 
         {/* SECTION 4: GIAN HÀNG SẢN PHẨM */}
-        <section id="gian-hang" className={(mobileTab === 'home' || mobileTab === 'products' ? 'block ' : 'hidden ') + 'md:block space-y-6 scroll-mt-24'}>
+        <section id="gian-hang" className={(mobileTab === 'home' || mobileTab === 'products' ? 'block ' : 'hidden ') + 'md:block space-y-6 scroll-mt-32'}>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A]">
@@ -6240,7 +6316,7 @@ function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 p-1 bg-white/90 backdrop-blur-sm rounded-xl border border-emerald-300/80 overflow-x-auto max-w-full">
+              <div className="flex flex-nowrap items-center gap-1 p-1 bg-white/90 backdrop-blur-sm rounded-xl border border-emerald-300/80 overflow-x-auto whitespace-nowrap no-scrollbar max-w-full">
                 {['all', 'muoi-vung', 'keo-lac', 'bot-ngu-coc', 'sua-hat', 'combo'].map((c) => (
                   <button
                     key={c}
@@ -6290,7 +6366,115 @@ function App() {
           {/* KHỐI QUẢN TRỊ VỐN, THỐNG KÊ BÁN RA - VỐN - LÃI & SỬA NHANH GIÁ SẢN PHẨM (ADMIN / ?edit=1) */}
           {isAdmin && renderAdminFinanceDashboard('hltx-standalone')}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Khu vực lướt ngang các sản phẩm Hạt Lành Tràng Xá (Mobile & Tablet) */}
+          <div className="lg:hidden py-2 -mx-3 sm:-mx-6">
+            <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
+              <h3 className="text-base font-bold text-emerald-900">
+                Đặc sản Hạt Lành Tràng Xá
+              </h3>
+              <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                Vuốt sang ngang ({visibleProducts.length}) →
+              </span>
+            </div>
+
+            {visibleProducts.length === 0 ? (
+              <div className="mx-4 sm:mx-6 py-10 text-center rounded-2xl bg-white/90 border border-emerald-200 text-sm text-[#15803D]">
+                Hiện chưa có sản phẩm nào phù hợp.
+              </div>
+            ) : (
+              <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-6 pb-3 snap-x snap-mandatory">
+                {visibleProducts.map((p) => {
+                  const isAvailable = Math.max(0, Number(p.stock) || 0) > 0 && p.inStock !== false;
+                  const soldCount = getProductSoldCountStandalone(p);
+                  const revSum = computeProductReviewSummaryStandalone(productReviews, p.id, p.rating);
+                  return (
+                    <article
+                      key={p.id}
+                      className="snap-center shrink-0 w-[260px] sm:w-[280px] bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden flex flex-col justify-between"
+                    >
+                      <div>
+                        {/* Ảnh sản phẩm */}
+                        <div
+                          onClick={() => setActiveProduct(p)}
+                          className="relative h-40 w-full bg-amber-50 overflow-hidden cursor-pointer"
+                        >
+                          {p.imageUrl ? (
+                            <img
+                              src={p.imageUrl}
+                              alt={p.name}
+                              className="w-full h-full object-cover object-center"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs text-emerald-700 font-bold">
+                              Hạt Lành Tràng Xá
+                            </div>
+                          )}
+                          <span className="absolute top-2 right-2 bg-amber-500 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow">
+                            Đã bán {soldCount.toLocaleString('vi-VN')}
+                          </span>
+                        </div>
+
+                        {/* Thông tin sản phẩm */}
+                        <div className="p-3">
+                          <h3
+                            onClick={() => setActiveProduct(p)}
+                            className="font-bold text-gray-800 text-sm line-clamp-2 min-h-[40px] cursor-pointer hover:text-emerald-700"
+                          >
+                            {p.name}
+                          </h3>
+
+                          {/* Đánh giá 5 sao */}
+                          <button
+                            type="button"
+                            onClick={() => setActiveProduct(p)}
+                            className="flex items-center gap-1 mt-1 text-xs text-amber-500 cursor-pointer"
+                            aria-label={'Đánh giá ' + revSum.averageRating.toFixed(1) + ' trên 5 sao'}
+                          >
+                            <span aria-hidden="true">★★★★★</span>
+                            <span className="text-gray-500 tabular-nums">({revSum.averageRating.toFixed(1)})</span>
+                          </button>
+
+                          {/* Giá bán */}
+                          <div className="mt-2 flex items-baseline justify-between gap-2">
+                            <span className="text-base font-extrabold text-emerald-700 font-mono tabular-nums">
+                              {Number(p.price || 0).toLocaleString('vi-VN')}đ
+                            </span>
+                            <span className={'text-[11px] font-semibold ' + (isAvailable ? 'text-emerald-700' : 'text-amber-700')}>
+                              {isAvailable ? ('Còn ' + Math.max(0, Math.round(Number(p.stock) || 0))) : 'Tạm hết'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Nút bấm đặt hàng lớn chuẩn Mobile */}
+                      <div className="p-3 pt-0 space-y-1.5">
+                        <button
+                          type="button"
+                          disabled={!isAvailable}
+                          onClick={() => handleQuickOrder(p)}
+                          className={'w-full py-2.5 text-sm font-bold rounded-xl transition cursor-pointer ' + (isAvailable ? 'bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white' : 'bg-emerald-100 text-emerald-700 cursor-not-allowed')}
+                        >
+                          {isAvailable ? 'Đặt mua ngay' : 'Tạm hết mẻ'}
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setEditProductModal({ ...p, rating: normalizeProductRatingStandalone(p.rating), soldCount: getProductSoldCountStandalone(p), isNew: false })}
+                            className="w-full py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold cursor-pointer"
+                          >
+                            Sửa SP (Admin)
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Lưới 4 cột đầy đủ trên Desktop (>= 1024px) */}
+          <div className="hidden lg:grid lg:grid-cols-4 gap-6">
             {visibleProducts.map((p) => (
               <article key={p.id} className="bg-white/90 backdrop-blur-sm rounded-2xl border border-emerald-300/80 overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-md hover:border-[#16A34A] transition-all">
                 <div>
@@ -7022,7 +7206,7 @@ function App() {
         </section>
 
         {/* SECTION 10: HẠT PASSPORT & QUÉT QR TRUY XUẤT */}
-        <section id="truy-xuat" className={(mobileTab === 'explore' && mobileExploreSubTab === 'passport' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-6 sm:p-8 border border-[#2B5938]/15 space-y-6 scroll-mt-24'}>
+        <section id="truy-xuat" className={(mobileTab === 'explore' && mobileExploreSubTab === 'passport' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-6 sm:p-8 border border-[#2B5938]/15 space-y-6 scroll-mt-32'}>
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
@@ -7117,7 +7301,7 @@ function App() {
         </section>
 
         {/* SECTION 11: HẠT MAP (GOOGLE MAPS + SƠ ĐỒ MINH HỌA + HỒ SƠ VÙNG + ADMIN CRUD) */}
-        <section id="hat-map" className={(mobileTab === 'explore' && mobileExploreSubTab === 'map' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-5 sm:p-8 border border-[#2B5938]/15 space-y-5 scroll-mt-24'}>
+        <section id="hat-map" className={(mobileTab === 'explore' && mobileExploreSubTab === 'map' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-5 sm:p-8 border border-[#2B5938]/15 space-y-5 scroll-mt-32'}>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
@@ -7148,7 +7332,7 @@ function App() {
           </div>
 
           {/* Thanh chọn nhanh các điểm vùng (Vuốt ngang gọn gàng trên Mobile & Desktop) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1.5 snap-x">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1.5 snap-x">
             {rawMaterialZones.map((zone, idx) => {
               const isSelected = zone.id === activeZone.id;
               return (
@@ -7374,7 +7558,7 @@ function App() {
         </section>
 
         {/* SECTION 12: CAM KẾT 3 KHÔNG */}
-        <section id="hat-story" className={(mobileTab === 'explore' && mobileExploreSubTab === 'story' ? 'block ' : 'hidden ') + 'md:block space-y-8 scroll-mt-24'}>
+        <section id="hat-story" className={(mobileTab === 'explore' && mobileExploreSubTab === 'story' ? 'block ' : 'hidden ') + 'md:block space-y-8 scroll-mt-32'}>
           {/* CAM KẾT 3 KHÔNG */}
           <div className="bg-[#FFFDF7] rounded-3xl p-6 sm:p-8 border border-[#2B5938]/15">
             <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-6">
@@ -7402,7 +7586,7 @@ function App() {
         </section>
 
         {/* SECTION 13: PITCH DECK & BRAND HUB */}
-        <section id="pitch-brand-hub" className={(mobileTab === 'explore' && mobileExploreSubTab === 'story' ? 'block ' : 'hidden ') + 'md:block scroll-mt-24'}>
+        <section id="pitch-brand-hub" className={(mobileTab === 'explore' && mobileExploreSubTab === 'pitch' ? 'block ' : 'hidden ') + 'md:block scroll-mt-32'}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#2B5938]/20 space-y-5">
               <div className="space-y-1.5">
@@ -7530,7 +7714,7 @@ function App() {
         </section>
 
         {/* SECTION 15: TUẦN HOÀN BAO BÌ & TÁC ĐỘNG DỰ ÁN */}
-        <div id="tuan-hoan-tac-dong" className={(mobileTab === 'explore' && mobileExploreSubTab === 'story' ? 'block ' : 'hidden ') + 'md:block w-full rounded-3xl overflow-hidden border border-emerald-900/15 shadow-sm scroll-mt-24'}>
+        <div id="tuan-hoan-tac-dong" className={(mobileTab === 'explore' && mobileExploreSubTab === 'pitch' ? 'block ' : 'hidden ') + 'md:block w-full rounded-3xl overflow-hidden border border-emerald-900/15 shadow-sm scroll-mt-32'}>
           <section className="bg-[#23382B] px-5 py-9 sm:px-8 lg:px-10">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <p className="text-base font-semibold text-white/95 sm:text-lg">
@@ -9441,12 +9625,14 @@ export async function exportStandaloneHtml({
     .hltx-sheet-up {
       animation: hltx-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
+    /* Ẩn thanh cuộn ngang nhưng vẫn cho phép vuốt mượt trên điện thoại */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;  /* IE và Edge */
+      scrollbar-width: none;  /* Firefox */
+      -webkit-overflow-scrolling: touch;
     }
   </style>
 </head>

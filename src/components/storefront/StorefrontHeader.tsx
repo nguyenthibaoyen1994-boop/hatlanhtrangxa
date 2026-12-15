@@ -21,7 +21,28 @@ interface StorefrontHeaderProps {
   onMobileSearchChange?: (value: string) => void;
   onMobileGoAccount?: () => void;
   onMobileGoHome?: () => void;
+  activeQuickTab?: ProjectQuickTabId;
 }
+
+export type ProjectQuickTabId =
+  | 'products'
+  | 'hat-map'
+  | 'hat-story'
+  | 'pitch'
+  | 'qr-passport'
+  | 'evidence'
+  | 'makers';
+
+// Danh sách các tab điều hướng dự án Hạt Lành Tràng Xá (vuốt ngang mượt, không xuống dòng)
+const TABS: { id: ProjectQuickTabId; label: string; nav: StorefrontNav }[] = [
+  { id: 'products', label: 'Sản phẩm', nav: 'products' },
+  { id: 'hat-map', label: 'Hạt Map', nav: 'map' },
+  { id: 'hat-story', label: 'Hạt Story', nav: 'story' },
+  { id: 'pitch', label: 'Gọi vốn', nav: 'pitch' },
+  { id: 'qr-passport', label: 'Hộ chiếu QR', nav: 'passport' },
+  { id: 'evidence', label: 'Minh chứng', nav: 'evidence' },
+  { id: 'makers', label: 'Người gieo hạt', nav: 'makers' },
+];
 
 const NAV_ITEMS: { id: StorefrontNav; label: string }[] = [
   { id: 'home', label: 'Trang chủ' },
@@ -54,12 +75,31 @@ export function StorefrontHeader({
   onMobileSearchChange,
   onMobileGoAccount,
   onMobileGoHome,
+  activeQuickTab,
 }: StorefrontHeaderProps) {
   const { logoSrc } = useOfficialBrandLogo();
   const canShowAdminTools =
     isAuthenticated ||
     (typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('edit') === '1');
+
+  const resolvedQuickTab: ProjectQuickTabId | '' =
+    activeQuickTab ||
+    (activeNav === 'products'
+      ? 'products'
+      : activeNav === 'map'
+        ? 'hat-map'
+        : activeNav === 'story'
+          ? 'hat-story'
+          : activeNav === 'pitch' || activeNav === 'brandhub'
+            ? 'pitch'
+            : activeNav === 'passport' || activeNav === 'qr'
+              ? 'qr-passport'
+              : activeNav === 'evidence'
+                ? 'evidence'
+                : activeNav === 'makers'
+                  ? 'makers'
+                  : '');
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 md:bg-[#F0FDF4]/95 backdrop-blur-md border-b border-emerald-100 md:border-emerald-300/80 shadow-2xs">
@@ -294,26 +334,27 @@ export function StorefrontHeader({
         </div>
       </div>
 
-      {/* Tablet Wrapped Pill Nav Strip (768px - 1023px only; mobile uses Bottom Nav) */}
+      {/* Sticky Horizontal Quick Tabs Bar (Mobile + Tablet + Desktop) */}
       <nav
-        aria-label="Menu điều hướng máy tính bảng"
-        className="hidden md:block lg:hidden border-t border-emerald-200 bg-[#F0FDF4]"
+        aria-label="Danh mục dự án Hạt Lành Tràng Xá"
+        className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-t border-gray-100"
       >
-        <div className="max-w-7xl mx-auto px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
-          {NAV_ITEMS.map((item) => {
-            const active = activeNav === item.id;
+        <div className="max-w-7xl mx-auto flex flex-nowrap items-center md:justify-center gap-2 overflow-x-auto whitespace-nowrap no-scrollbar px-3 py-2.5 snap-x">
+          {TABS.map((tab) => {
+            const isActive = resolvedQuickTab === tab.id;
             return (
               <button
-                key={item.id}
+                key={tab.id}
                 type="button"
-                onClick={() => onSelectNav(item.id)}
-                className={`px-3 py-1.5 rounded-full text-[12.5px] font-bold whitespace-nowrap min-h-[34px] inline-flex items-center justify-center transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#16A34A] text-white shadow-2xs'
-                    : 'bg-white/80 text-[#14532D] border border-emerald-200/80 hover:bg-white'
+                aria-pressed={isActive}
+                onClick={() => onSelectNav(tab.nav)}
+                className={`snap-start shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                  isActive
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95'
                 }`}
               >
-                {item.label}
+                {tab.label}
               </button>
             );
           })}

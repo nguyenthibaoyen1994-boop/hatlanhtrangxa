@@ -504,7 +504,7 @@ export function HatVideoSection({
       </div>
 
       {/* Hàng thẻ video cuộn ngang trên mobile / lưới 3 cột trên desktop */}
-      <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
+      <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto no-scrollbar pb-4 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
         {videos.map((item) => {
           const resolvedThumb = resolveVideoThumbnailUrl(item);
           const resolvedCaption = item.caption || item.description || '';

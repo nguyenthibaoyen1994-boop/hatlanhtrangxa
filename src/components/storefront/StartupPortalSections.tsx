@@ -522,7 +522,7 @@ export function HatMapSection({ onSelectNav, isAdmin = false, showToast }: Porta
         )}
 
         {/* Thanh chọn nhanh các điểm vùng (Vuốt ngang gọn gàng trên Mobile & Desktop) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1.5 snap-x">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1.5 snap-x">
           {rawMaterialZones.map((zone, idx) => {
             const isSelected = zone.id === activeZone.id;
             return (

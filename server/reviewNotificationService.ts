@@ -1,4 +1,11 @@
-import admin from 'firebase-admin';
+import {
+  applicationDefault,
+  cert,
+  getApps,
+  initializeApp,
+  type ServiceAccount,
+} from 'firebase-admin/app';
+import { getMessaging } from 'firebase-admin/messaging';
 import nodemailer, { type Transporter } from 'nodemailer';
 
 export interface ReviewNotificationUser {
@@ -70,7 +77,7 @@ export function resolveBaseAppUrl(requestOrigin?: string): string {
 }
 
 function ensureFirebaseAdminInitialized(): boolean {
-  if (admin.apps.length > 0) {
+  if (getApps().length > 0) {
     firebaseReady = true;
     return true;
   }
@@ -89,13 +96,13 @@ function ensureFirebaseAdminInitialized(): boolean {
 
   try {
     if (rawJson) {
-      const parsed = JSON.parse(rawJson) as admin.ServiceAccount;
-      admin.initializeApp({
-        credential: admin.credential.cert(parsed),
+      const parsed = JSON.parse(rawJson) as ServiceAccount;
+      initializeApp({
+        credential: cert(parsed),
       });
     } else {
-      admin.initializeApp({
-        credential: admin.credential.applicationDefault(),
+      initializeApp({
+        credential: applicationDefault(),
       });
     }
     firebaseReady = true;
@@ -133,7 +140,7 @@ export function getNotificationChannelsStatus(): {
   emailConfigured: boolean;
 } {
   const pushConfigured = Boolean(
-    admin.apps.length > 0 ||
+    getApps().length > 0 ||
       String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim() ||
       String(process.env.GOOGLE_APPLICATION_CREDENTIALS || '').trim()
   );
@@ -181,7 +188,7 @@ export async function sendRealTimeReviewRequest(
     } else {
       pushResult.attempted = true;
       try {
-        await admin.messaging().send({
+        await getMessaging().send({
           token: fcmToken,
           notification: { title, body },
           data: {

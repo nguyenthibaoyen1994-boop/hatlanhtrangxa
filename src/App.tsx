@@ -1287,8 +1287,11 @@ export default function App() {
       else if (nav === 'map') {
         setMobileExploreSubTab('map');
         setMobileTab('explore');
-      } else if (nav === 'story' || nav === 'pitch' || nav === 'brandhub') {
+      } else if (nav === 'story') {
         setMobileExploreSubTab('story');
+        setMobileTab('explore');
+      } else if (nav === 'pitch' || nav === 'brandhub') {
+        setMobileExploreSubTab('pitch');
         setMobileTab('explore');
       } else if (nav === 'passport' || nav === 'qr') {
         setMobileExploreSubTab('passport');
@@ -1571,6 +1574,29 @@ export default function App() {
         <StorefrontHeader
           activeNav={activeNav}
           onSelectNav={handleSelectNav}
+          activeQuickTab={
+            mobileTab === 'products' || activeNav === 'products'
+              ? 'products'
+              : (mobileTab === 'explore' && mobileExploreSubTab === 'map') || activeNav === 'map'
+                ? 'hat-map'
+                : (mobileTab === 'explore' && mobileExploreSubTab === 'story') || activeNav === 'story'
+                  ? 'hat-story'
+                  : (mobileTab === 'explore' && mobileExploreSubTab === 'pitch') ||
+                      activeNav === 'pitch' ||
+                      activeNav === 'brandhub'
+                    ? 'pitch'
+                    : (mobileTab === 'explore' && mobileExploreSubTab === 'passport') ||
+                        activeNav === 'passport' ||
+                        activeNav === 'qr'
+                      ? 'qr-passport'
+                      : (mobileTab === 'journey' && mobileJourneySubTab === 'evidence') ||
+                          activeNav === 'evidence'
+                        ? 'evidence'
+                        : (mobileTab === 'journey' && mobileJourneySubTab === 'members') ||
+                            activeNav === 'makers'
+                          ? 'makers'
+                          : undefined
+          }
           cartCount={cartCount}
           isAuthenticated={session.authenticated}
           onOpenCart={() => setCartOpen(true)}

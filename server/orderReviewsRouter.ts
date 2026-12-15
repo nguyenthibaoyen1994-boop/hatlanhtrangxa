@@ -198,10 +198,15 @@ async function resolveOrderForReview(
   if (mut?.deleted) return null;
 
   const effectiveStatus = String(mut?.status || matchedRow.status || 'pending');
-  const items = extractOrderLineItems({
+  const rawItems = extractOrderLineItems({
     items: matchedRow.items as Array<Record<string, unknown>> | undefined,
     items_summary: String(matchedRow.items_summary ?? matchedRow.itemsSummary ?? ''),
   });
+  const items = rawItems.map((item) => ({
+    productId: item.productId,
+    productName: String(item.productName || '').trim(),
+    quantity: item.quantity,
+  }));
 
   return {
     orderId,

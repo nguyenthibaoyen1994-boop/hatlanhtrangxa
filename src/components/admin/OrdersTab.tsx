@@ -315,7 +315,7 @@ export function OrdersTab({
       </div>
 
       {/* Status Filter Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-[#E8F5E9]/70 rounded-lg overflow-x-auto">
+      <div className="flex items-center gap-1 p-1 bg-[#E8F5E9]/70 rounded-lg overflow-x-auto no-scrollbar">
         {(
           [
             { id: 'all', label: 'Tất cả' },
