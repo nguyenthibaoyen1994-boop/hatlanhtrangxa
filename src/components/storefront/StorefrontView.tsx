@@ -289,8 +289,7 @@ export function StorefrontView({
     }
 
     if (targetId === 'giam-khao') {
-      onSelectNav('pitch');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      onRequestAdminAccess();
       return;
     }
 

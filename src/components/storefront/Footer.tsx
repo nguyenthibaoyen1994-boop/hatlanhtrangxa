@@ -87,7 +87,7 @@ export function Footer({ onNavigate }: FooterProps) {
                 <button
                   type="button"
                   onClick={() => scrollToSection('giam-khao')}
-                  className="hover:text-[#D4A853] transition-colors cursor-pointer text-left"
+                  className="mt-1 px-3.5 py-2 bg-[#162b1e] hover:bg-emerald-900 border border-emerald-500/40 text-white text-sm font-medium rounded-lg transition cursor-pointer text-left"
                 >
                   Trang dành cho giám khảo
                 </button>

@@ -4157,9 +4157,9 @@ function App() {
 
   const handleLoginSubmit = (e) => {
     e.preventDefault();
-    const u = loginUser.trim().toLowerCase();
+    const u = (loginUser || 'Hạt Lành Tràng Xá').trim().toLowerCase();
     const validUsers = ['hạt lành tràng xá', 'hat lanh trang xa', 'admin', 'baoyen'];
-    if (validUsers.includes(u) && loginPass.trim() === 'giatrivang') {
+    if (validUsers.includes(u) && loginPass.trim().toLowerCase() === 'giatrivang') {
       setIsAdmin(true);
       try { localStorage.setItem(LS_KEYS.ADMIN, '1'); } catch (err) {}
       setLoginOpen(false);
@@ -4167,7 +4167,7 @@ function App() {
       setLoginPass('');
       showToast('Đã đăng nhập chế độ Quản trị viên (Admin)!');
     } else {
-      setLoginError('Sai tên đăng nhập hoặc mật khẩu Admin.');
+      setLoginError('Mật khẩu chưa chính xác. Vui lòng nhập: giatrivang');
     }
   };
 
@@ -8104,7 +8104,25 @@ function App() {
                 <li><button type="button" onClick={() => scrollTo('hanh-trinh-khoi-nghiep')} className="hover:text-[#D4A853] cursor-pointer">Hành trình của hạt</button></li>
                 <li><button type="button" onClick={() => scrollTo('hat-map')} className="hover:text-[#D4A853] cursor-pointer">Hạt Map</button></li>
                 <li><button type="button" onClick={() => scrollTo('hat-story')} className="hover:text-[#D4A853] cursor-pointer">Hạt Story</button></li>
-                <li><button type="button" onClick={() => scrollTo('pitch-brand-hub')} className="hover:text-[#D4A853] cursor-pointer">Trang dành cho giám khảo</button></li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isAdmin) {
+                        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+                        showToast('Bạn đang ở chế độ Quản trị viên (Admin)!');
+                      } else {
+                        setLoginUser('Hạt Lành Tràng Xá');
+                        setLoginError('');
+                        setLoginPass('');
+                        setLoginOpen(true);
+                      }
+                    }}
+                    className="mt-1 px-3.5 py-2 bg-[#162b1e] hover:bg-emerald-900 border border-emerald-500/40 text-white text-sm font-medium rounded-lg transition cursor-pointer"
+                  >
+                    Trang dành cho giám khảo
+                  </button>
+                </li>
               </ul>
             </div>
             <div className="md:col-span-4">
@@ -8788,16 +8806,102 @@ function App() {
         </div>
       )}
 
-      {/* MODAL ĐĂNG NHẬP ADMIN */}
+      {/* HỘP THOẠI CỔNG ĐĂNG NHẬP ADMIN DÀNH CHO BAN GIÁM KHẢO */}
       {loginOpen && (
-        <div onClick={() => setLoginOpen(false)} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <form onSubmit={handleLoginSubmit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3.5 shadow-2xl">
-            <h3 className="font-display text-xl font-bold text-[#14532D]">Đăng nhập Quản trị viên</h3>
-            <input value={loginUser} onChange={(e) => setLoginUser(e.target.value)} placeholder="Tên đăng nhập" className="w-full p-2.5 rounded-xl border text-sm" />
-            <input type="password" value={loginPass} onChange={(e) => setLoginPass(e.target.value)} placeholder="Mật khẩu Admin" className="w-full p-2.5 rounded-xl border text-sm" />
-            {loginError && <p className="text-xs text-rose-600 font-semibold">{loginError}</p>}
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-sm cursor-pointer">Đăng nhập</button>
-          </form>
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLoginOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-emerald-100 overflow-hidden"
+          >
+            {/* Header */}
+            <div className="bg-emerald-800 px-5 py-4 text-white flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-base">Cổng Đăng Nhập Quản Trị (Admin)</h3>
+                <p className="text-xs text-emerald-100 mt-0.5">
+                  Dự án khởi nghiệp Hạt Lành Tràng Xá – SV_STARTUP 2026
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLoginOpen(false)}
+                aria-label="Đóng"
+                className="text-emerald-200 hover:text-white text-xl font-bold leading-none px-1 cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Form đăng nhập */}
+            <form onSubmit={handleLoginSubmit} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                  Tên đăng nhập
+                </label>
+                <input
+                  type="text"
+                  value={loginUser}
+                  onChange={(e) => setLoginUser(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-emerald-50/50 text-emerald-950 font-semibold text-sm focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                  Mật khẩu
+                </label>
+                <input
+                  type="password"
+                  placeholder="Nhập mật khẩu..."
+                  value={loginPass}
+                  onChange={(e) => setLoginPass(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-emerald-600"
+                  autoFocus
+                />
+
+                {/* Dòng thông tin Demo mật khẩu cho giám khảo */}
+                <div className="mt-2 flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                  <span className="text-xs text-amber-900">
+                    Demo mật khẩu là: <strong className="font-mono text-emerald-800">giatrivang</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginPass('giatrivang');
+                      setLoginError('');
+                    }}
+                    className="text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
+                  >
+                    Điền nhanh
+                  </button>
+                </div>
+              </div>
+
+              {loginError && (
+                <p className="text-xs text-red-600 font-medium">{loginError}</p>
+              )}
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setLoginOpen(false)}
+                  className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 cursor-pointer"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+                >
+                  Đăng nhập Admin
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
