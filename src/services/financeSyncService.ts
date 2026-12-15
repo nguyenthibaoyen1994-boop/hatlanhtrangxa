@@ -15,6 +15,7 @@ export interface ProductPricingRecord {
   sell_price: number;
   cost_price: number;
   stock_qty: number;
+  sold_count?: number;
   updated_at: string;
 }
 
@@ -216,14 +217,22 @@ export async function upsertProductPricingRows(
   products: Product[]
 ): Promise<{ ok: boolean; error?: string }> {
   const nowIso = new Date().toISOString();
-  const rows: ProductPricingRecord[] = products.map((p) => ({
-    product_id: p.id,
-    product_name: p.name,
-    sell_price: Math.max(0, Number(p.price) || 0),
-    cost_price: Math.max(0, Number(p.costPrice) || 0),
-    stock_qty: Math.max(0, Math.round(Number(p.stock) || 0)),
-    updated_at: nowIso,
-  }));
+  const rows: ProductPricingRecord[] = products.map((p) => {
+    const safeStock = Math.max(0, Math.round(Number(p.stock) || 0));
+    const safeSold = Math.max(
+      0,
+      Math.round(Number(p.soldCount !== undefined ? p.soldCount : p.sold_count) || 0)
+    );
+    return {
+      product_id: p.id,
+      product_name: p.name,
+      sell_price: Math.max(0, Number(p.price) || 0),
+      cost_price: Math.max(0, Number(p.costPrice) || 0),
+      stock_qty: safeStock,
+      sold_count: safeSold,
+      updated_at: nowIso,
+    };
+  });
 
   writeLocalProductPricing(rows);
 
@@ -237,8 +246,16 @@ export async function upsertProductPricingRows(
       .from('product_pricing')
       .upsert(rows, { onConflict: 'product_id' });
 
-    if (error) {
-      return { ok: false, error: error.message };
+    if (!error) return { ok: true };
+
+    // Tương thích ngược nếu cột sold_count chưa được ALTER vào bảng product_pricing
+    const fallbackRows = rows.map(({ sold_count: _ignored, ...rest }) => rest);
+    const { error: fallbackError } = await supabase
+      .from('product_pricing')
+      .upsert(fallbackRows, { onConflict: 'product_id' });
+
+    if (fallbackError) {
+      return { ok: false, error: fallbackError.message };
     }
     return { ok: true };
   } catch (err) {
@@ -273,12 +290,23 @@ export function mergePricingIntoProducts(
   return products.map((p) => {
     const matched = map.get(p.id);
     if (!matched) return p;
+    const safeStock = Math.max(0, Math.round(Number(matched.stock_qty) || 0));
+    const safeSold =
+      matched.sold_count !== undefined
+        ? Math.max(0, Math.round(Number(matched.sold_count) || 0))
+        : Math.max(
+            0,
+            Math.round(Number(p.soldCount !== undefined ? p.soldCount : p.sold_count) || 0)
+          );
     return {
       ...p,
       name: matched.product_name || p.name,
       price: matched.sell_price,
       costPrice: matched.cost_price,
-      stock: matched.stock_qty,
+      stock: safeStock,
+      inStock: safeStock > 0,
+      soldCount: safeSold,
+      sold_count: safeSold,
       priceSetByAdmin: true,
     };
   });

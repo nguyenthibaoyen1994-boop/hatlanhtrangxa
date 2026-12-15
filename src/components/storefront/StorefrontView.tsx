@@ -18,10 +18,13 @@ import {
 } from '../../data/seedData';
 import { formatDateVN, formatVND } from '../../services/dataService';
 import {
-  formatProductRating,
   getProductSoldCount,
   getProductUnitLabel,
 } from '../../utils/productMetrics';
+import {
+  computeProductReviewSummary,
+  ProductReview,
+} from '../../utils/productReviewsEngine';
 import {
   Order,
   Product,
@@ -114,6 +117,7 @@ interface StorefrontViewProps {
     patch: { price: number; costPrice: number; stock: number; rating?: number; soldCount?: number; sold_count?: number }
   ) => Promise<void>;
   onSyncPricingTable?: () => Promise<void>;
+  productReviews?: ProductReview[];
 }
 
 export function StorefrontView({
@@ -152,6 +156,7 @@ export function StorefrontView({
   onSaveFinanceSettings,
   onQuickSaveProduct,
   onSyncPricingTable,
+  productReviews = [],
 }: StorefrontViewProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | ProductCategory>('all');
   const [batchSearch, setBatchSearch] = useState(selectedBatchCode || 'TX-MV-021226');
@@ -655,25 +660,41 @@ export function StorefrontView({
                               </span>
                             </div>
 
-                            <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
-                              <span
-                                className="inline-flex items-center gap-0.5 text-[#F2A31B]"
-                                aria-label={`Đánh giá ${formatProductRating(product.rating)} trên 5 sao`}
-                              >
-                                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
-                                <span className="font-bold tabular-nums text-[#B45309]">
-                                  {formatProductRating(product.rating)}
-                                </span>
-                              </span>
-                              <span className="text-stone-300" aria-hidden="true">•</span>
-                              <span className="text-[#526355] font-medium">
-                                Đã bán{' '}
-                                <strong className="font-mono font-bold text-[#1E3A24]">
-                                  {getProductSoldCount(product).toLocaleString('vi-VN')}
-                                </strong>{' '}
-                                {getProductUnitLabel(product.packaging)}
-                              </span>
-                            </div>
+                            {(() => {
+                              const reviewSummary = computeProductReviewSummary(
+                                productReviews,
+                                product.id,
+                                product.rating
+                              );
+                              return (
+                                <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenProductDetail(product)}
+                                    className="inline-flex items-center gap-0.5 text-[#F2A31B] hover:underline cursor-pointer"
+                                    aria-label={`Đánh giá ${reviewSummary.averageRating.toFixed(1)} trên 5 sao`}
+                                  >
+                                    <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+                                    <span className="font-bold tabular-nums text-[#B45309]">
+                                      {reviewSummary.averageRating.toFixed(1)}
+                                    </span>
+                                    {reviewSummary.hasReviews && (
+                                      <span className="text-[11px] font-medium text-[#526355] ml-0.5">
+                                        ({reviewSummary.totalReviews})
+                                      </span>
+                                    )}
+                                  </button>
+                                  <span className="text-stone-300" aria-hidden="true">•</span>
+                                  <span className="text-[#526355] font-medium">
+                                    Đã bán{' '}
+                                    <strong className="font-mono font-bold text-[#1E3A24]">
+                                      {getProductSoldCount(product).toLocaleString('vi-VN')}
+                                    </strong>{' '}
+                                    {getProductUnitLabel(product.packaging)}
+                                  </span>
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           <div className="flex items-center gap-2">

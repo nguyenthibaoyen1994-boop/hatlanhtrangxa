@@ -152,6 +152,526 @@ function getProductUnitLabelStandalone(packaging) {
   return 'sản phẩm';
 }
 
+function normalizeProductMatchKeyStandalone(v) {
+  return String(v || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function toOrderLifecycleStateStandalone(rawStatus) {
+  const s = String(rawStatus || '').trim().toLowerCase();
+  if (s === 'cancelled' || s === 'canceled' || s === 'đã hủy' || s === 'da huy' || s === 'hủy' || s === 'huy') {
+    return 'CANCELLED';
+  }
+  if (s === 'completed' || s === 'delivered' || s === 'đã hoàn thành' || s === 'da hoan thanh' || s === 'đã giao / đã nhận' || s === 'hoàn thành' || s === 'hoan thanh') {
+    return 'COMPLETED';
+  }
+  return 'PENDING';
+}
+
+function extractOrderLineItemsStandalone(orderObj) {
+  if (!orderObj) return [];
+  if (Array.isArray(orderObj.items) && orderObj.items.length > 0) {
+    return orderObj.items
+      .map((it) => ({
+        productId: it.productId || it.id || '',
+        productName: it.productName || it.name || '',
+        quantity: Math.max(1, Math.round(Number(it.quantity !== undefined ? it.quantity : it.qty) || 1)),
+      }))
+      .filter((it) => it.quantity > 0);
+  }
+  const summary = String(orderObj.items_summary || '').trim();
+  if (!summary) return [];
+  return summary
+    .split(/,\s*(?![^()]*\))|\n|;/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((seg) => {
+      const m = seg.match(/^(.+?)\s*[x×*]\s*(\d+)\s*$/i);
+      return {
+        productId: '',
+        productName: (m ? m[1] : seg).trim(),
+        quantity: m ? Math.max(1, parseInt(m[2], 10) || 1) : 1,
+      };
+    });
+}
+
+function findMatchingProductStandalone(productsList, lineItem) {
+  if (lineItem && lineItem.productId) {
+    const byId = productsList.find((p) => String(p.id) === String(lineItem.productId));
+    if (byId) return byId;
+  }
+  const key = normalizeProductMatchKeyStandalone(lineItem && lineItem.productName);
+  if (key) {
+    return productsList.find((p) => normalizeProductMatchKeyStandalone(p.name) === key);
+  }
+  return null;
+}
+
+function validateCartAgainstStockStandalone(cartList, productsList) {
+  if (!Array.isArray(cartList) || cartList.length === 0) {
+    return { ok: false, message: 'Vui lòng chọn ít nhất 1 sản phẩm trước khi đặt hàng.' };
+  }
+  const requestedById = {};
+  for (let i = 0; i < cartList.length; i++) {
+    const entry = cartList[i];
+    const qty = Math.round(Number(entry && entry.qty) || 0);
+    if (qty <= 0) {
+      return { ok: false, message: 'Số lượng đặt mua mỗi sản phẩm phải lớn hơn 0.' };
+    }
+    const matched = findMatchingProductStandalone(productsList, {
+      productId: entry && entry.product && entry.product.id,
+      productName: entry && entry.product && entry.product.name,
+    });
+    if (!matched) continue;
+    if (!requestedById[matched.id]) {
+      requestedById[matched.id] = { qty: 0, label: matched.name, prod: matched };
+    }
+    requestedById[matched.id].qty += qty;
+  }
+  const ids = Object.keys(requestedById);
+  for (let j = 0; j < ids.length; j++) {
+    const req = requestedById[ids[j]];
+    const avail = Math.max(0, Math.round(Number(req.prod.stock) || 0));
+    if (avail <= 0 || req.prod.inStock === false) {
+      return { ok: false, message: 'Sản phẩm "' + req.label + '" hiện tạm hết hàng trong kho. Vui lòng chọn món khác.' };
+    }
+    if (req.qty > avail) {
+      return { ok: false, message: 'Sản phẩm "' + req.label + '" chỉ còn ' + avail + ' phần trong kho (bạn đang chọn ' + req.qty + '). Vui lòng giảm số lượng.' };
+    }
+  }
+  return { ok: true };
+}
+
+function applyOrderStatusTransitionStandalone(productsList, lineItems, prevStatusRaw, nextStatusRaw) {
+  const prevState = toOrderLifecycleStateStandalone(prevStatusRaw);
+  const nextState = toOrderLifecycleStateStandalone(nextStatusRaw);
+  if (prevState === nextState) return { products: productsList, changed: false };
+
+  let stockDeltaSign = 0;
+  let soldDeltaSign = 0;
+  if (prevState === 'PENDING' && nextState === 'COMPLETED') {
+    soldDeltaSign = 1;
+  } else if (prevState === 'PENDING' && nextState === 'CANCELLED') {
+    stockDeltaSign = 1;
+  } else if (prevState === 'COMPLETED' && nextState === 'CANCELLED') {
+    stockDeltaSign = 1;
+    soldDeltaSign = -1;
+  } else if (prevState === 'COMPLETED' && nextState === 'PENDING') {
+    soldDeltaSign = -1;
+  } else if (prevState === 'CANCELLED' && nextState === 'PENDING') {
+    stockDeltaSign = -1;
+  } else if (prevState === 'CANCELLED' && nextState === 'COMPLETED') {
+    stockDeltaSign = -1;
+    soldDeltaSign = 1;
+  }
+
+  if (stockDeltaSign === 0 && soldDeltaSign === 0) return { products: productsList, changed: false };
+
+  const qtyById = {};
+  (lineItems || []).forEach((it) => {
+    const q = Math.max(0, Math.round(Number(it.quantity) || 0));
+    if (q <= 0) return;
+    const matched = findMatchingProductStandalone(productsList, it);
+    if (!matched) return;
+    qtyById[matched.id] = (qtyById[matched.id] || 0) + q;
+  });
+
+  let changed = false;
+  const nextProducts = productsList.map((p) => {
+    const qty = qtyById[p.id] || 0;
+    if (qty <= 0) return p;
+    changed = true;
+    const curStock = Math.max(0, Math.round(Number(p.stock) || 0));
+    const curSold = getProductSoldCountStandalone(p);
+    const nextStock = Math.max(0, curStock + stockDeltaSign * qty);
+    const nextSold = Math.max(0, curSold + soldDeltaSign * qty);
+    return {
+      ...p,
+      stock: nextStock,
+      inStock: nextStock > 0,
+      soldCount: nextSold,
+      sold_count: nextSold,
+    };
+  });
+  return { products: nextProducts, changed };
+}
+
+function executeAtomicOrderInventoryStandalone(productsList, itemsList, orderStatusRaw) {
+  if (!Array.isArray(itemsList) || itemsList.length === 0) {
+    return { success: false, products: productsList, changed: false, message: 'Vui lòng chọn ít nhất 1 sản phẩm trước khi đặt hàng.' };
+  }
+  const lifecycle = toOrderLifecycleStateStandalone(orderStatusRaw || 'PENDING');
+  if (lifecycle === 'CANCELLED') {
+    return { success: true, products: productsList, changed: false, message: 'Đơn hủy không trừ tồn kho.' };
+  }
+
+  // Sắp xếp productId tăng dần (chống Deadlock khi nhiều người mua đồng thời)
+  const sortedItems = [...itemsList].sort((a, b) =>
+    String((a && (a.productId || a.id || a.productName || a.name)) || '').localeCompare(
+      String((b && (b.productId || b.id || b.productName || b.name)) || '')
+    )
+  );
+
+  const aggregated = {};
+  const aggOrder = [];
+  for (let i = 0; i < sortedItems.length; i++) {
+    const it = sortedItems[i];
+    const qty = Math.round(Number(it && (it.quantity !== undefined ? it.quantity : it.qty)) || 0);
+    if (qty <= 0) {
+      return { success: false, products: productsList, changed: false, message: 'Số lượng đặt mua mỗi sản phẩm phải lớn hơn 0.' };
+    }
+    const matched = findMatchingProductStandalone(productsList, {
+      productId: it && (it.productId || it.id),
+      productName: it && (it.productName || it.name),
+    });
+    if (!matched) continue;
+    if (!aggregated[matched.id]) {
+      aggregated[matched.id] = { qty: 0, prod: matched };
+      aggOrder.push(matched.id);
+    }
+    aggregated[matched.id].qty += qty;
+  }
+
+  // Kiểm tra nguyên tử (all-or-nothing): toàn bộ sản phẩm phải đạt stock >= qty
+  for (let j = 0; j < aggOrder.length; j++) {
+    const req = aggregated[aggOrder[j]];
+    const avail = Math.max(0, Math.round(Number(req.prod.stock) || 0));
+    if (req.prod.inStock === false || avail < req.qty) {
+      return {
+        success: false,
+        products: productsList,
+        changed: false,
+        message: 'Sản phẩm "' + req.prod.name + '" không đủ số lượng tồn kho để bán! (Còn ' + avail + ', cần ' + req.qty + ')',
+      };
+    }
+  }
+
+  // Trừ tồn kho và cộng sold_count (nếu COMPLETED) trong 1 bước duy nhất
+  const incrementSold = lifecycle === 'COMPLETED';
+  let changed = false;
+  const nextProducts = productsList.map((p) => {
+    const req = aggregated[p.id];
+    if (!req || req.qty <= 0) return p;
+    changed = true;
+    const curStock = Math.max(0, Math.round(Number(p.stock) || 0));
+    const nextStock = Math.max(0, curStock - req.qty);
+    const curSold = getProductSoldCountStandalone(p);
+    const nextSold = incrementSold ? curSold + req.qty : curSold;
+    return {
+      ...p,
+      stock: nextStock,
+      inStock: nextStock > 0,
+      soldCount: nextSold,
+      sold_count: nextSold,
+    };
+  });
+
+  return {
+    success: true,
+    products: nextProducts,
+    changed,
+    message: incrementSold ? 'Bán hàng thành công và đã cập nhật kho!' : 'Đặt hàng thành công và đã giữ hàng trong kho!',
+  };
+}
+
+async function tryInvokeSupabaseAtomicOrderRpcStandalone(sbClient, payload) {
+  if (!sbClient || !payload || !Array.isArray(payload.items) || payload.items.length === 0) {
+    return { ok: false, skipped: true };
+  }
+  try {
+    const sorted = [...payload.items].sort((a, b) => String(a.productId).localeCompare(String(b.productId)));
+    const { error } = await sbClient.rpc('process_successful_order', {
+      p_items: sorted,
+      p_status: payload.status || 'PENDING',
+      p_order_uuid: payload.orderUuid || null,
+      p_order_code: payload.orderCode || null,
+      p_customer_name: payload.customerName || null,
+      p_customer_phone: payload.customerPhone || null,
+    });
+    if (!error) return { ok: true };
+    const msg = String(error.message || '');
+    if (error.code === '42883' || error.code === 'PGRST202' || /does not exist|could not find the function/i.test(msg)) {
+      return { ok: false, skipped: true };
+    }
+    return { ok: false, error: msg || 'Không đủ số lượng tồn kho trên máy chủ.' };
+  } catch (err) {
+    return { ok: false, skipped: true };
+  }
+}
+
+const ORDER_INVENTORY_LEDGER_KEY_STANDALONE = 'hltx_order_inventory_ledger_v1';
+
+function readOrderInventoryLedgerStandalone() {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(ORDER_INVENTORY_LEDGER_KEY_STANDALONE);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function recordOrderInventoryLedgerStandalone(orderKey, state) {
+  const key = String(orderKey || '').trim();
+  if (!key || typeof window === 'undefined') return;
+  try {
+    const ledger = readOrderInventoryLedgerStandalone();
+    ledger[key] = { state, updatedAt: new Date().toISOString() };
+    const entries = Object.entries(ledger);
+    const trimmed = entries.length > 500
+      ? Object.fromEntries(
+          entries
+            .sort((a, b) => String((b[1] && b[1].updatedAt) || '').localeCompare(String((a[1] && a[1].updatedAt) || '')))
+            .slice(0, 500)
+        )
+      : ledger;
+    localStorage.setItem(ORDER_INVENTORY_LEDGER_KEY_STANDALONE, JSON.stringify(trimmed));
+  } catch (e) {}
+}
+
+function getAuthoritativeOrderInventoryStateStandalone(orderKey, fallbackStatusRaw) {
+  const key = String(orderKey || '').trim();
+  if (key) {
+    const ledger = readOrderInventoryLedgerStandalone();
+    const rec = ledger[key];
+    if (rec && (rec.state === 'PENDING' || rec.state === 'COMPLETED' || rec.state === 'CANCELLED')) {
+      return rec.state;
+    }
+  }
+  return toOrderLifecycleStateStandalone(fallbackStatusRaw);
+}
+
+async function tryInvokeSupabaseCancelOrderRpcStandalone(sbClient, orderUuid) {
+  if (!sbClient || !orderUuid) return { ok: false, skipped: true };
+  try {
+    const { data, error } = await sbClient.rpc('cancel_order_safely', {
+      p_order_uuid: orderUuid,
+      p_order_id: null,
+    });
+    if (!error) {
+      if (data && data.alreadyCancelled) {
+        return { ok: false, alreadyCancelled: true };
+      }
+      if (data && data.notFound) {
+        return { ok: false, skipped: true };
+      }
+      return { ok: true };
+    }
+    const msg = String(error.message || '');
+    if (error.code === '42883' || error.code === 'PGRST202' || /does not exist|could not find the function/i.test(msg)) {
+      return { ok: false, skipped: true };
+    }
+    return { ok: false, error: msg || 'Không thể hủy đơn hàng trên máy chủ.' };
+  } catch (err) {
+    return { ok: false, skipped: true };
+  }
+}
+
+function normalizeReviewRatingStandalone(raw) {
+  const num = Math.round(Number(raw) || 5);
+  return Math.min(5, Math.max(1, num));
+}
+
+function normalizeProductReviewStandalone(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const productId = String(raw.productId || raw.product_code || raw.product_id || '').trim();
+  const customerName = String(raw.customerName || raw.customer_name || '').trim();
+  if (!productId || !customerName) return null;
+  const id = String(raw.id || raw.review_uuid || ('rev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))).trim();
+  const rating = normalizeReviewRatingStandalone(raw.rating);
+  const purchasedQuantity = Math.max(1, Math.round(Number(raw.purchasedQuantity !== undefined ? raw.purchasedQuantity : (raw.purchased_quantity !== undefined ? raw.purchased_quantity : 1)) || 1));
+  const comment = String(raw.comment || '').trim();
+  const createdAt = String(raw.createdAt || raw.created_at || new Date().toISOString());
+  const orderId = (raw.orderId || raw.order_uuid) ? String(raw.orderId || raw.order_uuid) : undefined;
+  const orderCode = (raw.orderCode || raw.order_code) ? String(raw.orderCode || raw.order_code) : undefined;
+  const customerPhone = (raw.customerPhone || raw.customer_phone) ? String(raw.customerPhone || raw.customer_phone) : undefined;
+  const verifiedPurchase = raw.verifiedPurchase !== undefined ? Boolean(raw.verifiedPurchase) : (raw.verified_purchase !== undefined ? Boolean(raw.verified_purchase) : true);
+  return { id, productId, orderId, orderCode, customerName, customerPhone, purchasedQuantity, rating, comment, createdAt, verifiedPurchase };
+}
+
+function mergeProductReviewsStandalone() {
+  const byKey = {};
+  for (let a = 0; a < arguments.length; a++) {
+    const list = arguments[a];
+    if (!Array.isArray(list)) continue;
+    for (let i = 0; i < list.length; i++) {
+      const item = normalizeProductReviewStandalone(list[i]);
+      if (!item) continue;
+      const dedupKey = item.orderId ? (item.orderId + '::' + item.productId) : item.id;
+      const existing = byKey[dedupKey];
+      const nextT = new Date(item.createdAt || 0).getTime() || 0;
+      const prevT = existing ? (new Date(existing.createdAt || 0).getTime() || 0) : -1;
+      if (!existing || nextT >= prevT) {
+        byKey[dedupKey] = item;
+      }
+    }
+  }
+  return Object.values(byKey).sort((a, b) => (new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0));
+}
+
+// Truy vấn 1: SELECT COUNT(*) AS total_reviews, ROUND(AVG(rating), 1) AS average_rating FROM product_reviews WHERE product_id = ?
+function computeProductReviewSummaryStandalone(reviewsList, productId, fallbackRating) {
+  const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const target = String(productId || '').trim();
+  const matching = (Array.isArray(reviewsList) ? reviewsList : []).filter((r) => r && String(r.productId || '').trim() === target);
+  let sum = 0;
+  for (let i = 0; i < matching.length; i++) {
+    const star = normalizeReviewRatingStandalone(matching[i].rating);
+    breakdown[star] = (breakdown[star] || 0) + 1;
+    sum += star;
+  }
+  const totalReviews = matching.length;
+  const averageRating = totalReviews > 0 ? Math.round((sum / totalReviews) * 10) / 10 : normalizeProductRatingStandalone(fallbackRating);
+  return { totalReviews, averageRating, hasReviews: totalReviews > 0, breakdown };
+}
+
+// Truy vấn 2: SELECT pr.rating, pr.comment, pr.created_at, u.full_name AS customer_name, oi.quantity AS purchased_quantity ... ORDER BY pr.created_at DESC
+function getProductReviewsDetailStandalone(reviewsList, productId) {
+  const target = String(productId || '').trim();
+  return (Array.isArray(reviewsList) ? reviewsList : [])
+    .filter((r) => r && String(r.productId || '').trim() === target)
+    .sort((a, b) => (new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0));
+}
+
+function findVerifiedOrderForProductStandalone(ordersList, productId, productName, phoneOrCode) {
+  const rawQuery = String(phoneOrCode || '').trim();
+  if (!rawQuery) return null;
+  const cleanPhone = rawQuery.replace(/[\s.\-()+]+/g, '').trim();
+  const upperCode = rawQuery.toUpperCase();
+  const targetPid = String(productId || '').trim();
+  const targetNormName = normalizeProductNameStandalone(productName);
+
+  const candidates = (Array.isArray(ordersList) ? ordersList : [])
+    .filter((o) => {
+      if (!o || typeof o !== 'object') return false;
+      if (toOrderLifecycleStateStandalone(o.status) === 'CANCELLED') return false;
+      const ordPhone = String(o.customer_phone || o.customerPhone || o.phone || '').replace(/[\s.\-()+]+/g, '').trim();
+      const ordCode = String(o.order_code || o.orderCode || '').trim().toUpperCase();
+      const phoneMatch = cleanPhone.length >= 8 && ordPhone.length >= 8 && (ordPhone === cleanPhone || ordPhone.endsWith(cleanPhone) || cleanPhone.endsWith(ordPhone));
+      const codeMatch = Boolean(ordCode && (ordCode === upperCode || ordCode.includes(upperCode)));
+      return phoneMatch || codeMatch;
+    })
+    .sort((a, b) => (new Date(b.created_at || b.createdAt || 0).getTime() || 0) - (new Date(a.created_at || a.createdAt || 0).getTime() || 0));
+
+  for (let i = 0; i < candidates.length; i++) {
+    const ord = candidates[i];
+    const lineItems = extractOrderLineItemsStandalone(ord);
+    let qtySum = 0;
+    for (let j = 0; j < lineItems.length; j++) {
+      const it = lineItems[j];
+      const itemPid = String(it.productId || '').trim();
+      const itemNormName = normalizeProductNameStandalone(it.productName);
+      const matched = (itemPid && itemPid === targetPid) || (itemNormName && targetNormName && (itemNormName === targetNormName || itemNormName.includes(targetNormName) || targetNormName.includes(itemNormName)));
+      if (matched) qtySum += Math.max(1, Math.round(Number(it.quantity) || 1));
+    }
+    if (qtySum > 0) {
+      return {
+        orderId: String(ord.id || ''),
+        orderCode: String(ord.order_code || ord.orderCode || String(ord.id || '').slice(-8).toUpperCase()),
+        customerName: String(ord.customer_name || ord.customerName || 'Khách hàng Hạt Lành').trim(),
+        customerPhone: String(ord.customer_phone || ord.customerPhone || ord.phone || '').trim(),
+        purchasedQuantity: qtySum,
+        status: String(ord.status || ''),
+      };
+    }
+  }
+  return null;
+}
+
+function formatReviewDateStandalone(iso) {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    return '';
+  }
+}
+
+async function fetchProductReviewsFromSupabaseStandalone(sbClient) {
+  if (!sbClient) return [];
+  try {
+    const { data, error } = await sbClient
+      .from('product_reviews')
+      .select('id, review_uuid, product_code, order_uuid, order_code, customer_name, customer_phone, purchased_quantity, rating, comment, verified_purchase, created_at')
+      .order('created_at', { ascending: false })
+      .limit(400);
+    if (error || !Array.isArray(data)) return [];
+    return data.map((row) => normalizeProductReviewStandalone({
+      id: row.review_uuid || String(row.id),
+      productId: row.product_code,
+      orderId: row.order_uuid || undefined,
+      orderCode: row.order_code || undefined,
+      customerName: row.customer_name,
+      customerPhone: row.customer_phone || undefined,
+      purchasedQuantity: row.purchased_quantity,
+      rating: row.rating,
+      comment: row.comment,
+      verifiedPurchase: row.verified_purchase,
+      createdAt: row.created_at,
+    })).filter(Boolean);
+  } catch (e) {
+    return [];
+  }
+}
+
+async function submitProductReviewToSupabaseStandalone(sbClient, review) {
+  if (!sbClient) return { ok: false, skipped: true };
+  try {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(review.orderId || ''));
+    const { error } = await sbClient.rpc('submit_verified_product_review', {
+      p_product_code: review.productId,
+      p_customer_name: review.customerName,
+      p_rating: normalizeReviewRatingStandalone(review.rating),
+      p_comment: review.comment,
+      p_purchased_quantity: Math.max(1, Math.round(review.purchasedQuantity || 1)),
+      p_order_uuid: isUuid ? review.orderId : null,
+      p_order_code: review.orderCode || null,
+      p_customer_phone: review.customerPhone || null,
+      p_verified_purchase: review.verifiedPurchase,
+    });
+    if (!error) return { ok: true };
+    const msg = String(error.message || '');
+    if (error.code === '23505' || /duplicate key|unique constraint/i.test(msg)) {
+      return { ok: false, error: 'Đơn hàng này đã gửi đánh giá cho sản phẩm này rồi!' };
+    }
+    const { error: insErr } = await sbClient.from('product_reviews').insert([{
+      product_code: review.productId,
+      order_uuid: isUuid ? review.orderId : null,
+      order_code: review.orderCode || null,
+      customer_name: review.customerName,
+      customer_phone: review.customerPhone || null,
+      purchased_quantity: Math.max(1, Math.round(review.purchasedQuantity || 1)),
+      rating: normalizeReviewRatingStandalone(review.rating),
+      comment: review.comment,
+      verified_purchase: review.verifiedPurchase,
+    }]);
+    if (!insErr) return { ok: true };
+    if (insErr.code === '23505') return { ok: false, error: 'Đơn hàng này đã gửi đánh giá cho sản phẩm này rồi!' };
+    return { ok: false, skipped: true };
+  } catch (e) {
+    return { ok: false, skipped: true };
+  }
+}
+
+async function deleteProductReviewFromSupabaseStandalone(sbClient, reviewId) {
+  if (!sbClient || !reviewId) return;
+  try {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(reviewId));
+    if (isUuid) {
+      await sbClient.from('product_reviews').delete().eq('review_uuid', reviewId);
+    } else if (/^\d+$/.test(String(reviewId))) {
+      await sbClient.from('product_reviews').delete().eq('id', Number(reviewId));
+    }
+  } catch (e) {}
+}
+
 const BAKED = (() => {
   try {
     const el = document.getElementById('hltx-baked-data');
@@ -162,7 +682,7 @@ const BAKED = (() => {
 })();
 
 const DEFAULT_SUPABASE_URL_EMBED = 'https://aaelfroovfjbveebwevc.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY_EMBED = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhZWxmcm9vdmZqYnZlZWJ3ZXZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1NDExMjQsImV4cCI6MjA5MDExNzEyNH0.F8iH7_0c0I51gG4n5P98uI2L2gS2m9n4uV6v_1E_d1Y';
+const DEFAULT_SUPABASE_ANON_KEY_EMBED = 'sb_publishable_pvjmLuB-ies7JzTmOUUczA_y24ahCAK';
 const CLOUD_SAVED_TOAST = '✅ Đã lưu vĩnh viễn lên đám mây!';
 const SITE_CONTENT_TABLE = 'site_content';
 const SITE_CONTENT_ROW_ID = 'main_config';
@@ -189,6 +709,7 @@ const LS_KEYS = {
   IMPACT: 'hatlanh_impact_items_v1',
   MESSAGES: 'hltx_project_messages_v1',
   HAT_MAP_ZONES: 'hltx_hat_map_zones_v1',
+  PRODUCT_REVIEWS: 'hltx_product_reviews_v1',
   ORDERS: 'hltx_orders_backup_v1',
   LOGO: 'hl_trang_xa_official_logo_v3',
   SUPABASE: 'hltx_supabase_sync_cfg_v1',
@@ -1465,8 +1986,8 @@ function useRealtimeOrders(supabase, enableAdminPolling) {
     return () => { supabase.removeChannel(channel); };
   }, [supabase, enableAdminPolling]);
 
-  const submitOrder = async ({ customerName, customerPhone, customerAddress, customerNote, cartItems, totalAmount }) => {
-    const orderCode = 'DH-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-4);
+  const submitOrder = async ({ customerName, customerPhone, customerAddress, customerNote, cartItems, totalAmount, orderUuid, orderCode: customOrderCode }) => {
+    const orderCode = customOrderCode || ('DH-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-4));
     const items = cartItems.map((c) => ({
       id: c.product.id,
       name: c.product.name,
@@ -1477,7 +1998,7 @@ function useRealtimeOrders(supabase, enableAdminPolling) {
     }));
     const itemsSummary = items.map((it) => it.name + ' x' + it.qty).join(', ');
     const now = new Date().toISOString();
-    const validId = generateOrderUuidStandalone();
+    const validId = orderUuid ? toValidOrderUuidStandalone(orderUuid) : generateOrderUuidStandalone();
     const localRecord = {
       id: validId,
       order_code: orderCode,
@@ -2326,6 +2847,7 @@ function App() {
   const [circularItems, setCircularItems] = useState(() => readLocalOrBaked(LS_KEYS.CIRCULAR, BAKED.circularItems || []));
   const [impactItems, setImpactItems] = useState(() => readLocalOrBaked(LS_KEYS.IMPACT, BAKED.impactItems || []));
   const [messages, setMessages] = useState(() => readLocalOrBaked(LS_KEYS.MESSAGES, BAKED.messages || []));
+  const [productReviews, setProductReviews] = useState(() => mergeProductReviewsStandalone(readLocalOrBaked(LS_KEYS.PRODUCT_REVIEWS, []), BAKED.productReviews || []));
   const [brandLogo, setBrandLogo] = useState(() => {
     try { return localStorage.getItem(LS_KEYS.LOGO) || BAKED.brandLogo || ''; } catch (e) { return BAKED.brandLogo || ''; }
   });
@@ -2418,6 +2940,7 @@ function App() {
   const [lookupSearched, setLookupSearched] = useState(false);
   const [customerNotice, setCustomerNotice] = useState(null);
   const customerOrderSnapRef = useRef({});
+  const inFlightOrderTransitionsRef = useRef(new Set());
   const [ordersFilter, setOrdersFilter] = useState('Tất cả');
   const [copiedOrderId, setCopiedOrderId] = useState('');
   const [trackingDrafts, setTrackingDrafts] = useState({});
@@ -2442,7 +2965,32 @@ function App() {
   const [orderSubmitting, setOrderSubmitting] = useState(false);
   const [orderForm, setOrderForm] = useState({ name: '', phone: '', address: '', note: '' });
   const [activeProduct, setActiveProduct] = useState(null);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewRatingInput, setReviewRatingInput] = useState(5);
+  const [reviewLookupInput, setReviewLookupInput] = useState('');
+  const [reviewManualName, setReviewManualName] = useState('');
+  const [reviewManualQty, setReviewManualQty] = useState(1);
+  const [reviewCommentInput, setReviewCommentInput] = useState('');
+  const [reviewFormError, setReviewFormError] = useState('');
+  const [reviewFormSuccess, setReviewFormSuccess] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [editProductModal, setEditProductModal] = useState(null);
+
+  useEffect(() => {
+    setShowReviewForm(false);
+    setReviewRatingInput(5);
+    setReviewManualName('');
+    setReviewManualQty(1);
+    setReviewCommentInput('');
+    setReviewFormError('');
+    setReviewFormSuccess('');
+    try {
+      const savedPh = localStorage.getItem('hatlanh_customer_phone') || localStorage.getItem('hlt_customer_phone') || '';
+      setReviewLookupInput(savedPh);
+    } catch (e) {
+      setReviewLookupInput('');
+    }
+  }, [activeProduct && activeProduct.id]);
 
   const [memberGroup, setMemberGroup] = useState('Tất cả');
   const [selectedPerson, setSelectedPerson] = useState(null);
@@ -2574,6 +3122,13 @@ function App() {
       setRawMaterialZones(normalizedZones);
       setSelectedZoneId((prev) => (normalizedZones.some((z) => z.id === prev) ? prev : normalizedZones[0].id));
     }
+    if (Array.isArray(content.productReviews)) {
+      setProductReviews((prev) => {
+        const merged = mergeProductReviewsStandalone(prev, content.productReviews);
+        try { localStorage.setItem(LS_KEYS.PRODUCT_REVIEWS, JSON.stringify(merged)); } catch (e) {}
+        return merged;
+      });
+    }
     if (typeof content.hotline === 'string' && content.hotline.trim()) {
       setHotline(content.hotline.trim());
     }
@@ -2641,6 +3196,7 @@ function App() {
       impactItems: (overrides && overrides.impactItems !== undefined) ? overrides.impactItems : impactItems,
       projectMessages: (overrides && overrides.projectMessages !== undefined) ? overrides.projectMessages : messages,
       hat_map_zones: (overrides && overrides.hat_map_zones !== undefined) ? overrides.hat_map_zones : rawMaterialZones,
+      productReviews: (overrides && overrides.productReviews !== undefined) ? overrides.productReviews : productReviews,
       projectFinance: nextFinance,
       initialCapital: nextFinance.initialCapital,
       orderStatuses: existingOrderStatuses,
@@ -2676,12 +3232,25 @@ function App() {
         sell_price: Math.max(0, Number(p.price) || 0),
         cost_price: Math.max(0, Number(p.costPrice) || 0),
         stock_qty: Math.max(0, Math.round(Number(p.stock) || 0)),
+        sold_count: getProductSoldCountStandalone(p),
         updated_at: nowIso,
       }));
       const { error } = await supabaseClient
         .from('product_pricing')
         .upsert(rows, { onConflict: 'product_id' });
-      return !error;
+      if (!error) return true;
+      const fallbackRows = rows.map((r) => ({
+        product_id: r.product_id,
+        product_name: r.product_name,
+        sell_price: r.sell_price,
+        cost_price: r.cost_price,
+        stock_qty: r.stock_qty,
+        updated_at: r.updated_at,
+      }));
+      const { error: fbErr } = await supabaseClient
+        .from('product_pricing')
+        .upsert(fallbackRows, { onConflict: 'product_id' });
+      return !fbErr;
     } catch (err) {
       return false;
     }
@@ -2697,12 +3266,20 @@ function App() {
       const next = prev.map((p) => {
         const matched = byId[String(p.id)];
         if (!matched) return p;
+        const safeStock = Math.max(0, Math.round(Number(matched.stock_qty) || 0));
+        const safeSold =
+          matched.sold_count !== undefined
+            ? Math.max(0, Math.round(Number(matched.sold_count) || 0))
+            : getProductSoldCountStandalone(p);
         return {
           ...p,
           name: matched.product_name || p.name,
           price: Math.max(0, Number(matched.sell_price) || 0),
           costPrice: Math.max(0, Number(matched.cost_price) || 0),
-          stock: Math.max(0, Math.round(Number(matched.stock_qty) || 0)),
+          stock: safeStock,
+          inStock: safeStock > 0,
+          soldCount: safeSold,
+          sold_count: safeSold,
           priceSetByAdmin: true,
         };
       });
@@ -2889,6 +3466,18 @@ function App() {
           } else {
             await syncProductPricingToSupabase(products);
           }
+        }
+      } catch (err) {}
+
+      // Tải đánh giá sản phẩm từ public.product_reviews (nếu bảng đã được tạo trên Supabase)
+      try {
+        const remoteReviews = await fetchProductReviewsFromSupabaseStandalone(supabaseClient);
+        if (active && Array.isArray(remoteReviews) && remoteReviews.length > 0) {
+          setProductReviews((prev) => {
+            const merged = mergeProductReviewsStandalone(prev, remoteReviews);
+            try { localStorage.setItem(LS_KEYS.PRODUCT_REVIEWS, JSON.stringify(merged)); } catch (e) {}
+            return merged;
+          });
         }
       } catch (err) {}
     })();
@@ -3282,7 +3871,13 @@ function App() {
   };
 
   const handleQuickOrder = (prod) => {
-    setCart([{ product: prod, qty: 1 }]);
+    const liveProd = products.find((p) => p.id === prod.id) || prod;
+    const avail = Math.max(0, Math.round(Number(liveProd.stock) || 0));
+    if (liveProd.inStock === false || avail <= 0) {
+      showToast('Sản phẩm "' + liveProd.name + '" hiện tạm hết hàng trong kho.');
+      return;
+    }
+    setCart([{ product: liveProd, qty: 1 }]);
     setConfirmedOrderSlip(null);
     setOrderFormError('');
     setShowAddMoreInCheckout(false);
@@ -3290,10 +3885,22 @@ function App() {
   };
 
   const handleAddExtraProduct = (prod) => {
+    const liveProd = products.find((p) => p.id === prod.id) || prod;
+    const avail = Math.max(0, Math.round(Number(liveProd.stock) || 0));
+    if (liveProd.inStock === false || avail <= 0) {
+      showToast('Sản phẩm "' + liveProd.name + '" hiện tạm hết hàng trong kho.');
+      return;
+    }
     setCart((prev) => {
-      const ex = prev.find((i) => i.product.id === prod.id);
-      if (ex) return prev.map((i) => (i.product.id === prod.id ? { ...i, qty: i.qty + 1 } : i));
-      return [...prev, { product: prod, qty: 1 }];
+      const ex = prev.find((i) => i.product.id === liveProd.id);
+      if (ex) {
+        if (ex.qty >= avail) {
+          showToast('"' + liveProd.name + '" chỉ còn tối đa ' + avail + ' phần trong kho.');
+          return prev;
+        }
+        return prev.map((i) => (i.product.id === liveProd.id ? { ...i, product: liveProd, qty: Math.min(avail, i.qty + 1) } : i));
+      }
+      return [...prev, { product: liveProd, qty: 1 }];
     });
   };
 
@@ -3312,6 +3919,11 @@ function App() {
       setShowAddMoreInCheckout(true);
       return;
     }
+    const stockCheck = validateCartAgainstStockStandalone(cart, products);
+    if (!stockCheck.ok) {
+      setOrderFormError(stockCheck.message);
+      return;
+    }
     if (!orderForm.name.trim()) {
       setOrderFormError('Vui lòng nhập họ và tên người nhận.');
       return;
@@ -3326,7 +3938,30 @@ function App() {
       return;
     }
     setOrderSubmitting(true);
+    const rollbackProducts = products;
     try {
+      // 1. Lấy tồn kho mới nhất từ Supabase trước khi chốt đơn để chống xung đột nhiều người mua cùng lúc
+      let latestProducts = products;
+      if (supabaseClient) {
+        try {
+          const { data: livePricing, error: pricingErr } = await supabaseClient
+            .from('product_pricing')
+            .select('product_id, product_name, sell_price, cost_price, stock_qty, sold_count');
+          if (!pricingErr && Array.isArray(livePricing) && livePricing.length > 0) {
+            const byId = {};
+            livePricing.forEach((r) => { if (r && r.product_id) byId[String(r.product_id)] = r; });
+            latestProducts = products.map((p) => {
+              const m = byId[String(p.id)];
+              if (!m) return p;
+              const safeStock = Math.max(0, Math.round(Number(m.stock_qty) || 0));
+              const safeSold = m.sold_count !== undefined ? Math.max(0, Math.round(Number(m.sold_count) || 0)) : getProductSoldCountStandalone(p);
+              return { ...p, stock: safeStock, inStock: safeStock > 0, soldCount: safeSold, sold_count: safeSold };
+            });
+            setProducts(latestProducts);
+          }
+        } catch (syncErr) {}
+      }
+
       const snapItems = cart.map((c) => ({
         id: c.product.id,
         name: c.product.name,
@@ -3337,6 +3972,34 @@ function App() {
       const snapSubtotal = snapItems.reduce((s, i) => s + i.price * i.qty, 0);
       const snapShipping = snapSubtotal >= 250000 ? 0 : 25000;
       const snapTotal = snapSubtotal + snapShipping;
+
+      // 2. Chạy giao dịch nguyên tử đa sản phẩm (sắp xếp theo productId, toàn bộ đạt stock >= qty mới cho qua)
+      const tx = executeAtomicOrderInventoryStandalone(
+        latestProducts,
+        snapItems.map((it) => ({ productId: it.id, productName: it.name, quantity: it.qty })),
+        'PENDING'
+      );
+      if (!tx.success) {
+        setOrderFormError(tx.message);
+        return;
+      }
+
+      const orderUuid = generateOrderUuidStandalone();
+      const plannedOrderCode = 'DH-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-4);
+
+      // 3. Nếu Supabase đã cài RPC process_successful_order -> chạy ACID transaction ở tầng DB trước
+      const rpcRes = await tryInvokeSupabaseAtomicOrderRpcStandalone(supabaseClient, {
+        items: snapItems.map((it) => ({ productId: String(it.id), quantity: it.qty })),
+        status: 'PENDING',
+        orderUuid,
+        orderCode: plannedOrderCode,
+        customerName: orderForm.name.trim(),
+        customerPhone: orderForm.phone.trim(),
+      });
+      if (!rpcRes.ok && !rpcRes.skipped && rpcRes.error) {
+        throw new Error(rpcRes.error);
+      }
+
       const code = await submitOrder({
         customerName: orderForm.name.trim(),
         customerPhone: orderForm.phone.trim(),
@@ -3344,7 +4007,18 @@ function App() {
         customerNote: orderForm.note.trim(),
         cartItems: cart,
         totalAmount: snapTotal,
+        orderUuid,
+        orderCode: plannedOrderCode,
       });
+
+      recordOrderInventoryLedgerStandalone(orderUuid, 'PENDING');
+      setProducts(tx.products);
+      try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(tx.products)); } catch (err) {}
+      await Promise.all([
+        persistSiteContentToCloud({ products: tx.products }, false),
+        syncProductPricingToSupabase(tx.products),
+      ]);
+
       setConfirmedOrderSlip({
         orderCode: code,
         createdAt: new Date().toISOString(),
@@ -3371,9 +4045,12 @@ function App() {
       setTrackSearched(true);
       setOrderForm({ name: '', phone: '', address: '', note: '' });
       setShowAddMoreInCheckout(false);
-      showToast('Đặt hàng thành công! Mã đơn #' + code + ' — Shop sẽ gọi xác nhận qua ' + (BAKED.contactPhone || '0817822301'));
+      showToast('Đặt hàng thành công! Mã đơn #' + code + ' — Đã giữ hàng trong kho & gửi tới shop.');
     } catch (err) {
-      setOrderFormError('Không thể gửi đơn lúc này. Vui lòng thử lại hoặc gọi ' + (BAKED.contactPhone || '0817822301'));
+      // ROLLBACK tồn kho về trạng thái trước giao dịch nếu có lỗi
+      setProducts(rollbackProducts);
+      try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(rollbackProducts)); } catch (rbErr) {}
+      setOrderFormError((err && err.message) ? err.message : ('Không thể gửi đơn lúc này. Vui lòng thử lại hoặc gọi ' + (BAKED.contactPhone || '0817822301')));
     } finally {
       setOrderSubmitting(false);
     }
@@ -3457,72 +4134,112 @@ function App() {
     setTimeout(() => setCopiedTrackingId((curr) => (curr === orderId ? '' : curr)), 2200);
   };
 
-  // Cập nhật trạng thái đơn hàng & tự động cộng dồn lượt bán thực tế khi chuyển sang "Đã hoàn thành"
+  // Cập nhật trạng thái đơn hàng & đồng bộ tồn kho (stock >= 0) + lượt bán thực tế (sold_count >= 0) an toàn, chống cộng kho/trừ bán 2 lần
   const handleChangeOrderStatusAndSyncSold = async (orderObj, nextRtStatus) => {
-    if (!orderObj || !orderObj.id) return;
-    const prevRaw = String(orderObj.status || '').trim().toLowerCase();
-    const wasDelivered =
-      prevRaw === 'delivered' ||
-      prevRaw === 'completed' ||
-      prevRaw === 'đã hoàn thành' ||
-      prevRaw === 'đã giao / đã nhận' ||
-      prevRaw === 'hoàn thành';
+    if (!orderObj || !orderObj.id) return { skippedDuplicate: false, changed: false };
+    const validId = toValidOrderUuidStandalone(orderObj.id || orderObj.order_code);
     const nextCanon = canonicalizeRealtimeStatusStandalone(nextRtStatus);
+    const nextLifecycle = toOrderLifecycleStateStandalone(nextCanon);
 
-    await changeStatus(orderObj.id, nextCanon);
+    // Khóa theo từng đơn hàng chống bấm đúp / chạy song song
+    if (inFlightOrderTransitionsRef.current.has(validId)) {
+      return { skippedDuplicate: true, changed: false, nextLifecycle };
+    }
 
-    if (!wasDelivered && nextCanon === 'Đã hoàn thành') {
-      const normalizeNameKeyLocal = (v) =>
-        String(v || '')
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/đ/g, 'd')
-          .replace(/[^a-z0-9]/g, '');
-      const qtyById = {};
-      const qtyByName = {};
-      if (Array.isArray(orderObj.items) && orderObj.items.length > 0) {
-        orderObj.items.forEach((it) => {
-          const q = Math.max(1, Math.round(Number(it.qty || it.quantity) || 1));
-          if (it.id || it.productId) {
-            const k = String(it.id || it.productId);
-            qtyById[k] = (qtyById[k] || 0) + q;
-          }
-          if (it.name || it.productName) {
-            const nk = normalizeNameKeyLocal(it.name || it.productName);
-            if (nk) qtyByName[nk] = (qtyByName[nk] || 0) + q;
-          }
-        });
-      } else if (orderObj.items_summary) {
-        String(orderObj.items_summary)
-          .split(/,\s*(?![^()]*\))|\n|;/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .forEach((seg) => {
-            const m = seg.match(/^(.+?)\s*[x×*]\s*(\d+)\s*$/i);
-            const nm = (m ? m[1] : seg).trim();
-            const q = m ? Math.max(1, parseInt(m[2], 10) || 1) : 1;
-            const nk = normalizeNameKeyLocal(nm);
-            if (nk) qtyByName[nk] = (qtyByName[nk] || 0) + q;
-          });
+    const authoritativePrev = getAuthoritativeOrderInventoryStateStandalone(validId, orderObj.status);
+    if (authoritativePrev === nextLifecycle) {
+      // Trạng thái tồn kho đã được áp dụng trước đó -> chỉ đảm bảo nhãn đơn khớp mà tuyệt đối không cộng kho/trừ bán thêm lần nữa
+      if (canonicalizeRealtimeStatusStandalone(orderObj.status) !== nextCanon) {
+        await changeStatus(orderObj.id, nextCanon);
       }
-      let changed = false;
-      const nextProducts = products.map((p) => {
-        let delta = qtyById[String(p.id)] || 0;
-        if (delta === 0) {
-          const pk = normalizeNameKeyLocal(p.name);
-          if (pk && qtyByName[pk]) delta = qtyByName[pk];
+      return { skippedDuplicate: true, changed: false, nextLifecycle };
+    }
+
+    inFlightOrderTransitionsRef.current.add(validId);
+    const rollbackProducts = products;
+    try {
+      // Nếu là thao tác HỦY ĐƠN: ưu tiên chạy hàm SQL nguyên tử cancel_order_safely để chặn hoàn kho 2 lần ở tầng DB
+      if (nextLifecycle === 'CANCELLED') {
+        const rpcCancel = await tryInvokeSupabaseCancelOrderRpcStandalone(supabaseClient, validId);
+        if (rpcCancel.alreadyCancelled) {
+          recordOrderInventoryLedgerStandalone(validId, 'CANCELLED');
+          if (canonicalizeRealtimeStatusStandalone(orderObj.status) !== nextCanon) {
+            await changeStatus(orderObj.id, nextCanon);
+          }
+          return { skippedDuplicate: true, changed: false, nextLifecycle };
         }
-        if (delta <= 0) return p;
-        changed = true;
-        const nextSold = getProductSoldCountStandalone(p) + delta;
-        return { ...p, soldCount: nextSold, sold_count: nextSold };
-      });
+        if (!rpcCancel.ok && !rpcCancel.skipped && rpcCancel.error) {
+          throw new Error(rpcCancel.error);
+        }
+      }
+
+      const lineItems = extractOrderLineItemsStandalone(orderObj);
+      const { products: nextProducts, changed } = applyOrderStatusTransitionStandalone(
+        products,
+        lineItems,
+        authoritativePrev,
+        nextLifecycle
+      );
+
+      await changeStatus(orderObj.id, nextCanon);
+      recordOrderInventoryLedgerStandalone(validId, nextLifecycle);
+
       if (changed) {
         setProducts(nextProducts);
         try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(nextProducts)); } catch (err) {}
-        await persistSiteContentToCloud({ products: nextProducts }, false);
+        await Promise.all([
+          persistSiteContentToCloud({ products: nextProducts }, false),
+          syncProductPricingToSupabase(nextProducts),
+        ]);
       }
+      return { skippedDuplicate: false, changed, nextLifecycle };
+    } catch (err) {
+      // ROLLBACK tồn kho và sổ đối chiếu về trạng thái trước giao dịch nếu có lỗi
+      setProducts(rollbackProducts);
+      recordOrderInventoryLedgerStandalone(validId, authoritativePrev);
+      try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(rollbackProducts)); } catch (rbErr) {}
+      showToast((err && err.message) ? err.message : 'Không thể cập nhật trạng thái đơn lúc này — tồn kho đã được giữ nguyên.');
+      return { skippedDuplicate: false, changed: false, error: true };
+    } finally {
+      inFlightOrderTransitionsRef.current.delete(validId);
+    }
+  };
+
+  // Xóa đơn hàng: chỉ hoàn lại tồn kho nếu sổ đối chiếu xác nhận đơn vẫn đang ở trạng thái PENDING (tuyệt đối không cộng lại nếu đã CANCELLED)
+  const handleDeleteOrderAndRestoreStock = async (orderObj) => {
+    if (!orderObj || !orderObj.id) return;
+    const validId = toValidOrderUuidStandalone(orderObj.id || orderObj.order_code);
+    if (inFlightOrderTransitionsRef.current.has(validId)) return;
+    inFlightOrderTransitionsRef.current.add(validId);
+    try {
+      const authoritativePrev = getAuthoritativeOrderInventoryStateStandalone(validId, orderObj.status);
+      if (authoritativePrev === 'PENDING') {
+        const rpcCancel = await tryInvokeSupabaseCancelOrderRpcStandalone(supabaseClient, validId);
+        if (!rpcCancel.alreadyCancelled) {
+          const lineItems = extractOrderLineItemsStandalone(orderObj);
+          const { products: nextProducts, changed } = applyOrderStatusTransitionStandalone(
+            products,
+            lineItems,
+            'PENDING',
+            'CANCELLED'
+          );
+          recordOrderInventoryLedgerStandalone(validId, 'CANCELLED');
+          if (changed) {
+            setProducts(nextProducts);
+            try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(nextProducts)); } catch (err) {}
+            await Promise.all([
+              persistSiteContentToCloud({ products: nextProducts }, false),
+              syncProductPricingToSupabase(nextProducts),
+            ]);
+          }
+        } else {
+          recordOrderInventoryLedgerStandalone(validId, 'CANCELLED');
+        }
+      }
+      await removeOrder(orderObj.id);
+      showToast('Đã xóa đơn #' + (orderObj.order_code || '') + ' & đồng bộ tồn kho.');
+    } finally {
+      inFlightOrderTransitionsRef.current.delete(validId);
     }
   };
 
@@ -3544,6 +4261,117 @@ function App() {
       persistSiteContentToCloud({ products: next }, true),
       syncProductPricingToSupabase(next),
     ]);
+  };
+
+  const handleSubmitProductReviewStandalone = async (e) => {
+    e.preventDefault();
+    if (!activeProduct) return;
+    setReviewFormError('');
+    setReviewFormSuccess('');
+    const cleanComment = reviewCommentInput.trim();
+    if (cleanComment.length < 4) {
+      setReviewFormError('Vui lòng nhập nhận xét tối thiểu 4 ký tự.');
+      return;
+    }
+
+    const verifiedMatch = reviewLookupInput.trim()
+      ? findVerifiedOrderForProductStandalone(orders, activeProduct.id, activeProduct.name, reviewLookupInput)
+      : null;
+
+    let customerName = '';
+    let purchasedQuantity = 1;
+    let orderId = undefined;
+    let orderCode = undefined;
+    let customerPhone = undefined;
+
+    if (verifiedMatch) {
+      customerName = verifiedMatch.customerName;
+      purchasedQuantity = verifiedMatch.purchasedQuantity;
+      orderId = verifiedMatch.orderId || undefined;
+      orderCode = verifiedMatch.orderCode || undefined;
+      customerPhone = verifiedMatch.customerPhone || undefined;
+
+      const dup = productReviews.some((r) => orderId && r.orderId === orderId && r.productId === activeProduct.id);
+      if (dup) {
+        setReviewFormError('Đơn hàng #' + orderCode + ' đã gửi đánh giá cho sản phẩm này rồi.');
+        return;
+      }
+    } else if (isAdmin) {
+      customerName = reviewManualName.trim();
+      purchasedQuantity = Math.max(1, Math.round(Number(reviewManualQty) || 1));
+      if (!customerName) {
+        setReviewFormError('Admin vui lòng nhập tên khách hàng mua trực tiếp hoặc nhập SĐT/mã đơn để khớp tự động.');
+        return;
+      }
+    } else {
+      setReviewFormError('Chưa tìm thấy đơn hàng đã mua sản phẩm này theo SĐT / Mã đơn vừa nhập.');
+      return;
+    }
+
+    setReviewSubmitting(true);
+    try {
+      const newReview = {
+        id: 'rev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        productId: activeProduct.id,
+        orderId,
+        orderCode,
+        customerName,
+        customerPhone,
+        purchasedQuantity,
+        rating: normalizeReviewRatingStandalone(reviewRatingInput),
+        comment: cleanComment,
+        createdAt: new Date().toISOString(),
+        verifiedPurchase: true,
+      };
+      const sbRes = await submitProductReviewToSupabaseStandalone(supabaseClient, newReview);
+      if (!sbRes.ok && !sbRes.skipped && sbRes.error) {
+        setReviewFormError(sbRes.error);
+        return;
+      }
+      const nextReviews = mergeProductReviewsStandalone([newReview], productReviews);
+      setProductReviews(nextReviews);
+      try { localStorage.setItem(LS_KEYS.PRODUCT_REVIEWS, JSON.stringify(nextReviews)); } catch (err) {}
+
+      const newSummary = computeProductReviewSummaryStandalone(nextReviews, activeProduct.id);
+      const nextProducts = products.map((p) => (p.id === activeProduct.id ? { ...p, rating: newSummary.averageRating } : p));
+      setProducts(nextProducts);
+      setActiveProduct((curr) => (curr && curr.id === activeProduct.id ? { ...curr, rating: newSummary.averageRating } : curr));
+      try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(nextProducts)); } catch (err) {}
+
+      await persistSiteContentToCloud({ productReviews: nextReviews, products: nextProducts }, false);
+      setReviewCommentInput('');
+      setReviewManualName('');
+      setReviewManualQty(1);
+      setReviewRatingInput(5);
+      setShowReviewForm(false);
+      setReviewFormSuccess('Cảm ơn bạn đã gửi đánh giá! Điểm sao sản phẩm đã được cập nhật.');
+      showToast('⭐ Cảm ơn bạn đã đánh giá! Điểm sao sản phẩm đã được đồng bộ.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  const handleDeleteProductReviewStandalone = async (reviewId) => {
+    if (!isAdmin) return;
+    const target = productReviews.find((r) => r.id === reviewId);
+    const nextReviews = productReviews.filter((r) => r.id !== reviewId);
+    setProductReviews(nextReviews);
+    try { localStorage.setItem(LS_KEYS.PRODUCT_REVIEWS, JSON.stringify(nextReviews)); } catch (err) {}
+
+    let nextProducts = products;
+    if (target) {
+      const recalc = computeProductReviewSummaryStandalone(nextReviews, target.productId, 5.0);
+      nextProducts = products.map((p) => (p.id === target.productId ? { ...p, rating: recalc.averageRating } : p));
+      setProducts(nextProducts);
+      setActiveProduct((curr) => (curr && curr.id === target.productId ? { ...curr, rating: recalc.averageRating } : curr));
+      try { localStorage.setItem(LS_KEYS.PRODUCTS, JSON.stringify(nextProducts)); } catch (err) {}
+    }
+
+    await Promise.all([
+      deleteProductReviewFromSupabaseStandalone(supabaseClient, reviewId),
+      persistSiteContentToCloud({ productReviews: nextReviews, products: nextProducts }, false),
+    ]);
+    showToast('Đã xóa đánh giá & cập nhật lại điểm sao trung bình.');
   };
 
   const handleSaveMember = async (e) => {
@@ -5230,22 +6058,42 @@ function App() {
                   <div className="space-y-1.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-mono text-lg font-extrabold text-[#16A34A]">{formatVND(p.price)}</span>
-                      <span className="text-xs font-semibold text-[#15803D]">Còn {p.stock} phần</span>
-                    </div>
-                    <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
-                      <span className="inline-flex items-center gap-0.5 text-[#F2A31B]" aria-label={'Đánh giá ' + formatProductRatingStandalone(p.rating) + ' trên 5 sao'}>
-                        <GoldStarIcon className="w-3.5 h-3.5" />
-                        <span className="font-bold tabular-nums text-[#B45309]">{formatProductRatingStandalone(p.rating)}</span>
-                      </span>
-                      <span className="text-stone-300" aria-hidden="true">•</span>
-                      <span className="text-[#526355] font-medium">
-                        Đã bán <strong className="font-mono font-bold text-[#1E3A24]">{getProductSoldCountStandalone(p).toLocaleString('vi-VN')}</strong> {getProductUnitLabelStandalone(p.packaging)}
+                      <span className={'text-xs font-semibold ' + (Math.max(0, Number(p.stock) || 0) > 0 && p.inStock !== false ? 'text-[#15803D]' : 'text-[#B45309]')}>
+                        {Math.max(0, Number(p.stock) || 0) > 0 && p.inStock !== false ? ('Còn ' + Math.max(0, Math.round(Number(p.stock) || 0)) + ' phần') : 'Tạm hết mẻ'}
                       </span>
                     </div>
+                    {(() => {
+                      const revSum = computeProductReviewSummaryStandalone(productReviews, p.id, p.rating);
+                      return (
+                        <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setActiveProduct(p)}
+                            className="inline-flex items-center gap-0.5 text-[#F2A31B] hover:underline cursor-pointer"
+                            aria-label={'Đánh giá ' + revSum.averageRating.toFixed(1) + ' trên 5 sao'}
+                          >
+                            <GoldStarIcon className="w-3.5 h-3.5" />
+                            <span className="font-bold tabular-nums text-[#B45309]">{revSum.averageRating.toFixed(1)}</span>
+                            {revSum.hasReviews && (
+                              <span className="text-[11px] font-medium text-[#526355] ml-0.5">({revSum.totalReviews})</span>
+                            )}
+                          </button>
+                          <span className="text-stone-300" aria-hidden="true">•</span>
+                          <span className="text-[#526355] font-medium">
+                            Đã bán <strong className="font-mono font-bold text-[#1E3A24]">{getProductSoldCountStandalone(p).toLocaleString('vi-VN')}</strong> {getProductUnitLabelStandalone(p.packaging)}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => handleQuickOrder(p)} className="flex-1 py-2.5 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold cursor-pointer">
-                      Đặt mua ngay
+                    <button
+                      type="button"
+                      disabled={Math.max(0, Number(p.stock) || 0) <= 0 || p.inStock === false}
+                      onClick={() => handleQuickOrder(p)}
+                      className={'flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors ' + (Math.max(0, Number(p.stock) || 0) > 0 && p.inStock !== false ? 'bg-[#16A34A] hover:bg-[#15803D] text-white cursor-pointer' : 'bg-[#DCFCE7] text-[#15803D] cursor-not-allowed')}
+                    >
+                      {Math.max(0, Number(p.stock) || 0) > 0 && p.inStock !== false ? 'Đặt mua ngay' : 'Tạm hết'}
                     </button>
                     <button type="button" onClick={() => setActiveProduct(p)} className="px-3 py-2.5 rounded-xl border border-emerald-300 text-xs font-bold text-[#14532D] hover:bg-[#DCFCE7] cursor-pointer">
                       Chi tiết
@@ -5383,7 +6231,16 @@ function App() {
                                     key={k}
                                     type="button"
                                     disabled={updatingTrackId === o.id}
-                                    onClick={async () => { setUpdatingTrackId(o.id); await handleChangeOrderStatusAndSyncSold(o, ST_CFG[k].rt); setUpdatingTrackId(''); showToast('Đã cập nhật trạng thái sang "' + ST_CFG[k].label + '"'); }}
+                                    onClick={async () => {
+                                      setUpdatingTrackId(o.id);
+                                      const res = await handleChangeOrderStatusAndSyncSold(o, ST_CFG[k].rt);
+                                      setUpdatingTrackId('');
+                                      if (res && res.skippedDuplicate) {
+                                        showToast('Đơn #' + (o.order_code || '') + ' đã ở trạng thái "' + ST_CFG[k].label + '" — bỏ qua để chống cộng kho 2 lần.');
+                                      } else if (!res || !res.error) {
+                                        showToast('Đã cập nhật trạng thái sang "' + ST_CFG[k].label + '"');
+                                      }
+                                    }}
                                     className={'px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ' + (stKey === k ? ST_CFG[k].active : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50')}
                                   >
                                     {lbl}
@@ -6708,38 +7565,243 @@ function App() {
         </div>
       )}
 
-      {/* MODAL CHI TIẾT SẢN PHẨM */}
-      {activeProduct && (
-        <div onClick={() => setActiveProduct(null)} className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl">
-            {activeProduct.imageUrl && <img src={activeProduct.imageUrl} alt={activeProduct.name} className="w-full h-60 object-cover object-center" />}
-            <div className="p-6 space-y-3">
-              <h3 className="font-display text-2xl font-bold text-[#14532D]">{activeProduct.name}</h3>
-              <div className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-xs font-medium text-[#526355]">
-                <span className="inline-flex items-center gap-0.5 text-[#F2A31B]">
-                  <GoldStarIcon className="w-3.5 h-3.5" />
-                  <strong className="font-bold tabular-nums text-[#B45309]">{formatProductRatingStandalone(activeProduct.rating)}</strong>
-                </span>
-                <span className="text-stone-300" aria-hidden="true">•</span>
-                <span>Đã bán <strong className="font-mono font-bold text-[#1E3A24]">{getProductSoldCountStandalone(activeProduct).toLocaleString('vi-VN')}</strong> sản phẩm</span>
-                <span className="text-stone-300" aria-hidden="true">•</span>
-                <span className="text-[#15803D] font-semibold">Truy xuất nguồn gốc QR</span>
-              </div>
-              <p className="font-mono text-xl font-extrabold text-[#16A34A]">{formatVND(activeProduct.price)} · {activeProduct.packaging}</p>
-              <p className="text-sm text-[#374151] leading-relaxed">{activeProduct.description}</p>
-              <p className="text-xs bg-[#F0FDF4] p-3 rounded-xl text-[#14532D]"><strong>Thành phần:</strong> {activeProduct.ingredients}</p>
-              <div className="flex gap-2 pt-2">
-                <button type="button" onClick={() => { handleQuickOrder(activeProduct); setActiveProduct(null); }} className="flex-1 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm cursor-pointer">
-                  Đặt mua ngay
-                </button>
-                <button type="button" onClick={() => setActiveProduct(null)} className="px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-bold cursor-pointer">
-                  Đóng
-                </button>
+      {/* MODAL CHI TIẾT SẢN PHẨM & ĐÁNH GIÁ KHÁCH HÀNG */}
+      {activeProduct && (() => {
+        const activeSummary = computeProductReviewSummaryStandalone(productReviews, activeProduct.id, activeProduct.rating);
+        const activeDetailReviews = getProductReviewsDetailStandalone(productReviews, activeProduct.id);
+        const activeUnitLabel = getProductUnitLabelStandalone(activeProduct.packaging);
+        const activeVerifiedMatch = reviewLookupInput.trim()
+          ? findVerifiedOrderForProductStandalone(orders, activeProduct.id, activeProduct.name, reviewLookupInput)
+          : null;
+        const STAR_TEXT = { 1: 'Chưa hài lòng', 2: 'Cần cải thiện', 3: 'Bình thường', 4: 'Rất ngon', 5: 'Tuyệt vời!' };
+        return (
+          <div onClick={() => setActiveProduct(null)} className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4">
+            <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-hidden shadow-2xl flex flex-col">
+              <div className="overflow-y-auto">
+                {activeProduct.imageUrl && <img src={activeProduct.imageUrl} alt={activeProduct.name} className="w-full h-56 sm:h-64 object-cover object-center" />}
+                <div className="p-5 sm:p-6 space-y-3">
+                  <h3 className="font-display text-2xl font-bold text-[#14532D]">{activeProduct.name}</h3>
+                  <div className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-xs font-medium text-[#526355]">
+                    <span className="inline-flex items-center gap-0.5 text-[#F2A31B]">
+                      <GoldStarIcon className="w-3.5 h-3.5" />
+                      <strong className="font-bold tabular-nums text-[#B45309]">{activeSummary.averageRating.toFixed(1)}</strong>
+                      {activeSummary.hasReviews && (
+                        <span className="text-[#526355] font-normal ml-0.5">({activeSummary.totalReviews} đánh giá)</span>
+                      )}
+                    </span>
+                    <span className="text-stone-300" aria-hidden="true">•</span>
+                    <span>Đã bán <strong className="font-mono font-bold text-[#1E3A24]">{getProductSoldCountStandalone(activeProduct).toLocaleString('vi-VN')}</strong> {activeUnitLabel}</span>
+                    <span className="text-stone-300" aria-hidden="true">•</span>
+                    <span className="text-[#15803D] font-semibold">Truy xuất nguồn gốc QR</span>
+                  </div>
+                  <p className="font-mono text-xl font-extrabold text-[#16A34A]">{formatVND(activeProduct.price)} · {activeProduct.packaging}</p>
+                  <p className="text-sm text-[#374151] leading-relaxed">{activeProduct.description}</p>
+                  <p className="text-xs bg-[#F0FDF4] p-3 rounded-xl text-[#14532D]"><strong>Thành phần:</strong> {activeProduct.ingredients}</p>
+                  <div className="flex gap-2 pt-2">
+                    <button type="button" onClick={() => { handleQuickOrder(activeProduct); setActiveProduct(null); }} className="flex-1 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm cursor-pointer">
+                      Đặt mua ngay
+                    </button>
+                    <button type="button" onClick={() => setActiveProduct(null)} className="px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-bold cursor-pointer">
+                      Đóng
+                    </button>
+                  </div>
+                </div>
+
+                {/* KHỐI ĐÁNH GIÁ & GÓP Ý TỪ KHÁCH HÀNG ĐÃ MUA */}
+                <div className="border-t border-emerald-900/10 bg-[#FAF8F2] p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display text-lg font-bold text-[#14532D]">Đánh giá & Góp ý từ khách hàng</h4>
+                      <p className="text-xs text-[#526355]">Điểm sao trung bình và nhận xét xác thực từ đơn hàng đã mua</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setShowReviewForm((prev) => !prev); setReviewFormError(''); setReviewFormSuccess(''); }}
+                      className="px-3.5 py-2 rounded-xl bg-[#14532D] hover:bg-[#0F3F22] text-[#FEF08A] text-xs font-bold cursor-pointer"
+                    >
+                      {showReviewForm ? 'Ẩn biểu mẫu' : '✍️ Viết đánh giá'}
+                    </button>
+                  </div>
+
+                  {/* Tổng quan điểm sao trung bình (COUNT + ROUND(AVG(rating), 1)) */}
+                  <div className="bg-white rounded-2xl border border-emerald-900/10 p-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                    <div className="sm:col-span-4 flex flex-col items-center justify-center text-center sm:border-r sm:border-emerald-900/10 sm:pr-4">
+                      <div className="flex items-baseline gap-1">
+                        <span className="font-mono text-3xl font-extrabold text-[#B45309] tabular-nums">{activeSummary.averageRating.toFixed(1)}</span>
+                        <span className="text-xs font-semibold text-[#526355]">/ 5.0</span>
+                      </div>
+                      <div className="flex items-center gap-0.5 my-1">
+                        {[1, 2, 3, 4, 5].map((sv) => (
+                          <GoldStarIcon key={sv} className={'w-4 h-4 ' + (sv <= Math.round(activeSummary.averageRating) ? 'opacity-100' : 'opacity-25')} />
+                        ))}
+                      </div>
+                      <span className="text-xs font-semibold text-[#14532D]">
+                        {activeSummary.totalReviews > 0 ? (activeSummary.totalReviews + ' lượt đánh giá') : 'Chưa có góp ý chi tiết'}
+                      </span>
+                    </div>
+                    <div className="sm:col-span-8 space-y-1.5">
+                      {[5, 4, 3, 2, 1].map((star) => {
+                        const cnt = activeSummary.breakdown[star] || 0;
+                        const pct = activeSummary.totalReviews > 0 ? Math.round((cnt / activeSummary.totalReviews) * 100) : 0;
+                        return (
+                          <div key={star} className="flex items-center gap-2 text-xs">
+                            <span className="w-8 font-mono font-semibold text-[#526355] inline-flex items-center gap-0.5 shrink-0">
+                              {star}<GoldStarIcon className="w-3 h-3" />
+                            </span>
+                            <div className="flex-1 h-2 rounded-full bg-stone-100 overflow-hidden">
+                              <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: pct + '%' }} />
+                            </div>
+                            <span className="w-8 text-right font-mono text-[11px] text-[#526355] tabular-nums">{cnt}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {reviewFormSuccess && (
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                      ✅ {reviewFormSuccess}
+                    </div>
+                  )}
+
+                  {showReviewForm && (
+                    <form onSubmit={handleSubmitProductReviewStandalone} className="bg-white rounded-2xl border border-emerald-200 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#14532D]">Chọn số sao đánh giá:</span>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setReviewRatingInput(s)}
+                              className="p-1 cursor-pointer"
+                              aria-label={'Chọn ' + s + ' sao'}
+                            >
+                              <GoldStarIcon className={'w-6 h-6 ' + (s <= reviewRatingInput ? 'opacity-100 scale-105' : 'opacity-25')} />
+                            </button>
+                          ))}
+                          <span className="ml-1.5 text-xs font-bold text-[#B45309]">{reviewRatingInput}/5 · {STAR_TEXT[reviewRatingInput]}</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-[#14532D]">Xác thực đơn đã mua (Nhập SĐT đặt hàng hoặc Mã đơn)</label>
+                        <input
+                          type="text"
+                          value={reviewLookupInput}
+                          onChange={(e) => { setReviewLookupInput(e.target.value); setReviewFormError(''); }}
+                          placeholder="Ví dụ: 0912345678 hoặc DH-2026-1234"
+                          className="w-full px-3.5 py-2 rounded-xl border border-stone-200 text-sm"
+                        />
+                        {activeVerifiedMatch ? (
+                          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
+                            ✓ Đã xác thực đơn <strong>#{activeVerifiedMatch.orderCode}</strong> · Khách: <strong>{activeVerifiedMatch.customerName}</strong> · Đã mua <strong>{activeVerifiedMatch.purchasedQuantity} {activeUnitLabel}</strong>
+                          </div>
+                        ) : (reviewLookupInput.trim().length >= 4 && !isAdmin) ? (
+                          <p className="text-[11px] text-amber-700">Chưa khớp đơn hàng nào mua sản phẩm này theo SĐT / Mã đơn vừa nhập.</p>
+                        ) : null}
+                      </div>
+
+                      {isAdmin && !activeVerifiedMatch && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200">
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-bold text-amber-900 mb-1">Admin ghi nhận khách mua trực tiếp (Họ tên)</label>
+                            <input
+                              type="text"
+                              value={reviewManualName}
+                              onChange={(e) => setReviewManualName(e.target.value)}
+                              placeholder="Tên khách hàng..."
+                              className="w-full px-3 py-2 rounded-lg border border-amber-200 bg-white text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-amber-900 mb-1">Số lượng đã mua</label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={reviewManualQty}
+                              onChange={(e) => setReviewManualQty(Math.max(1, Number(e.target.value) || 1))}
+                              className="w-full px-3 py-2 rounded-lg border border-amber-200 bg-white text-xs font-mono"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#14532D] mb-1">Góp ý & Cảm nhận về sản phẩm</label>
+                        <textarea
+                          rows={3}
+                          value={reviewCommentInput}
+                          onChange={(e) => { setReviewCommentInput(e.target.value); setReviewFormError(''); }}
+                          placeholder="Chia sẻ cảm nhận về độ giòn, mùi thơm, đóng gói..."
+                          className="w-full px-3.5 py-2 rounded-xl border border-stone-200 text-sm"
+                        />
+                      </div>
+
+                      {reviewFormError && <p className="text-xs font-semibold text-rose-600">{reviewFormError}</p>}
+
+                      <div className="flex justify-end gap-2">
+                        <button type="button" onClick={() => setShowReviewForm(false)} className="px-3.5 py-2 rounded-xl border border-stone-200 text-xs font-bold text-stone-600 cursor-pointer">Hủy</button>
+                        <button type="submit" disabled={reviewSubmitting} className="px-4 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-60 text-white text-xs font-bold cursor-pointer">
+                          {reviewSubmitting ? 'Đang gửi...' : 'Gửi đánh giá xác thực'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Danh sách góp ý chi tiết (ORDER BY created_at DESC) */}
+                  {activeDetailReviews.length === 0 ? (
+                    <div className="bg-white/80 rounded-2xl border border-dashed border-emerald-900/15 p-4 text-center space-y-1">
+                      <p className="text-sm font-semibold text-[#14532D]">Chưa có nhận xét chi tiết cho sản phẩm này</p>
+                      <p className="text-xs text-[#526355]">Khách hàng đã đặt mua sản phẩm có thể bấm "Viết đánh giá" bằng SĐT hoặc mã đơn hàng.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {activeDetailReviews.map((rev) => (
+                        <article key={rev.id} className="bg-white rounded-2xl border border-emerald-900/10 p-3.5 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-full bg-[#DCFCE7] text-[#14532D] font-bold text-xs flex items-center justify-center shrink-0">
+                                {String(rev.customerName || 'K').trim().charAt(0).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-bold text-[#1C2A1E] truncate">{rev.customerName}</span>
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-[#15803D]">
+                                    ✓ Đã mua {rev.purchasedQuantity} {activeUnitLabel}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  <span className="inline-flex items-center gap-0.5">
+                                    {[1, 2, 3, 4, 5].map((s) => (
+                                      <GoldStarIcon key={s} className={'w-3 h-3 ' + (s <= rev.rating ? 'opacity-100' : 'opacity-25')} />
+                                    ))}
+                                  </span>
+                                  <span className="text-[11px] text-[#526355]">{formatReviewDateStandalone(rev.createdAt)}</span>
+                                </div>
+                              </div>
+                            </div>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProductReviewStandalone(rev.id)}
+                                className="px-2 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                              >
+                                Xóa
+                              </button>
+                            )}
+                          </div>
+                          {rev.comment && <p className="text-sm text-[#374151] leading-relaxed pl-0 sm:pl-10">{rev.comment}</p>}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* MODAL PHÁT VIDEO */}
       {playingVideo && (
@@ -6882,11 +7944,36 @@ function App() {
                                 </button>
                               </div>
                               <div className="mt-2 flex items-center justify-between gap-2">
-                                <div className="inline-flex items-center border border-emerald-300 rounded-xl overflow-hidden bg-[#F8FAF4]">
-                                  <button type="button" onClick={() => setCart((p) => p.map((x) => (x.product.id === item.product.id ? { ...x, qty: x.qty - 1 } : x)).filter((x) => x.qty > 0))} className="w-9 h-9 font-bold text-base text-[#14532D] hover:bg-[#DCFCE7] cursor-pointer">-</button>
-                                  <span className="w-9 text-center font-mono font-extrabold text-sm bg-white h-9 inline-flex items-center justify-center border-x border-emerald-200">{item.qty}</span>
-                                  <button type="button" onClick={() => setCart((p) => p.map((x) => (x.product.id === item.product.id ? { ...x, qty: x.qty + 1 } : x)))} className="w-9 h-9 font-bold text-base text-[#14532D] hover:bg-[#DCFCE7] cursor-pointer">+</button>
-                                </div>
+                                {(() => {
+                                  const liveProd = products.find((p) => p.id === item.product.id) || item.product;
+                                  const maxStock = Math.max(0, Math.round(Number(liveProd.stock) || 0));
+                                  const atLimit = maxStock > 0 && item.qty >= maxStock;
+                                  return (
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <div className="inline-flex items-center border border-emerald-300 rounded-xl overflow-hidden bg-[#F8FAF4]">
+                                        <button type="button" onClick={() => setCart((p) => p.map((x) => (x.product.id === item.product.id ? { ...x, qty: x.qty - 1 } : x)).filter((x) => x.qty > 0))} className="w-9 h-9 font-bold text-base text-[#14532D] hover:bg-[#DCFCE7] cursor-pointer">-</button>
+                                        <span className="w-9 text-center font-mono font-extrabold text-sm bg-white h-9 inline-flex items-center justify-center border-x border-emerald-200">{item.qty}</span>
+                                        <button
+                                          type="button"
+                                          disabled={atLimit || maxStock <= 0}
+                                          onClick={() => {
+                                            if (item.qty >= maxStock) {
+                                              showToast('"' + item.product.name + '" chỉ còn ' + maxStock + ' phần trong kho.');
+                                              return;
+                                            }
+                                            setCart((p) => p.map((x) => (x.product.id === item.product.id ? { ...x, qty: Math.min(maxStock, x.qty + 1) } : x)));
+                                          }}
+                                          className="w-9 h-9 font-bold text-base text-[#14532D] hover:bg-[#DCFCE7] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                        >
+                                          +
+                                        </button>
+                                      </div>
+                                      <span className="text-[11px] font-medium text-stone-500">
+                                        {maxStock > 0 ? ('Kho còn ' + maxStock) : 'Hết hàng'}
+                                      </span>
+                                    </div>
+                                  );
+                                })()}
                                 <span className="font-mono font-extrabold text-sm text-[#16A34A]">{formatVND((Number(item.product.price) || 0) * item.qty)}</span>
                               </div>
                             </div>
@@ -7538,14 +8625,21 @@ function App() {
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <div className="flex flex-wrap gap-1.5">
-                            {['Chờ xác nhận', 'Đang giao hàng', 'Đã hoàn thành'].map((st) => (
+                            {['Chờ xác nhận', 'Đang giao hàng', 'Đã hoàn thành', 'Đã hủy'].map((st) => (
                               <button
                                 key={st}
                                 type="button"
-                                onClick={() => { handleChangeOrderStatusAndSyncSold(order, st); showToast('✅ Đã chuyển đơn #' + order.order_code + ' sang "' + st + '" (Đã gửi thông báo cho khách)'); }}
-                                className={'px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ' + ((order.status || 'Chờ xác nhận') === st ? 'bg-[#14532D] text-white border-[#14532D]' : 'bg-white text-[#14532D] border-emerald-300')}
+                                onClick={async () => {
+                                  const res = await handleChangeOrderStatusAndSyncSold(order, st);
+                                  if (res && res.skippedDuplicate) {
+                                    showToast('Đơn #' + order.order_code + ' đã ở trạng thái "' + st + '" — bỏ qua để chống cộng kho/trừ bán 2 lần.');
+                                  } else if (!res || !res.error) {
+                                    showToast('✅ Đã chuyển đơn #' + order.order_code + ' sang "' + st + '" (Tồn kho & lượt bán đã đồng bộ)');
+                                  }
+                                }}
+                                className={'px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ' + ((order.status || 'Chờ xác nhận') === st ? (st === 'Đã hủy' ? 'bg-rose-600 text-white border-rose-600' : 'bg-[#14532D] text-white border-[#14532D]') : (st === 'Đã hủy' ? 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50' : 'bg-white text-[#14532D] border-emerald-300'))}
                               >
-                                {st === 'Chờ xác nhận' ? '⏳ ' : st === 'Đang giao hàng' ? '🚚 ' : '✅ '}{st}
+                                {st === 'Chờ xác nhận' ? '⏳ ' : st === 'Đang giao hàng' ? '🚚 ' : st === 'Đã hoàn thành' ? '✅ ' : '❌ '}{st}
                               </button>
                             ))}
                           </div>
@@ -7559,7 +8653,7 @@ function App() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => { removeOrder(order.id); showToast('Đã xóa đơn #' + order.order_code); }}
+                              onClick={() => handleDeleteOrderAndRestoreStock(order)}
                               className="px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
                             >
                               Xóa

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { AdminLoginView } from './components/admin/AdminLoginView';
@@ -86,7 +86,31 @@ import {
   SeedMaker,
   StorefrontNav,
 } from './types';
-import { getProductSoldCount, normalizeProductRating } from './utils/productMetrics';
+import {
+  applyOrderStatusTransitionToProducts,
+  executeAtomicOrderInventoryTransaction,
+  extractOrderLineItems,
+  getAuthoritativeOrderInventoryState,
+  recordOrderInventoryLedgerState,
+  toOrderLifecycleState,
+  tryInvokeSupabaseAtomicOrderRpc,
+  tryInvokeSupabaseCancelOrderRpc,
+} from './utils/inventoryOrderEngine';
+import { normalizeProductRating } from './utils/productMetrics';
+import {
+  computeProductReviewSummary,
+  deleteProductReviewFromSupabase,
+  fetchProductReviewsFromSupabase,
+  mergeProductReviews,
+  ProductReview,
+  readProductReviewsLocal,
+  saveProductReviewsLocal,
+  submitProductReviewToSupabase,
+} from './utils/productReviewsEngine';
+import {
+  readReviewDeepLinkFromUrl,
+  triggerRealTimeReviewRequest,
+} from './utils/reviewNotificationClient';
 import { exportStandaloneHtml } from './utils/standaloneHtmlExporter';
 import { toValidOrderUuid } from './utils/viettelPost';
 
@@ -154,6 +178,44 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState<boolean>(false);
   const [activeProductDetail, setActiveProductDetail] = useState<Product | null>(null);
+  const [reviewDeepLink, setReviewDeepLink] = useState<{ openForm: boolean; lookup: string }>({
+    openForm: false,
+    lookup: '',
+  });
+  const reviewDeepLinkHandledRef = useRef<boolean>(false);
+  const [productReviews, setProductReviews] = useState<ProductReview[]>(() =>
+    readProductReviewsLocal()
+  );
+
+  // Mở thẳng hộp thoại đánh giá xác thực khi khách bấm nút từ Email / Push Notification (?reviewOrder=...&reviewProduct=...)
+  useEffect(() => {
+    if (reviewDeepLinkHandledRef.current || products.length === 0) return;
+    const link = readReviewDeepLinkFromUrl();
+    if (!link) return;
+    reviewDeepLinkHandledRef.current = true;
+    const matched =
+      (link.reviewProduct &&
+        products.find(
+          (p) =>
+            p.id === link.reviewProduct ||
+            p.name.toLowerCase().includes(link.reviewProduct.toLowerCase())
+        )) ||
+      products[0];
+    if (matched) {
+      setReviewDeepLink({
+        openForm: true,
+        lookup: link.reviewPhone || link.reviewOrder,
+      });
+      setActiveProductDetail(matched);
+      if (typeof window !== 'undefined' && window.history?.replaceState) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('reviewOrder');
+        cleanUrl.searchParams.delete('reviewProduct');
+        cleanUrl.searchParams.delete('reviewPhone');
+        window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
+    }
+  }, [products]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -202,6 +264,7 @@ export default function App() {
         circularItems: readJsonArray('hatlanh_circular_items_v1'),
         impactItems: readJsonArray('hatlanh_impact_items_v1'),
         projectMessages: readJsonArray('hltx_project_messages_v1'),
+        productReviews: readProductReviewsLocal(),
       }));
 
       if (!mounted) return;
@@ -232,12 +295,21 @@ export default function App() {
         setFinanceSettings(mergedSiteFinance);
       }
 
-      // Đồng bộ vốn đầu tư ban đầu (public.project_finance) và bảng giá/tồn (public.product_pricing)
-      const [finRes, pricingRes] = await Promise.all([
+      // Đồng bộ vốn đầu tư ban đầu (public.project_finance), bảng giá/tồn (public.product_pricing) và đánh giá (public.product_reviews)
+      const [finRes, pricingRes, remoteReviews] = await Promise.all([
         fetchProjectFinance(),
         fetchProductPricing(),
+        fetchProductReviewsFromSupabase(getSupabaseClient()),
       ]);
       if (!mounted) return;
+      const mergedReviews = mergeProductReviews(
+        readProductReviewsLocal(),
+        Array.isArray(synced.productReviews) ? synced.productReviews : [],
+        remoteReviews
+      );
+      saveProductReviewsLocal(mergedReviews);
+      setProductReviews(mergedReviews);
+
       setFinanceSettings(finRes.settings);
       if (pricingRes.rows.length > 0) {
         const mergedWithPricing = mergePricingIntoProducts(latestProducts, pricingRes.rows);
@@ -252,6 +324,13 @@ export default function App() {
     // Lắng nghe Realtime trên bảng `site_content` (id = 'main_config')
     const unsubscribeRealtime = subscribeSiteContentRealtime((remote) => {
       if (!mounted) return;
+      if (Array.isArray(remote.productReviews)) {
+        setProductReviews((prev) => {
+          const merged = mergeProductReviews(prev, remote.productReviews);
+          saveProductReviewsLocal(merged);
+          return merged;
+        });
+      }
       if (Array.isArray(remote.products) && remote.products.length > 0) {
         productService.syncFromCloud(remote.products);
         setProducts(remote.products);
@@ -344,36 +423,70 @@ export default function App() {
     }
   }, [session.authenticated, setAdminPanelRoute]);
 
-  // Đặt hàng nhanh 1 chạm: chọn sẵn sản phẩm (SL mặc định 1) và mở ngay bảng đặt đơn giữa màn hình
-  const handleQuickOrder = useCallback((product: Product, quantity = 1) => {
-    setCart([{ product, quantity: Math.max(1, quantity) }]);
-    setCartOpen(true);
-  }, []);
+  // Đặt hàng nhanh 1 chạm: kiểm tra tồn kho (stock > 0), chọn sẵn sản phẩm và mở bảng đặt đơn
+  const handleQuickOrder = useCallback(
+    (product: Product, quantity = 1) => {
+      const liveProd = products.find((p) => p.id === product.id) || product;
+      const available = Math.max(0, Math.round(Number(liveProd.stock) || 0));
+      if (!liveProd.inStock || available <= 0) {
+        showToast(`Sản phẩm "${liveProd.name}" hiện tạm hết hàng trong kho.`);
+        return;
+      }
+      const safeQty = Math.min(available, Math.max(1, Math.round(quantity)));
+      setCart([{ product: liveProd, quantity: safeQty }]);
+      setCartOpen(true);
+    },
+    [products, showToast]
+  );
 
   // Thêm món mua kèm ngay trong bảng đặt đơn nhanh ("+ Thêm sản phẩm khác")
-  const handleAddExtraProduct = useCallback((product: Product) => {
-    setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-        );
+  const handleAddExtraProduct = useCallback(
+    (product: Product) => {
+      const liveProd = products.find((p) => p.id === product.id) || product;
+      const available = Math.max(0, Math.round(Number(liveProd.stock) || 0));
+      if (!liveProd.inStock || available <= 0) {
+        showToast(`Sản phẩm "${liveProd.name}" hiện tạm hết hàng trong kho.`);
+        return;
       }
-      return [...prev, { product, quantity: 1 }];
-    });
-  }, []);
+      setCart((prev) => {
+        const existing = prev.find((item) => item.product.id === liveProd.id);
+        if (existing) {
+          if (existing.quantity >= available) {
+            showToast(`"${liveProd.name}" chỉ còn tối đa ${available} phần trong kho.`);
+            return prev;
+          }
+          return prev.map((item) =>
+            item.product.id === liveProd.id
+              ? { ...item, product: liveProd, quantity: Math.min(available, item.quantity + 1) }
+              : item
+          );
+        }
+        return [...prev, { product: liveProd, quantity: 1 }];
+      });
+    },
+    [products, showToast]
+  );
 
-  const handleUpdateCartQty = useCallback((productId: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((item) =>
-          item.product.id === productId
-            ? { ...item, quantity: Math.max(0, item.quantity + delta) }
-            : item
-        )
-        .filter((item) => item.quantity > 0)
-    );
-  }, []);
+  const handleUpdateCartQty = useCallback(
+    (productId: string, delta: number) => {
+      const liveProd = products.find((p) => p.id === productId);
+      const maxStock = liveProd ? Math.max(0, Math.round(Number(liveProd.stock) || 0)) : Infinity;
+      setCart((prev) =>
+        prev
+          .map((item) => {
+            if (item.product.id !== productId) return item;
+            const requested = item.quantity + delta;
+            if (delta > 0 && requested > maxStock) {
+              showToast(`"${item.product.name}" chỉ còn ${maxStock} phần trong kho.`);
+              return { ...item, quantity: Math.max(0, maxStock) };
+            }
+            return { ...item, quantity: Math.max(0, requested) };
+          })
+          .filter((item) => item.quantity > 0)
+      );
+    },
+    [products, showToast]
+  );
 
   const handleRemoveCartItem = useCallback((productId: string) => {
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
@@ -394,49 +507,102 @@ export default function App() {
         unitPrice: c.product.price,
         unitCost: c.product.costPrice,
       }));
-      const result = await orderService.create({
-        customerName: formData.customerName,
-        customerPhone: formData.customerPhone,
-        customerAddress: formData.customerAddress,
-        note: formData.note,
-        source: 'web',
-        items,
-      });
 
-      // Đồng bộ tức thì đơn hàng lên Supabase (public.orders) + đám mây với cùng UUID
-      const realtimeCreated = await submitRealtimeOrder({
-        id: result.order.id,
-        orderCode: result.order.orderCode,
-        customerName: formData.customerName,
-        customerPhone: formData.customerPhone,
-        customerAddress: formData.customerAddress,
-        customerNote: formData.note,
-        cartItems: cart.map((c) => ({ product: c.product, qty: c.quantity })),
-        totalAmount: result.order.totalAmount,
-      });
-
-      const mergedOrder: Order = {
-        ...result.order,
-        id: realtimeCreated.id,
-        orderCode: realtimeCreated.order_code,
-      };
-      setOrders(result.orders);
-      setProducts(result.products);
-      setCart([]);
+      // 1. Lấy tồn kho mới nhất từ Supabase trước khi kiểm tra để tránh xung đột khi nhiều khách mua cùng lúc
+      const rollbackProducts = products;
+      let latestProducts = products;
       try {
-        const cleanCustomerPhone = formData.customerPhone.trim();
-        window.localStorage.setItem(CUSTOMER_TRACK_PHONE_KEY, cleanCustomerPhone);
-        rememberCustomerOrderIdentity(cleanCustomerPhone, realtimeCreated.order_code);
-        window.dispatchEvent(
-          new CustomEvent<string>(CUSTOMER_PHONE_EVENT, { detail: cleanCustomerPhone })
-        );
+        const pricingRes = await fetchProductPricing();
+        if (pricingRes.fromCloud && pricingRes.rows.length > 0) {
+          latestProducts = mergePricingIntoProducts(products, pricingRes.rows);
+          productService.syncFromCloud(latestProducts);
+          setProducts(latestProducts);
+        }
       } catch {
-        // ignore storage errors
+        // giữ dữ liệu hiện có nếu ngoại tuyến
       }
-      showToast(`Đặt hàng thành công! Mã đơn của bạn: #${realtimeCreated.order_code}`);
-      return mergedOrder;
+
+      // 2. Kiểm tra & tính giao dịch nguyên tử (sắp xếp theo productId, toàn bộ đạt stock >= qty mới cho qua)
+      const txPreview = executeAtomicOrderInventoryTransaction(latestProducts, items, 'PENDING');
+      if (!txPreview.success) {
+        throw new Error(txPreview.message);
+      }
+
+      let createdOrderId = '';
+      try {
+        const result = await orderService.create({
+          customerName: formData.customerName,
+          customerPhone: formData.customerPhone,
+          customerAddress: formData.customerAddress,
+          note: formData.note,
+          source: 'web',
+          items,
+        });
+        createdOrderId = result.order.id;
+
+        // 3. Nếu Supabase đã cài RPC process_successful_order -> chạy ACID transaction ở tầng DB trước
+        const rpcRes = await tryInvokeSupabaseAtomicOrderRpc(getSupabaseClient(), {
+          items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          status: 'PENDING',
+          orderUuid: result.order.id,
+          orderCode: result.order.orderCode,
+          customerName: formData.customerName,
+          customerPhone: formData.customerPhone,
+        });
+        if (!rpcRes.ok && !rpcRes.skipped && rpcRes.error) {
+          throw new Error(rpcRes.error);
+        }
+
+        // 4. Đồng bộ đơn hàng + tồn kho đã trừ lên Supabase
+        const [realtimeCreated] = await Promise.all([
+          submitRealtimeOrder({
+            id: result.order.id,
+            orderCode: result.order.orderCode,
+            customerName: formData.customerName,
+            customerPhone: formData.customerPhone,
+            customerAddress: formData.customerAddress,
+            customerNote: formData.note,
+            cartItems: cart.map((c) => ({ product: c.product, qty: c.quantity })),
+            totalAmount: result.order.totalAmount,
+          }),
+          upsertSiteContentPatch({ products: result.products }),
+          upsertProductPricingRows(result.products),
+        ]);
+
+        const mergedOrder: Order = {
+          ...result.order,
+          id: realtimeCreated.id,
+          orderCode: realtimeCreated.order_code,
+        };
+        setOrders(result.orders);
+        setProducts(result.products);
+        recordOrderInventoryLedgerState(toValidOrderUuid(realtimeCreated.id), 'PENDING');
+        setCart([]);
+        try {
+          const cleanCustomerPhone = formData.customerPhone.trim();
+          window.localStorage.setItem(CUSTOMER_TRACK_PHONE_KEY, cleanCustomerPhone);
+          rememberCustomerOrderIdentity(cleanCustomerPhone, realtimeCreated.order_code);
+          window.dispatchEvent(
+            new CustomEvent<string>(CUSTOMER_PHONE_EVENT, { detail: cleanCustomerPhone })
+          );
+        } catch {
+          // ignore storage errors
+        }
+        showToast(`Đặt hàng thành công! Mã đơn của bạn: #${realtimeCreated.order_code}`);
+        return mergedOrder;
+      } catch (err) {
+        // 5. ROLLBACK toàn bộ nếu có bất kỳ lỗi nào trong quá trình đặt hàng
+        if (createdOrderId) {
+          await orderService.remove(createdOrderId);
+        }
+        productService.syncFromCloud(rollbackProducts);
+        setProducts(rollbackProducts);
+        throw err instanceof Error
+          ? err
+          : new Error('Giao dịch đặt hàng thất bại và đã được hoàn tác an toàn.');
+      }
     },
-    [cart, submitRealtimeOrder, showToast]
+    [cart, products, submitRealtimeOrder, showToast]
   );
 
   // Cho phép Admin đã đăng nhập (hoặc mở qua ?edit=1 / ?admin=1) cập nhật trạng thái đơn hàng
@@ -484,119 +650,184 @@ export default function App() {
     [realtimeOrders, orders]
   );
 
-  // Tự động cộng dồn số lượng đã bán thực tế khi Admin xác nhận đơn chuyển sang "Đã hoàn thành"
-  const bumpProductSoldCountOnDelivered = useCallback(
+  // Khóa chống bấm đúp theo từng mã đơn hàng (ngăn chạy song song 2 lần hủy/hoàn thành cùng 1 đơn)
+  const inFlightOrderTransitionsRef = useRef<Set<string>>(new Set());
+
+  // Đồng bộ tồn kho (stock >= 0) và lượt bán thực tế (sold_count >= 0) theo vòng đời đơn: PENDING / COMPLETED / CANCELLED
+  // Áp dụng cơ chế kiểm tra trạng thái nguồn (authoritative ledger + cancel_order_safely RPC) để KHÔNG BAO GIỜ cộng kho / trừ lượt bán 2 lần
+  const syncInventoryOnOrderStatusTransition = useCallback(
     async (
       orderId: string,
       prevStatusRaw: string | undefined,
-      nextRtStatus: RealtimeOrderStatus
-    ) => {
-      if (nextRtStatus !== 'Đã hoàn thành') return;
-      const prevNorm = String(prevStatusRaw || '').trim().toLowerCase();
-      const wasAlreadyDelivered =
-        prevNorm === 'delivered' ||
-        prevNorm === 'completed' ||
-        prevNorm === 'đã hoàn thành' ||
-        prevNorm === 'đã giao / đã nhận' ||
-        prevNorm === 'hoàn thành';
-      if (wasAlreadyDelivered) return;
-
-      const rtOrder = realtimeOrders.find((o) => o.id === orderId);
-      const localOrder = orders.find((o) => o.id === orderId);
-      const qtyByProductId = new Map<string, number>();
-      const qtyByNameKey = new Map<string, number>();
-
-      const normalizeNameKey = (v: string) =>
-        String(v || '')
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/đ/g, 'd')
-          .replace(/[^a-z0-9]/g, '');
-
-      if (rtOrder && Array.isArray(rtOrder.items) && rtOrder.items.length > 0) {
-        rtOrder.items.forEach((it) => {
-          const qty = Math.max(1, Math.round(Number(it.qty) || 1));
-          if (it.id) qtyByProductId.set(String(it.id), (qtyByProductId.get(String(it.id)) || 0) + qty);
-          if (it.name) {
-            const key = normalizeNameKey(it.name);
-            if (key) qtyByNameKey.set(key, (qtyByNameKey.get(key) || 0) + qty);
-          }
-        });
-      } else if (localOrder && Array.isArray(localOrder.items) && localOrder.items.length > 0) {
-        localOrder.items.forEach((it) => {
-          const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
-          if (it.productId) {
-            qtyByProductId.set(String(it.productId), (qtyByProductId.get(String(it.productId)) || 0) + qty);
-          }
-          if (it.productName) {
-            const key = normalizeNameKey(it.productName);
-            if (key) qtyByNameKey.set(key, (qtyByNameKey.get(key) || 0) + qty);
-          }
-        });
-      } else if (rtOrder?.items_summary) {
-        String(rtOrder.items_summary)
-          .split(/,\s*(?![^()]*\))|\n|;/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .forEach((seg) => {
-            const m = seg.match(/^(.+?)\s*[x×*]\s*(\d+)\s*$/i);
-            const name = (m ? m[1] : seg).trim();
-            const qty = m ? Math.max(1, parseInt(m[2], 10) || 1) : 1;
-            const key = normalizeNameKey(name);
-            if (key) qtyByNameKey.set(key, (qtyByNameKey.get(key) || 0) + qty);
-          });
+      nextStatusRaw: string
+    ): Promise<{ applied: boolean; skippedDuplicate?: boolean }> => {
+      const validId = toValidOrderUuid(orderId);
+      if (inFlightOrderTransitionsRef.current.has(validId)) {
+        return { applied: false, skippedDuplicate: true };
       }
+      inFlightOrderTransitionsRef.current.add(validId);
 
-      if (qtyByProductId.size === 0 && qtyByNameKey.size === 0) return;
+      const rollbackProducts = products;
+      const authoritativePrev = getAuthoritativeOrderInventoryState(validId, prevStatusRaw);
+      const nextLifecycle = toOrderLifecycleState(nextStatusRaw);
 
-      let changed = false;
-      const nextProducts = products.map((p) => {
-        let delta = qtyByProductId.get(String(p.id)) || 0;
-        if (delta === 0) {
-          const pKey = normalizeNameKey(p.name);
-          if (pKey && qtyByNameKey.has(pKey)) {
-            delta = qtyByNameKey.get(pKey) || 0;
+      try {
+        // Nếu trạng thái đích trùng với trạng thái kho đã hạch toán trước đó -> bỏ qua ngay (tránh cộng kho 2 lần!)
+        if (authoritativePrev === nextLifecycle) {
+          return { applied: false, skippedDuplicate: true };
+        }
+
+        // Nếu chuyển sang CANCELLED và Supabase đã cài RPC cancel_order_safely -> chạy kiểm tra WHERE status = prev_status ở tầng DB trước
+        if (nextLifecycle === 'CANCELLED') {
+          const rpcCancel = await tryInvokeSupabaseCancelOrderRpc(getSupabaseClient(), validId);
+          if (rpcCancel.alreadyCancelled) {
+            recordOrderInventoryLedgerState(validId, 'CANCELLED');
+            return { applied: false, skippedDuplicate: true };
+          }
+          if (!rpcCancel.ok && !rpcCancel.skipped && rpcCancel.error) {
+            throw new Error(rpcCancel.error);
           }
         }
-        if (delta <= 0) return p;
-        changed = true;
-        const nextSold = getProductSoldCount(p) + delta;
-        return {
-          ...p,
-          soldCount: nextSold,
-          sold_count: nextSold,
-        };
-      });
 
-      if (!changed) return;
-      productService.syncFromCloud(nextProducts);
-      setProducts(nextProducts);
-      await upsertSiteContentPatch({ products: nextProducts });
+        const rtOrder = realtimeOrders.find(
+          (o) => o.id === orderId || toValidOrderUuid(o.id) === validId
+        );
+        const localOrder = orders.find(
+          (o) => o.id === orderId || toValidOrderUuid(o.id) === validId
+        );
+        const lineItems = extractOrderLineItems(rtOrder || localOrder);
+        if (lineItems.length === 0) {
+          recordOrderInventoryLedgerState(validId, nextLifecycle);
+          return { applied: false };
+        }
+
+        const { products: nextProducts, changed } = applyOrderStatusTransitionToProducts(
+          products,
+          lineItems,
+          authoritativePrev,
+          nextLifecycle
+        );
+        if (!changed) {
+          recordOrderInventoryLedgerState(validId, nextLifecycle);
+          return { applied: false };
+        }
+
+        // Ghi nhận sổ đối chiếu NGAY trước khi lưu để chặn mọi thao tác trùng lặp
+        recordOrderInventoryLedgerState(validId, nextLifecycle);
+        productService.syncFromCloud(nextProducts);
+        setProducts(nextProducts);
+        await Promise.all([
+          upsertSiteContentPatch({ products: nextProducts }),
+          upsertProductPricingRows(nextProducts),
+        ]);
+        return { applied: true };
+      } catch (err) {
+        // Hoàn tác tồn kho & sổ đối chiếu nếu có lỗi
+        recordOrderInventoryLedgerState(validId, authoritativePrev);
+        productService.syncFromCloud(rollbackProducts);
+        setProducts(rollbackProducts);
+        throw err;
+      } finally {
+        inFlightOrderTransitionsRef.current.delete(validId);
+      }
     },
     [realtimeOrders, orders, products]
+  );
+
+  const dispatchCompletedOrderReviewNotification = useCallback(
+    async (orderId: string, fallback: ReturnType<typeof findFallbackOrder>) => {
+      const orderRecord = (fallback ||
+        orders.find((o) => o.id === orderId)) as unknown as Record<string, unknown> | undefined;
+      if (!orderRecord) return;
+      const lineItems = extractOrderLineItems({
+        items: orderRecord.items as Array<Record<string, unknown>> | undefined,
+        items_summary: String(orderRecord.items_summary ?? ''),
+      });
+      const productNames =
+        lineItems.map((i) => i.productName).filter(Boolean).join(', ') ||
+        String(orderRecord.items_summary || 'Nông sản sạch Hạt Lành Tràng Xá');
+      const firstProductId = lineItems[0]?.productId || products[0]?.id;
+      const noteText = String(orderRecord.customer_note ?? orderRecord.note ?? '');
+      const emailFromNote = noteText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] || '';
+      const customerEmail = String(
+        orderRecord.customer_email ?? orderRecord.email ?? emailFromNote
+      ).trim();
+      const fcmToken = String(orderRecord.fcm_token ?? orderRecord.fcmToken ?? '').trim();
+      const orderCode = String(orderRecord.order_code ?? orderRecord.orderCode ?? orderId);
+      const customerName = String(
+        orderRecord.customer_name ?? orderRecord.customerName ?? 'Quý khách'
+      );
+      const customerPhone = String(
+        orderRecord.customer_phone ?? orderRecord.customerPhone ?? ''
+      );
+
+      if (!customerEmail && !fcmToken) return;
+
+      const notifyRes = await triggerRealTimeReviewRequest({
+        orderId: orderCode,
+        customerName,
+        customerEmail: customerEmail || undefined,
+        fcmToken: fcmToken || undefined,
+        customerPhone: customerPhone || undefined,
+        productId: firstProductId,
+        productNames,
+      });
+
+      if (notifyRes.pushSent || notifyRes.emailSent) {
+        const sentVia = [
+          notifyRes.pushSent ? 'Push' : '',
+          notifyRes.emailSent ? 'Email' : '',
+        ]
+          .filter(Boolean)
+          .join(' & ');
+        showToast(`📩 Đã gửi thông báo mời đánh giá đơn #${orderCode} qua ${sentVia}!`);
+      }
+    },
+    [orders, products, showToast]
   );
 
   // Admin Handlers
   const handleUpdateOrderStatus = useCallback(
     async (orderId: string, status: OrderStatus) => {
       if (!canManageOrders) return;
+      const validId = toValidOrderUuid(orderId);
+      if (inFlightOrderTransitionsRef.current.has(validId)) return;
+
       const fallback = findFallbackOrder(orderId);
       const rtStatus = appStatusToRealtimeStatus(status);
-      await changeRealtimeOrderStatus(orderId, rtStatus, fallback);
-      const nextOrders = await orderService.updateStatus(orderId, status);
-      setOrders(nextOrders);
-      await bumpProductSoldCountOnDelivered(orderId, fallback?.status, rtStatus);
       const codeLabel = fallback?.order_code ? ` #${fallback.order_code}` : '';
-      showToast(
-        `✅ Đã chuyển đơn${codeLabel} sang "${rtStatus}" (Khách hàng đã thấy cập nhật)`
-      );
+
+      try {
+        const invRes = await syncInventoryOnOrderStatusTransition(
+          orderId,
+          fallback?.status,
+          rtStatus
+        );
+        await changeRealtimeOrderStatus(orderId, rtStatus, fallback);
+        const nextOrders = await orderService.updateStatus(orderId, status);
+        setOrders(nextOrders);
+        showToast(
+          invRes.skippedDuplicate
+            ? `Đơn${codeLabel} đã ở trạng thái "${rtStatus}" (đã chống cộng kho trùng lặp).`
+            : `✅ Đã chuyển đơn${codeLabel} sang "${rtStatus}" (Tồn kho & lượt bán đã đồng bộ)`
+        );
+        if (!invRes.skippedDuplicate && toOrderLifecycleState(rtStatus) === 'COMPLETED') {
+          void dispatchCompletedOrderReviewNotification(orderId, fallback);
+        }
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : `Không thể cập nhật đơn${codeLabel} — tồn kho đã được hoàn tác an toàn.`
+        );
+      }
     },
     [
       canManageOrders,
       findFallbackOrder,
       changeRealtimeOrderStatus,
-      bumpProductSoldCountOnDelivered,
+      syncInventoryOnOrderStatusTransition,
+      dispatchCompletedOrderReviewNotification,
       showToast,
     ]
   );
@@ -604,24 +835,46 @@ export default function App() {
   const handleChangeRealtimeStatus = useCallback(
     async (orderId: string, status: RealtimeOrderStatus) => {
       if (!canManageOrders) return;
+      const validId = toValidOrderUuid(orderId);
+      if (inFlightOrderTransitionsRef.current.has(validId)) return;
+
       const fallback = findFallbackOrder(orderId);
-      await changeRealtimeOrderStatus(orderId, status, fallback);
-      const nextOrders = await orderService.updateStatus(
-        orderId,
-        realtimeStatusToAppStatus(status)
-      );
-      setOrders(nextOrders);
-      await bumpProductSoldCountOnDelivered(orderId, fallback?.status, status);
       const codeLabel = fallback?.order_code ? ` #${fallback.order_code}` : '';
-      showToast(
-        `✅ Đã chuyển đơn${codeLabel} sang "${status}" (Đã gửi thông báo cho khách)`
-      );
+
+      try {
+        const invRes = await syncInventoryOnOrderStatusTransition(
+          orderId,
+          fallback?.status,
+          status
+        );
+        await changeRealtimeOrderStatus(orderId, status, fallback);
+        const nextOrders = await orderService.updateStatus(
+          orderId,
+          realtimeStatusToAppStatus(status)
+        );
+        setOrders(nextOrders);
+        showToast(
+          invRes.skippedDuplicate
+            ? `Đơn${codeLabel} đã ở trạng thái "${status}" (đã chống cộng kho trùng lặp).`
+            : `✅ Đã chuyển đơn${codeLabel} sang "${status}" (Tồn kho & lượt bán đã đồng bộ)`
+        );
+        if (!invRes.skippedDuplicate && toOrderLifecycleState(status) === 'COMPLETED') {
+          void dispatchCompletedOrderReviewNotification(orderId, fallback);
+        }
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : `Không thể cập nhật đơn${codeLabel} — tồn kho đã được hoàn tác an toàn.`
+        );
+      }
     },
     [
       canManageOrders,
       findFallbackOrder,
       changeRealtimeOrderStatus,
-      bumpProductSoldCountOnDelivered,
+      syncInventoryOnOrderStatusTransition,
+      dispatchCompletedOrderReviewNotification,
       showToast,
     ]
   );
@@ -654,41 +907,105 @@ export default function App() {
   const handleCreateManualOrder = useCallback(
     async (input: CreateOrderInput) => {
       if (!session.authenticated) return;
-      const result = await orderService.create(input);
-      const realtimeCreated = await submitRealtimeOrder({
-        id: result.order.id,
-        orderCode: result.order.orderCode,
-        customerName: input.customerName,
-        customerPhone: input.customerPhone,
-        customerAddress: input.customerAddress,
-        customerNote: input.note,
-        cartItems: input.items.map((it) => ({
-          product: {
-            id: it.productId,
-            name: it.productName,
-            packaging: it.packaging,
-            price: it.unitPrice,
-          },
-          qty: it.quantity,
+      const rollbackProducts = products;
+      const targetLifecycle = toOrderLifecycleState(input.initialStatus || 'new');
+      const txPreview = executeAtomicOrderInventoryTransaction(
+        products,
+        input.items.map((it) => ({
+          productId: it.productId,
+          productName: it.productName,
+          quantity: it.quantity,
         })),
-        totalAmount: result.order.totalAmount,
-      });
-      setOrders(result.orders);
-      setProducts(result.products);
-      showToast(`Đã tạo đơn hàng #${realtimeCreated.order_code}.`);
+        targetLifecycle
+      );
+      if (!txPreview.success) {
+        showToast(txPreview.message);
+        return;
+      }
+
+      let createdOrderId = '';
+      try {
+        const result = await orderService.create(input);
+        createdOrderId = result.order.id;
+
+        const rpcRes = await tryInvokeSupabaseAtomicOrderRpc(getSupabaseClient(), {
+          items: input.items.map((it) => ({ productId: it.productId, quantity: it.quantity })),
+          status: targetLifecycle,
+          orderUuid: result.order.id,
+          orderCode: result.order.orderCode,
+          customerName: input.customerName,
+          customerPhone: input.customerPhone,
+        });
+        if (!rpcRes.ok && !rpcRes.skipped && rpcRes.error) {
+          throw new Error(rpcRes.error);
+        }
+
+        const [realtimeCreated] = await Promise.all([
+          submitRealtimeOrder({
+            id: result.order.id,
+            orderCode: result.order.orderCode,
+            customerName: input.customerName,
+            customerPhone: input.customerPhone,
+            customerAddress: input.customerAddress,
+            customerNote: input.note,
+            cartItems: input.items.map((it) => ({
+              product: {
+                id: it.productId,
+                name: it.productName,
+                packaging: it.packaging,
+                price: it.unitPrice,
+              },
+              qty: it.quantity,
+            })),
+            totalAmount: result.order.totalAmount,
+          }),
+          upsertSiteContentPatch({ products: result.products }),
+          upsertProductPricingRows(result.products),
+        ]);
+        setOrders(result.orders);
+        setProducts(result.products);
+        recordOrderInventoryLedgerState(toValidOrderUuid(realtimeCreated.id), targetLifecycle);
+        showToast(
+          targetLifecycle === 'COMPLETED'
+            ? `✅ Bán hàng thành công #${realtimeCreated.order_code} — đã trừ kho & cộng lượt bán!`
+            : `Đã tạo đơn hàng #${realtimeCreated.order_code} & giữ hàng trong kho.`
+        );
+      } catch (err) {
+        if (createdOrderId) {
+          await orderService.remove(createdOrderId);
+        }
+        productService.syncFromCloud(rollbackProducts);
+        setProducts(rollbackProducts);
+        showToast(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tạo đơn hàng — tồn kho đã được hoàn tác an toàn.'
+        );
+      }
     },
-    [session.authenticated, submitRealtimeOrder, showToast]
+    [session.authenticated, products, submitRealtimeOrder, showToast]
   );
 
   const handleDeleteOrder = useCallback(
     async (orderId: string) => {
       if (!session.authenticated) return;
+      const fallback = findFallbackOrder(orderId);
+      // Nếu xóa đơn đang ở trạng thái PENDING (đang giữ hàng), hoàn lại tồn kho trước khi xóa
+      if (fallback && toOrderLifecycleState(fallback.status) === 'PENDING') {
+        await syncInventoryOnOrderStatusTransition(orderId, fallback.status, 'CANCELLED');
+      }
       await removeRealtimeOrder(orderId);
       const nextOrders = await orderService.remove(orderId);
       setOrders(nextOrders);
-      showToast('Đã xóa đơn hàng.');
+      showToast('Đã xóa đơn hàng & đồng bộ tồn kho.');
     },
-    [session.authenticated, removeRealtimeOrder, showToast]
+    [
+      session.authenticated,
+      findFallbackOrder,
+      syncInventoryOnOrderStatusTransition,
+      removeRealtimeOrder,
+      showToast,
+    ]
   );
 
   const handleAdjustMaterial = useCallback(
@@ -810,6 +1127,71 @@ export default function App() {
       showToast(cloudRes.ok ? CLOUD_SAVED_TOAST : 'Đã xóa sản phẩm khỏi hệ thống.');
     },
     [session.authenticated, showToast]
+  );
+
+  const handleSubmitProductReview = useCallback(
+    async (review: ProductReview): Promise<{ ok: boolean; error?: string }> => {
+      // Kiểm tra chống đánh giá trùng trên cùng 1 đơn hàng + sản phẩm
+      if (
+        review.orderId &&
+        productReviews.some(
+          (r) => r.orderId === review.orderId && r.productId === review.productId
+        )
+      ) {
+        return { ok: false, error: 'Đơn hàng này đã gửi đánh giá cho sản phẩm này rồi!' };
+      }
+
+      const sbRes = await submitProductReviewToSupabase(getSupabaseClient(), review);
+      if (!sbRes.ok && !sbRes.skipped && sbRes.error) {
+        return { ok: false, error: sbRes.error };
+      }
+
+      const nextReviews = mergeProductReviews([review], productReviews);
+      setProductReviews(nextReviews);
+      saveProductReviewsLocal(nextReviews);
+
+      const newSummary = computeProductReviewSummary(nextReviews, review.productId);
+      const nextProducts = products.map((p) =>
+        p.id === review.productId ? { ...p, rating: newSummary.averageRating } : p
+      );
+      productService.syncFromCloud(nextProducts);
+      setProducts(nextProducts);
+
+      await upsertSiteContentPatch({
+        productReviews: nextReviews,
+        products: nextProducts,
+      });
+      showToast('⭐ Cảm ơn bạn đã đánh giá! Điểm sao sản phẩm đã được đồng bộ.');
+      return { ok: true };
+    },
+    [productReviews, products, showToast]
+  );
+
+  const handleDeleteProductReview = useCallback(
+    async (reviewId: string) => {
+      if (!session.authenticated) return;
+      const target = productReviews.find((r) => r.id === reviewId);
+      const nextReviews = productReviews.filter((r) => r.id !== reviewId);
+      setProductReviews(nextReviews);
+      saveProductReviewsLocal(nextReviews);
+
+      let nextProducts = products;
+      if (target) {
+        const recalculated = computeProductReviewSummary(nextReviews, target.productId, 5.0);
+        nextProducts = products.map((p) =>
+          p.id === target.productId ? { ...p, rating: recalculated.averageRating } : p
+        );
+        productService.syncFromCloud(nextProducts);
+        setProducts(nextProducts);
+      }
+
+      await Promise.all([
+        deleteProductReviewFromSupabase(getSupabaseClient(), reviewId),
+        upsertSiteContentPatch({ productReviews: nextReviews, products: nextProducts }),
+      ]);
+      showToast('Đã xóa đánh giá & cập nhật lại điểm sao trung bình.');
+    },
+    [session.authenticated, productReviews, products, showToast]
   );
 
   const handleSaveFinanceSettings = useCallback(
@@ -1259,6 +1641,7 @@ export default function App() {
           onSaveFinanceSettings={handleSaveFinanceSettings}
           onQuickSaveProduct={(productId, patch) => handleUpdateProduct(productId, patch)}
           onSyncPricingTable={handleSyncPricingTable}
+          productReviews={productReviews}
         />
 
         <CustomerOrderNotifier
@@ -1290,9 +1673,22 @@ export default function App() {
 
         <ProductDetailModal
           product={activeProductDetail}
-          onClose={() => setActiveProductDetail(null)}
+          onClose={() => {
+            setActiveProductDetail(null);
+            setReviewDeepLink({ openForm: false, lookup: '' });
+          }}
           onAddToCart={handleQuickOrder}
           onInspectBatch={handleInspectBatchFromModal}
+          reviews={productReviews}
+          orders={[
+            ...(realtimeModalOrders as unknown as Array<Record<string, unknown>>),
+            ...(combinedOrders as unknown as Array<Record<string, unknown>>),
+          ]}
+          isAdmin={session.authenticated}
+          onSubmitReview={handleSubmitProductReview}
+          onDeleteReview={handleDeleteProductReview}
+          initialOpenReviewForm={reviewDeepLink.openForm}
+          initialReviewLookup={reviewDeepLink.lookup}
         />
 
         {loginModalOpen && (

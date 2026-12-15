@@ -413,27 +413,41 @@ export function CartDrawer({
                           </div>
 
                           <div className="flex items-center justify-between gap-3 pt-0.5">
-                            <div className="inline-flex items-center border border-emerald-300 rounded-xl bg-[#F8FAF4] overflow-hidden">
-                              <button
-                                type="button"
-                                onClick={() => onUpdateQty(product.id, -1)}
-                                className="w-9 h-9 inline-flex items-center justify-center text-[#14532D] hover:bg-[#DCFCE7] transition-colors cursor-pointer"
-                                aria-label="Giảm số lượng"
-                              >
-                                <Minus className="w-4 h-4" />
-                              </button>
-                              <span className="w-10 text-center text-sm font-mono tabular-nums font-extrabold text-[#14532D] bg-white h-9 inline-flex items-center justify-center border-x border-emerald-200">
-                                {quantity}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => onUpdateQty(product.id, 1)}
-                                className="w-9 h-9 inline-flex items-center justify-center text-[#14532D] hover:bg-[#DCFCE7] transition-colors cursor-pointer"
-                                aria-label="Tăng số lượng"
-                              >
-                                <Plus className="w-4 h-4" />
-                              </button>
-                            </div>
+                            {(() => {
+                              const liveProd = allProducts.find((p) => p.id === product.id) || product;
+                              const maxStock = Math.max(0, Math.round(Number(liveProd.stock) || 0));
+                              const atStockLimit = maxStock > 0 && quantity >= maxStock;
+                              return (
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <div className="inline-flex items-center border border-emerald-300 rounded-xl bg-[#F8FAF4] overflow-hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => onUpdateQty(product.id, -1)}
+                                      className="w-9 h-9 inline-flex items-center justify-center text-[#14532D] hover:bg-[#DCFCE7] transition-colors cursor-pointer"
+                                      aria-label="Giảm số lượng"
+                                    >
+                                      <Minus className="w-4 h-4" />
+                                    </button>
+                                    <span className="w-10 text-center text-sm font-mono tabular-nums font-extrabold text-[#14532D] bg-white h-9 inline-flex items-center justify-center border-x border-emerald-200">
+                                      {quantity}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={atStockLimit || maxStock <= 0}
+                                      onClick={() => onUpdateQty(product.id, 1)}
+                                      className="w-9 h-9 inline-flex items-center justify-center text-[#14532D] hover:bg-[#DCFCE7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                      aria-label="Tăng số lượng"
+                                      title={atStockLimit ? `Tối đa ${maxStock} phần trong kho` : 'Tăng số lượng'}
+                                    >
+                                      <Plus className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                  <span className="text-[11px] font-medium text-[#526355]">
+                                    {maxStock > 0 ? `Kho còn ${maxStock}` : 'Hết hàng'}
+                                  </span>
+                                </div>
+                              );
+                            })()}
 
                             <span className="font-mono tabular-nums text-sm sm:text-base font-extrabold text-[#16A34A]">
                               {formatVND(product.price * quantity)}

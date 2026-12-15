@@ -19,6 +19,7 @@ import {
   RawMaterial,
   SeedMaker,
 } from '../types';
+import { executeAtomicOrderInventoryTransaction } from '../utils/inventoryOrderEngine';
 import { generateOrderUuid, toValidOrderUuid } from '../utils/viettelPost';
 
 /**
@@ -562,22 +563,25 @@ export const orderService = {
       updatedAt: now,
     };
 
-    const nextProducts = currentProducts.map((prod) => {
-      const ordered = authoritativeItems.find((i) => i.productId === prod.id);
-      if (!ordered) return prod;
-      const updatedStock = Math.max(0, prod.stock - ordered.quantity);
-      return {
-        ...prod,
-        stock: updatedStock,
-        inStock: updatedStock > 0 ? prod.inStock : false,
-      };
-    });
+    // Giao dịch nguyên tử: sắp xếp theo productId, kiểm tra stock >= qty cho toàn bộ đơn trước khi lưu
+    const tx = executeAtomicOrderInventoryTransaction(
+      currentProducts,
+      authoritativeItems.map((it) => ({
+        productId: it.productId,
+        productName: it.productName,
+        quantity: it.quantity,
+      })),
+      order.status
+    );
+    if (!tx.success) {
+      throw new Error(tx.message);
+    }
 
     const nextOrders = [order, ...currentOrders];
     writeTable(STORAGE_KEYS.orders, nextOrders);
-    writeTable(STORAGE_KEYS.products, nextProducts);
+    writeTable(STORAGE_KEYS.products, tx.products);
 
-    return { order, orders: nextOrders, products: nextProducts };
+    return { order, orders: nextOrders, products: tx.products };
   },
 
   async updateStatus(id: string, status: OrderStatus): Promise<Order[]> {

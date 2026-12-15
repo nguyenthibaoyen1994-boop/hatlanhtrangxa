@@ -2,6 +2,7 @@ import { BOT_NGU_COC_IMAGE_DATA_URL } from '../data/botNguCocImageBase64';
 import { KEO_LAC_IMAGE_DATA_URL } from '../data/keoLacImageBase64';
 import { CONTACT_PHONE } from '../data/seedData';
 import { Product, ProductionBatch, SeedSowerMember, SeedStory } from '../types';
+import { ProductReview } from '../utils/productReviewsEngine';
 import { getSupabaseClient } from './supabaseClient';
 
 export const SITE_CONTENT_TABLE = 'site_content';
@@ -70,6 +71,7 @@ export interface SiteContentData {
   impactItems?: unknown[];
   projectMessages?: unknown[];
   hat_map_zones?: RawMaterialZoneItem[];
+  productReviews?: ProductReview[];
   orderStatuses?: Record<string, OrderStatusMutation>;
   updatedAt?: string;
 }
