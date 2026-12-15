@@ -3291,13 +3291,14 @@ function App() {
   const [mobileSearchQuery, setMobileSearchQuery] = useState('');
   const [mobileExploreSubTab, setMobileExploreSubTab] = useState('map');
   const [mobileJourneySubTab, setMobileJourneySubTab] = useState('evidence');
+  const [activeStoryDetail, setActiveStoryDetail] = useState(null);
+  const [activeStepDetail, setActiveStepDetail] = useState(null);
 
   // Danh sách các tab chính của dự án Hạt Lành Tràng Xá (vuốt ngang mượt, không xuống dòng)
   const PROJECT_TABS = [
     { id: 'products', label: 'Sản phẩm', targetId: 'gian-hang' },
     { id: 'hat-map', label: 'Hạt Map', targetId: 'hat-map' },
     { id: 'hat-story', label: 'Hạt Story', targetId: 'hat-story' },
-    { id: 'pitch', label: 'Gọi vốn', targetId: 'pitch-brand-hub' },
     { id: 'qr-passport', label: 'Hộ chiếu QR', targetId: 'truy-xuat' },
     { id: 'evidence', label: 'Minh chứng', targetId: 'minh-chung-du-an' },
     { id: 'makers', label: 'Người gieo hạt', targetId: 'nguoi-gieo-hat' },
@@ -3310,7 +3311,6 @@ function App() {
     else if (tabId === 'explore') {
       if (mobileExploreSubTab === 'map') setActiveTab('hat-map');
       else if (mobileExploreSubTab === 'story') setActiveTab('hat-story');
-      else if (mobileExploreSubTab === 'pitch') setActiveTab('pitch');
       else if (mobileExploreSubTab === 'passport') setActiveTab('qr-passport');
     } else if (tabId === 'journey') {
       if (mobileJourneySubTab === 'evidence') setActiveTab('evidence');
@@ -4003,7 +4003,6 @@ function App() {
     if (id === 'gian-hang') setActiveTab('products');
     else if (id === 'hat-map') setActiveTab('hat-map');
     else if (id === 'hat-story' || id === 'su-tich-hat') setActiveTab('hat-story');
-    else if (id === 'pitch-brand-hub' || id === 'brand-hub-card' || id === 'tuan-hoan-tac-dong') setActiveTab('pitch');
     else if (id === 'truy-xuat') setActiveTab('qr-passport');
     else if (id === 'minh-chung-du-an' || id === 'link-qr-minh-chung') setActiveTab('evidence');
     else if (id === 'nguoi-gieo-hat') setActiveTab('makers');
@@ -4016,11 +4015,8 @@ function App() {
       } else if (id === 'hat-map') {
         setMobileExploreSubTab('map');
         setMobileTab('explore');
-      } else if (id === 'hat-story' || id === 'su-tich-hat') {
+      } else if (id === 'hat-story' || id === 'su-tich-hat' || id === 'pitch-brand-hub' || id === 'brand-hub-card' || id === 'tuan-hoan-tac-dong') {
         setMobileExploreSubTab('story');
-        setMobileTab('explore');
-      } else if (id === 'pitch-brand-hub' || id === 'brand-hub-card' || id === 'tuan-hoan-tac-dong') {
-        setMobileExploreSubTab('pitch');
         setMobileTab('explore');
       } else if (id === 'truy-xuat') {
         setMobileExploreSubTab('passport');
@@ -4133,6 +4129,10 @@ function App() {
     });
     const sourceEl = document.getElementById('hltx-app-source');
     const appSource = sourceEl ? sourceEl.textContent : '';
+    const isBabelSource = sourceEl && sourceEl.getAttribute('type') === 'text/babel';
+    const appScriptAttrs = isBabelSource
+      ? 'id="hltx-app-source" type="text/babel" data-presets="react"'
+      : 'id="hltx-app-source" type="text/javascript"';
 
     const htmlDoc =
       '<!doctype html>\\n<html lang="vi">\\n<head>\\n' +
@@ -4140,7 +4140,7 @@ function App() {
       '\\n</head>\\n<body class="bg-[#ECFDF5] text-[#14532D] antialiased">\\n' +
       '  <div id="root"><div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:sans-serif;color:#14532D;padding:24px;text-align:center;"><div><div style="font-size:20px;font-weight:800;">HẠT LÀNH TRÀNG XÁ</div><div style="font-size:13px;opacity:0.75;margin-top:6px;">Đang khởi tạo gian hàng...</div></div></div></div>\\n' +
       '  <script id="hltx-baked-data" type="application/json">' + safeJson + '</scr' + 'ipt>\\n' +
-      '  <script id="hltx-app-source" type="text/babel" data-presets="react">' + appSource + '</scr' + 'ipt>\\n' +
+      '  <script ' + appScriptAttrs + '>' + appSource + '</scr' + 'ipt>\\n' +
       '</body>\\n</html>';
 
     const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
@@ -5995,7 +5995,6 @@ function App() {
               {[
                 ['map', 'Hạt Map', 'hat-map'],
                 ['story', 'Hạt Story', 'hat-story'],
-                ['pitch', 'Gọi vốn', 'pitch'],
                 ['passport', 'Hộ chiếu QR', 'qr-passport'],
               ].map(([subId, label, tabKey]) => (
                 <button
@@ -6820,19 +6819,19 @@ function App() {
         </section>
 
         {/* SECTION 5: NHỮNG NGƯỜI GIEO HẠT */}
-        <section id="nguoi-gieo-hat" className={(mobileTab === 'journey' && mobileJourneySubTab === 'members' ? 'block ' : 'hidden ') + 'md:block bg-[#FDFBF5]/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-24'}>
+        <section id="nguoi-gieo-hat" className={(mobileTab === 'journey' && mobileJourneySubTab === 'members' ? 'block ' : 'hidden ') + 'md:block bg-[#FDFBF5]/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-32'}>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-[#1E5631]">ĐỘI NGŨ ĐỒNG HÀNH · {members.length} THÀNH VIÊN</p>
               <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1A3321] mt-1">Những Người Gieo Hạt</h2>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar max-w-full pb-1 md:pb-0">
               {['Tất cả', 'Nhóm dự án', 'Giáo viên hướng dẫn', 'Chuyên gia cố vấn', 'Người làm ra nguyên liệu'].map((g) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => setMemberGroup(g)}
-                  className={'px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ' + (memberGroup === g ? 'bg-[#1E5631] text-white' : 'bg-white text-[#1A3321] border border-[#EAE5D9]')}
+                  className={'px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ' + (memberGroup === g ? 'bg-[#1E5631] text-white' : 'bg-white text-[#1A3321] border border-[#EAE5D9]')}
                 >
                   {g}
                 </button>
@@ -6854,7 +6853,7 @@ function App() {
                       photoUrl: '',
                     })
                   }
-                  className="px-3 py-1.5 rounded-xl bg-[#D4A853] text-[#1A3321] text-xs font-extrabold cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-[#D4A853] text-[#1A3321] text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   + Thêm thành viên
                 </button>
@@ -6862,7 +6861,78 @@ function App() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Khu vực Người gieo hạt - Lướt ngang (Mobile & Tablet) */}
+          <div className="lg:hidden py-1 -mx-5 sm:-mx-8">
+            <div className="flex items-center justify-between px-4 sm:px-8 mb-2">
+              <h3 className="text-base font-bold text-emerald-900">
+                Người gieo hạt
+              </h3>
+              <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                Vuốt sang ngang ({filteredMembers.length}) →
+              </span>
+            </div>
+
+            <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-8 pb-3 snap-x snap-mandatory">
+              {filteredMembers.map((person, index) => (
+                <article
+                  key={person.id || index}
+                  onClick={() => setSelectedPerson(person)}
+                  className="snap-center shrink-0 w-[210px] sm:w-[230px] bg-white rounded-2xl border border-amber-100 shadow-sm p-3.5 flex flex-col items-center text-center cursor-pointer relative hover:border-emerald-300 transition-colors"
+                >
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        const next = members.filter((m) => m.id !== person.id);
+                        setMembers(next);
+                        await persistSiteContentToCloud({ seedSowerMembers: next }, true);
+                      }}
+                      className="absolute top-2 right-2 p-1 rounded-full bg-white/95 text-rose-700 shadow-2xs cursor-pointer"
+                      title="Xóa thành viên"
+                    >
+                      <Icon name="Trash2" className="w-3 h-3" />
+                    </button>
+                  )}
+                  {person.photoUrl ? (
+                    <img
+                      src={person.photoUrl}
+                      alt={person.name}
+                      className="w-16 h-16 rounded-full object-cover object-top border-2 border-emerald-500 mb-2.5 shadow-sm"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-500 mb-2.5 shadow-sm flex items-center justify-center">
+                      <Icon name="Users" className="w-7 h-7 text-emerald-700" />
+                    </div>
+                  )}
+                  <h3 className="font-bold text-gray-800 text-sm line-clamp-1">
+                    {person.name}
+                  </h3>
+                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full mt-1 max-w-full truncate">
+                    {person.badge || person.group || person.role}
+                  </span>
+                  <p className="text-xs text-gray-600 mt-2 line-clamp-2 leading-relaxed">
+                    {person.quote || person.role}
+                  </p>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditMemberModal({ ...person, isNew: false });
+                      }}
+                      className="mt-2.5 w-full py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer"
+                    >
+                      Sửa hồ sơ (Admin)
+                    </button>
+                  )}
+                </article>
+              ))}
+            </div>
+          </div>
+
+          {/* Lưới 3 cột đầy đủ trên Desktop (>= 1024px) */}
+          <div className="hidden lg:grid lg:grid-cols-3 gap-6">
             {filteredMembers.map((person) => (
               <div
                 key={person.id}
@@ -6932,7 +7002,7 @@ function App() {
         </section>
 
         {/* SECTION 6: MINH CHỨNG DỰ ÁN (ẢNH THỰC TẾ) */}
-        <section id="minh-chung-du-an" className={(mobileTab === 'journey' && mobileJourneySubTab === 'evidence' ? 'block ' : 'hidden ') + 'md:block bg-white/90 backdrop-blur-sm rounded-3xl p-6 sm:p-8 border-2 border-emerald-400/60 shadow-sm space-y-6 scroll-mt-24'}>
+        <section id="minh-chung-du-an" className={(mobileTab === 'journey' && mobileJourneySubTab === 'evidence' ? 'block ' : 'hidden ') + 'md:block bg-white/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border-2 border-emerald-400/60 shadow-sm space-y-6 scroll-mt-32'}>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-emerald-100 pb-4">
             <div>
               <p className="text-[11px] font-black tracking-widest uppercase text-[#16A34A]">
@@ -6961,47 +7031,117 @@ function App() {
               {isAdmin && <p className="text-xs text-[#16A34A] mt-1">Bấm nút &ldquo;Tải ảnh minh chứng lên&rdquo; ở góc trên để đẩy ảnh thực tế.</p>}
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {evidences.map((item) => (
-                <article key={item.id} className="group bg-[#F0FDF4] rounded-3xl border border-emerald-300/80 overflow-hidden shadow-sm hover:shadow-md hover:border-[#16A34A] transition-all">
-                  <div className="relative h-56 bg-[#DCFCE7] overflow-hidden">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      onClick={() => setLightboxPhoto(item)}
-                      className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setLightboxPhoto(item)}
-                      className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-black/55 hover:bg-black/75 text-white cursor-pointer"
-                      title="Phóng to"
+            <>
+              {/* Khu vực Minh chứng thực tế - Lướt ngang (Mobile & Tablet) */}
+              <div className="lg:hidden py-1 -mx-5 sm:-mx-8">
+                <div className="flex items-center justify-between px-4 sm:px-8 mb-2">
+                  <h3 className="text-base font-bold text-emerald-900">
+                    Minh chứng thực tế
+                  </h3>
+                  <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                    Vuốt sang ngang ({evidences.length}) →
+                  </span>
+                </div>
+
+                <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-8 pb-3 snap-x snap-mandatory">
+                  {evidences.map((item, index) => (
+                    <article
+                      key={item.id || index}
+                      className="snap-center shrink-0 w-[260px] sm:w-[280px] bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden flex flex-col"
                     >
-                      <Icon name="ZoomIn" className="w-4 h-4" />
-                    </button>
-                    {isAdmin && (
+                      <div className="relative h-40 w-full bg-emerald-50 overflow-hidden">
+                        <img
+                          src={item.imageUrl || item.image}
+                          alt={item.title}
+                          onClick={() => setLightboxPhoto(item)}
+                          className="w-full h-full object-cover cursor-zoom-in"
+                        />
+                        <span className="absolute top-2 left-2 bg-emerald-600/90 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                          {item.tag || 'Minh chứng thực tế'}
+                        </span>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const next = evidences.filter((p) => p.id !== item.id);
+                              setEvidences(next);
+                              await persistSiteContentToCloud({ evidencePhotos: next }, true);
+                            }}
+                            className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/95 hover:bg-rose-100 text-rose-700 shadow-sm cursor-pointer"
+                            title="Xóa ảnh"
+                          >
+                            <Icon name="Trash2" className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="p-3 flex-1 flex flex-col justify-between">
+                        <div>
+                          <h3
+                            onClick={() => setLightboxPhoto(item)}
+                            className="font-bold text-gray-800 text-sm line-clamp-2 cursor-pointer hover:text-emerald-700"
+                          >
+                            {item.title}
+                          </h3>
+                          {(item.note || item.description) && (
+                            <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+                              {item.note || item.description}
+                            </p>
+                          )}
+                        </div>
+                        {item.date && (
+                          <span className="text-[11px] text-emerald-700 font-medium mt-2 block">
+                            📍 {item.location || 'Tràng Xá'} • {item.date}
+                          </span>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+
+              {/* Lưới 3 cột đầy đủ trên Desktop (>= 1024px) */}
+              <div className="hidden lg:grid lg:grid-cols-3 gap-5">
+                {evidences.map((item) => (
+                  <article key={item.id} className="group bg-[#F0FDF4] rounded-3xl border border-emerald-300/80 overflow-hidden shadow-sm hover:shadow-md hover:border-[#16A34A] transition-all">
+                    <div className="relative h-56 bg-[#DCFCE7] overflow-hidden">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        onClick={() => setLightboxPhoto(item)}
+                        className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
+                      />
                       <button
                         type="button"
-                        onClick={async () => {
-                          const next = evidences.filter((p) => p.id !== item.id);
-                          setEvidences(next);
-                          await persistSiteContentToCloud({ evidencePhotos: next }, true);
-                        }}
-                        className="absolute top-2.5 right-2.5 p-2 rounded-xl bg-white/95 hover:bg-rose-100 text-rose-700 shadow-sm cursor-pointer"
-                        title="Xóa ảnh"
+                        onClick={() => setLightboxPhoto(item)}
+                        className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-black/55 hover:bg-black/75 text-white cursor-pointer"
+                        title="Phóng to"
                       >
-                        <Icon name="Trash2" className="w-4 h-4" />
+                        <Icon name="ZoomIn" className="w-4 h-4" />
                       </button>
-                    )}
-                  </div>
-                  <div className="p-4 space-y-1">
-                    <p className="font-mono text-[11px] font-bold text-[#16A34A]">{item.date}</p>
-                    <h3 className="font-display font-extrabold text-sm sm:text-base text-[#14532D] leading-snug">{item.title}</h3>
-                    {item.note && <p className="text-xs text-[#1E2E20] leading-relaxed">{item.note}</p>}
-                  </div>
-                </article>
-              ))}
-            </div>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = evidences.filter((p) => p.id !== item.id);
+                            setEvidences(next);
+                            await persistSiteContentToCloud({ evidencePhotos: next }, true);
+                          }}
+                          className="absolute top-2.5 right-2.5 p-2 rounded-xl bg-white/95 hover:bg-rose-100 text-rose-700 shadow-sm cursor-pointer"
+                          title="Xóa ảnh"
+                        >
+                          <Icon name="Trash2" className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="p-4 space-y-1">
+                      <p className="font-mono text-[11px] font-bold text-[#16A34A]">{item.date}</p>
+                      <h3 className="font-display font-extrabold text-sm sm:text-base text-[#14532D] leading-snug">{item.title}</h3>
+                      {item.note && <p className="text-xs text-[#1E2E20] leading-relaxed">{item.note}</p>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </>
           )}
         </section>
 
@@ -7143,12 +7283,12 @@ function App() {
                 Khám phá nét đẹp văn hóa dân gian, sự tích và giá trị quê hương của từng hạt làm nên đặc sản Hạt Lành Tràng Xá.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 md:pb-0">
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() => setEditStoryModal({ isNew: true, id: 'story-' + Date.now(), seedName: '', tag: 'Câu chuyện hạt quê', title: '', legendOrigin: '', meaning: '', linkedCategory: 'muoi-vung' })}
-                  className="px-3 py-1.5 rounded-lg bg-[#14532D] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#14532D] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   + Thêm câu chuyện
                 </button>
@@ -7158,7 +7298,7 @@ function App() {
                   key={seed}
                   type="button"
                   onClick={() => setSelectedSeedStory(seed)}
-                  className={'px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer ' + (selectedSeedStory === seed ? 'bg-[#16A34A] text-white' : 'bg-[#F0FDF4] text-[#14532D] border border-emerald-300 hover:bg-[#DCFCE7]')}
+                  className={'px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ' + (selectedSeedStory === seed ? 'bg-[#16A34A] text-white' : 'bg-[#F0FDF4] text-[#14532D] border border-emerald-300 hover:bg-[#DCFCE7]')}
                 >
                   {seed}
                 </button>
@@ -7166,7 +7306,65 @@ function App() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {/* Khu vực Hạt Story - Trượt ngang trên Mobile & Tablet */}
+          <div className="lg:hidden py-1 -mx-6 sm:-mx-8">
+            <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
+              <h3 className="text-base font-bold text-emerald-900">
+                Hạt Story – Câu chuyện từng loại hạt
+              </h3>
+              <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                Vuốt sang ngang →
+              </span>
+            </div>
+
+            <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-6 pb-3 snap-x snap-mandatory">
+              {filteredStories.map((story, index) => (
+                <article
+                  key={'mobile-' + story.id}
+                  className="snap-center shrink-0 w-[265px] sm:w-[290px] bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="relative h-36 w-full bg-emerald-50 overflow-hidden [&>div]:h-full [&>div]:rounded-none [&>div]:border-0">
+                      <SeedStoryIllustration seedName={story.seedName} tag={story.tag} />
+                      <span className="absolute top-2 left-2 z-10 bg-amber-500 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow">
+                        Câu chuyện {index + 1}
+                      </span>
+                    </div>
+
+                    <div className="p-3.5">
+                      <span className="inline-block bg-emerald-50 text-emerald-700 text-[11px] font-semibold px-2 py-0.5 rounded-full mb-1.5">
+                        {story.seedName}
+                      </span>
+                      <h4 className="font-bold text-gray-800 text-sm line-clamp-2">
+                        {story.title}
+                      </h4>
+                      <p className="text-xs text-gray-600 mt-1.5 line-clamp-3 leading-relaxed">
+                        {story.legendOrigin || story.meaning}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-3.5 pb-3 pt-0 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveStoryDetail(story)}
+                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                    >
+                      Đọc chi tiết →
+                    </button>
+                    {isAdmin && (
+                      <div className="flex items-center gap-1.5">
+                        <button type="button" onClick={() => setEditStoryModal({ ...story, isNew: false })} className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-[11px] font-bold cursor-pointer">Sửa</button>
+                        <button type="button" onClick={async () => { const next = seedStories.filter((x) => x.id !== story.id); setSeedStories(next); if (selectedSeedStory === story.seedName) setSelectedSeedStory('Tất cả'); await persistSiteContentToCloud({ seedStories: next }, true); }} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer">Xóa</button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          <div className="hidden lg:grid lg:grid-cols-3 gap-5">
             {filteredStories.map((story) => (
               <article key={story.id} className="group rounded-2xl bg-[#F0FDF4] border border-emerald-300/80 p-5 flex flex-col justify-between gap-4 hover:border-[#16A34A] transition-colors">
                 <div className="space-y-3">
@@ -7586,7 +7784,7 @@ function App() {
         </section>
 
         {/* SECTION 13: PITCH DECK & BRAND HUB */}
-        <section id="pitch-brand-hub" className={(mobileTab === 'explore' && mobileExploreSubTab === 'pitch' ? 'block ' : 'hidden ') + 'md:block scroll-mt-32'}>
+        <section id="pitch-brand-hub" className="hidden md:block scroll-mt-32">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#2B5938]/20 space-y-5">
               <div className="space-y-1.5">
@@ -7669,10 +7867,10 @@ function App() {
           </div>
         </section>
 
-        {/* SECTION 14: HÀNH TRÌNH KHỞI NGHIỆP 8 BƯỚC */}
-        <section id="hanh-trinh-khoi-nghiep" className={(mobileTab === 'journey' && mobileJourneySubTab === 'steps' ? 'block ' : 'hidden ') + 'md:block w-full rounded-3xl bg-[#FAF8F2] border border-[#EAE5D9] py-10 px-5 sm:py-12 sm:px-8 scroll-mt-24'}>
+        {/* SECTION 14: HÀNH TRÌNH KHỞI NGHIỆP 8 BƯỚC / HẠT STORY – HÀNH TRÌNH GIEO HẠT */}
+        <section id="hanh-trinh-khoi-nghiep" className={(((mobileTab === 'journey' && mobileJourneySubTab === 'steps') || (mobileTab === 'explore' && mobileExploreSubTab === 'story')) ? 'block ' : 'hidden ') + 'md:block w-full rounded-3xl bg-[#FAF8F2] border border-[#EAE5D9] py-8 px-5 sm:py-12 sm:px-8 scroll-mt-24'}>
           <div className="max-w-4xl mx-auto">
-            <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6 md:mb-8">
               <div>
                 <p className="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-[#1E5631] mb-2">HÀNH TRÌNH KHỞI NGHIỆP ({startupJourney.length} BƯỚC)</p>
                 <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1A3321] leading-snug">
@@ -7689,7 +7887,57 @@ function App() {
                 </button>
               )}
             </div>
-            <ol className="space-y-4">
+
+            {/* Khu vực Hạt Story – Hành trình gieo hạt (Trượt ngang trên Mobile) */}
+            <div className="md:hidden py-1 -mx-5 sm:-mx-8">
+              <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
+                <h3 className="text-base font-bold text-emerald-900">
+                  Hạt Story – Hành trình gieo hạt
+                </h3>
+                <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                  Vuốt sang ngang →
+                </span>
+              </div>
+
+              <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-6 pb-3 snap-x snap-mandatory">
+                {startupJourney.map((item, idx) => (
+                  <div
+                    key={'mobile-' + item.step + '-' + item.title}
+                    className="snap-center shrink-0 w-[265px] sm:w-[290px] bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden flex flex-col justify-between"
+                  >
+                    <div className="p-3.5">
+                      <span className="inline-block bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1.5">
+                        Bước {item.step || (idx + 1)}
+                      </span>
+                      <h4 className="font-bold text-gray-800 text-sm line-clamp-2">
+                        {item.title}
+                      </h4>
+                      <p className="text-xs text-gray-600 mt-1.5 line-clamp-3 leading-relaxed">
+                        {item.description}
+                      </p>
+                    </div>
+
+                    <div className="px-3.5 pb-3 pt-0 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveStepDetail(item)}
+                        className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                      >
+                        Đọc chi tiết →
+                      </button>
+                      {isAdmin && (
+                        <div className="flex items-center gap-1.5">
+                          <button type="button" onClick={() => setEditJourneyModal({ isNew: false, stepIndex: idx, title: item.title, description: item.description })} className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 cursor-pointer">Sửa</button>
+                          <button type="button" onClick={async () => { const next = startupJourney.filter((_, i) => i !== idx).map((st, i) => ({ ...st, step: i + 1 })); setStartupJourney(next); await persistSiteContentToCloud({ startupJourney: next }, true); }} className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 cursor-pointer">Xóa</button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <ol className="hidden md:block space-y-4">
               {startupJourney.map((item, idx) => (
                 <li key={item.step + '-' + item.title} className="flex items-start gap-4">
                   <div className="shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#D4A853] text-[#1A3321] font-mono font-extrabold text-base flex items-center justify-center shadow-sm mt-1">
@@ -7714,7 +7962,7 @@ function App() {
         </section>
 
         {/* SECTION 15: TUẦN HOÀN BAO BÌ & TÁC ĐỘNG DỰ ÁN */}
-        <div id="tuan-hoan-tac-dong" className={(mobileTab === 'explore' && mobileExploreSubTab === 'pitch' ? 'block ' : 'hidden ') + 'md:block w-full rounded-3xl overflow-hidden border border-emerald-900/15 shadow-sm scroll-mt-32'}>
+        <div id="tuan-hoan-tac-dong" className={(mobileTab === 'explore' && mobileExploreSubTab === 'story' ? 'block ' : 'hidden ') + 'md:block w-full rounded-3xl overflow-hidden border border-emerald-900/15 shadow-sm scroll-mt-32'}>
           <section className="bg-[#23382B] px-5 py-9 sm:px-8 lg:px-10">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <p className="text-base font-semibold text-white/95 sm:text-lg">
@@ -9190,6 +9438,107 @@ function App() {
         </div>
       )}
 
+      {/* MODAL ĐỌC CHI TIẾT CÂU CHUYỆN HẠT */}
+      {activeStoryDetail && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setActiveStoryDetail(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-emerald-200 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-emerald-100 pb-3">
+              <div>
+                <span className="inline-block bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1">
+                  {activeStoryDetail.seedName} · {activeStoryDetail.tag}
+                </span>
+                <h3 className="font-display text-lg font-bold text-[#14532D] leading-snug">
+                  {activeStoryDetail.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveStoryDetail(null)}
+                aria-label="Đóng"
+                className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 cursor-pointer shrink-0"
+              >
+                <Icon name="X" className="w-5 h-5" />
+              </button>
+            </div>
+            <SeedStoryIllustration seedName={activeStoryDetail.seedName} tag={activeStoryDetail.tag} />
+            <div className="space-y-3 text-sm text-[#1E2E20] leading-relaxed">
+              <p><strong className="text-[#14532D]">Sự tích &amp; truyền kể:</strong> {activeStoryDetail.legendOrigin}</p>
+              <p><strong className="text-[#14532D]">Hương vị Tràng Xá:</strong> {activeStoryDetail.meaning}</p>
+            </div>
+            <div className="pt-3 border-t border-emerald-100 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#526355]">Nhóm: {activeStoryDetail.linkedCategoryLabel}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const cat = activeStoryDetail.linkedCategory;
+                  setActiveStoryDetail(null);
+                  setCatFilter(cat);
+                  scrollTo('gian-hang');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                <span>Xem sản phẩm</span>
+                <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ĐỌC CHI TIẾT BƯỚC HÀNH TRÌNH GIEO HẠT */}
+      {activeStepDetail && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setActiveStepDetail(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-emerald-200 space-y-3.5"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-emerald-100 pb-3">
+              <div>
+                <span className="inline-block bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1">
+                  Bước {activeStepDetail.step} · Hạt Story – Hành trình gieo hạt
+                </span>
+                <h3 className="font-display text-lg font-bold text-[#1A3321]">
+                  {activeStepDetail.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveStepDetail(null)}
+                aria-label="Đóng"
+                className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 cursor-pointer shrink-0"
+              >
+                <Icon name="X" className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-[#4A5550] leading-relaxed">
+              {activeStepDetail.description}
+            </p>
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setActiveStepDetail(null)}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* THÔNG BÁO REALTIME CHO KHÁCH HÀNG KHI ADMIN ĐỔI TRẠNG THÁI / CẬP NHẬT MÃ VTP */}
       {customerNotice && (
         <div className="fixed bottom-4 left-4 sm:left-auto sm:right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-gradient-to-r from-lime-600 to-emerald-700 text-white p-4 rounded-2xl shadow-2xl border-2 border-amber-300">
@@ -9552,7 +9901,11 @@ export async function exportStandaloneHtml({
   };
 
   const safeBakedJson = escapeJsonForScriptTag(payload);
-  const appBabelCode = getStandaloneAppBabelSource();
+  const appBabelCode = getStandaloneAppBabelSource()
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('//'))
+    .join('\n');
 
   const html = `<!doctype html>
 <html lang="vi">

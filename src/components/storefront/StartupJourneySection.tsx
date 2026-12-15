@@ -103,6 +103,7 @@ export function StartupJourneySection({
   });
 
   const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
+  const [activeStepDetail, setActiveStepDetail] = useState<JourneyStepItem | null>(null);
 
   useEffect(() => {
     const onSiteContentUpdated = (event: Event) => {
@@ -224,8 +225,69 @@ export function StartupJourneySection({
           )}
         </div>
 
-        {/* Danh sách các bước */}
-        <ol className="space-y-4">
+        {/* Khu vực Hạt Story – Hành trình gieo hạt (Trượt ngang trên Mobile) */}
+        <div className="md:hidden py-1 -mx-5 sm:-mx-8">
+          <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
+            <h3 className="text-base font-bold text-emerald-900">
+              Hạt Story – Hành trình gieo hạt
+            </h3>
+            <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+              Vuốt sang ngang →
+            </span>
+          </div>
+
+          <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-6 pb-3 snap-x snap-mandatory">
+            {steps.map((item, idx) => (
+              <div
+                key={`mobile-${item.step}-${item.title}`}
+                className="snap-center shrink-0 w-[265px] sm:w-[290px] bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden flex flex-col justify-between"
+              >
+                <div className="p-3.5">
+                  <span className="inline-block bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1.5">
+                    Bước {item.step || idx + 1}
+                  </span>
+                  <h4 className="font-bold text-gray-800 text-sm line-clamp-2">
+                    {item.title}
+                  </h4>
+                  <p className="text-xs text-gray-600 mt-1.5 line-clamp-3 leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+
+                <div className="px-3.5 pb-3 pt-0 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveStepDetail(item)}
+                    className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                  >
+                    Đọc chi tiết →
+                  </button>
+                  {isAuthenticated && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(idx)}
+                        className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800 cursor-pointer"
+                      >
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDeleteIndex(idx)}
+                        className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 cursor-pointer"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Danh sách các bước (Desktop) */}
+        <ol className="hidden md:block space-y-4">
           {steps.map((item, idx) => (
             <li key={`${item.step}-${item.title}`} className="flex items-start gap-4">
               {/* Ô số thứ tự bo góc màu vàng đất */}
@@ -389,6 +451,51 @@ export function StartupJourneySection({
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
               >
                 Xóa bước
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal Đọc Chi Tiết Bước Hành Trình */}
+      {activeStepDetail && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setActiveStepDetail(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-emerald-200 space-y-3.5"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-emerald-100 pb-3">
+              <div>
+                <span className="inline-block bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1">
+                  Bước {activeStepDetail.step} · Hạt Story – Hành trình gieo hạt
+                </span>
+                <h3 className="font-display text-lg font-bold text-[#1A3321]">
+                  {activeStepDetail.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveStepDetail(null)}
+                aria-label="Đóng"
+                className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-[#4A5550] leading-relaxed">
+              {activeStepDetail.description}
+            </p>
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setActiveStepDetail(null)}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Đóng
               </button>
             </div>
           </div>

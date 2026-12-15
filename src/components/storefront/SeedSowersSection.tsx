@@ -285,7 +285,7 @@ export function SeedSowersSection({
     <section
       id="nguoi-gieo-hat"
       aria-labelledby="seed-sowers-heading"
-      className="bg-[#FDFBF5]/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] shadow-2xs space-y-6 scroll-mt-24 font-sans"
+      className="bg-[#FDFBF5]/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] shadow-2xs space-y-6 scroll-mt-32 font-sans"
     >
       {/* Tiêu đề & Bộ lọc nhóm */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -304,7 +304,7 @@ export function SeedSowersSection({
         </div>
 
         <div
-          className="flex flex-wrap gap-1.5"
+          className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar max-w-full pb-1 md:pb-0"
           role="tablist"
           aria-label="Lọc đội ngũ người gieo hạt theo nhóm"
         >
@@ -349,7 +349,95 @@ export function SeedSowersSection({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <>
+          {/* Khu vực Người gieo hạt - Lướt ngang (Mobile & Tablet) */}
+          <div className="lg:hidden py-1 -mx-5 sm:-mx-8">
+            <div className="flex items-center justify-between px-4 sm:px-8 mb-2">
+              <h3 className="text-base font-bold text-emerald-900">
+                Người gieo hạt
+              </h3>
+              <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                Vuốt sang ngang ({filteredMembers.length}) →
+              </span>
+            </div>
+
+            <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-8 pb-3 snap-x snap-mandatory">
+              {filteredMembers.map((person, index) => {
+                const hasValidPhoto =
+                  Boolean(person.photoUrl?.trim()) && !brokenImages[person.id];
+                const displayRole = person.badge?.trim() || person.group || person.role;
+
+                return (
+                  <article
+                    key={person.id || index}
+                    data-hl-no-expand="true"
+                    onClick={() => setSelectedPerson(person)}
+                    className="snap-center shrink-0 w-[210px] sm:w-[230px] bg-white rounded-2xl border border-amber-100 shadow-sm p-3.5 flex flex-col items-center text-center cursor-pointer relative hover:border-emerald-300 transition-colors"
+                  >
+                    {isAuthenticated && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPendingDelete(person);
+                        }}
+                        title="Xóa thành viên"
+                        aria-label={`Xóa thành viên ${person.name}`}
+                        className="absolute top-2 right-2 p-1 rounded-full bg-white/95 hover:bg-rose-100 text-stone-500 hover:text-rose-700 shadow-2xs cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+
+                    {hasValidPhoto ? (
+                      <img
+                        src={person.photoUrl}
+                        alt={person.name}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setBrokenImages((prev) => ({
+                            ...prev,
+                            [person.id]: true,
+                          }))
+                        }
+                        className="w-16 h-16 rounded-full object-cover object-top border-2 border-emerald-500 mb-2.5 shadow-sm"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-500 mb-2.5 shadow-sm flex items-center justify-center">
+                        <Users className="w-7 h-7 text-emerald-700" />
+                      </div>
+                    )}
+
+                    <h3 className="font-bold text-gray-800 text-sm line-clamp-1">
+                      {person.name}
+                    </h3>
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full mt-1 max-w-full truncate">
+                      {displayRole}
+                    </span>
+                    <p className="text-xs text-gray-600 mt-2 line-clamp-2 leading-relaxed">
+                      {person.quote || person.role}
+                    </p>
+
+                    {isAuthenticated && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMemberModal({ ...person, isNew: false });
+                        }}
+                        className="mt-2.5 w-full py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer"
+                      >
+                        Sửa hồ sơ (Admin)
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Lưới 3 cột đầy đủ trên Desktop (>= 1024px) */}
+          <div className="hidden lg:grid lg:grid-cols-3 gap-6">
           {filteredMembers.map((member) => {
             const hasValidPhoto =
               Boolean(member.photoUrl?.trim()) && !brokenImages[member.id];
@@ -459,6 +547,7 @@ export function SeedSowersSection({
             );
           })}
         </div>
+        </>
       )}
 
       {/* Thanh nút góc dưới bên phải — CHỈ HIỆN KHI LÀ ADMIN */}

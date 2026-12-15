@@ -28,7 +28,6 @@ export type ProjectQuickTabId =
   | 'products'
   | 'hat-map'
   | 'hat-story'
-  | 'pitch'
   | 'qr-passport'
   | 'evidence'
   | 'makers';
@@ -38,7 +37,6 @@ const TABS: { id: ProjectQuickTabId; label: string; nav: StorefrontNav }[] = [
   { id: 'products', label: 'Sản phẩm', nav: 'products' },
   { id: 'hat-map', label: 'Hạt Map', nav: 'map' },
   { id: 'hat-story', label: 'Hạt Story', nav: 'story' },
-  { id: 'pitch', label: 'Gọi vốn', nav: 'pitch' },
   { id: 'qr-passport', label: 'Hộ chiếu QR', nav: 'passport' },
   { id: 'evidence', label: 'Minh chứng', nav: 'evidence' },
   { id: 'makers', label: 'Người gieo hạt', nav: 'makers' },
@@ -91,15 +89,13 @@ export function StorefrontHeader({
         ? 'hat-map'
         : activeNav === 'story'
           ? 'hat-story'
-          : activeNav === 'pitch' || activeNav === 'brandhub'
-            ? 'pitch'
-            : activeNav === 'passport' || activeNav === 'qr'
-              ? 'qr-passport'
-              : activeNav === 'evidence'
-                ? 'evidence'
-                : activeNav === 'makers'
-                  ? 'makers'
-                  : '');
+          : activeNav === 'passport' || activeNav === 'qr'
+            ? 'qr-passport'
+            : activeNav === 'evidence'
+              ? 'evidence'
+              : activeNav === 'makers'
+                ? 'makers'
+                : '');
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 md:bg-[#F0FDF4]/95 backdrop-blur-md border-b border-emerald-100 md:border-emerald-300/80 shadow-2xs">

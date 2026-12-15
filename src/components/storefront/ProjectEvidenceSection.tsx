@@ -25,6 +25,8 @@ export interface EvidencePhotoItem {
   note: string;
   date: string;
   imageUrl: string;
+  tag?: string;
+  location?: string;
 }
 
 interface UploadFormState {
@@ -185,7 +187,7 @@ export function AdminEvidenceGallery({
     <section
       id="minh-chung-du-an"
       aria-labelledby="evidence-gallery-heading"
-      className="bg-white/90 backdrop-blur-sm rounded-3xl p-6 sm:p-8 border-2 border-emerald-400/60 shadow-sm space-y-6 scroll-mt-24"
+      className="bg-white/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border-2 border-emerald-400/60 shadow-sm space-y-6 scroll-mt-32"
     >
       {/* Tiêu đề & Nút đẩy minh chứng (chỉ hiện với Admin) */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-emerald-100 pb-4">
@@ -228,61 +230,129 @@ export function AdminEvidenceGallery({
           )}
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {photos.map((item) => (
-            <article
-              key={item.id}
-              className="group bg-[#F0FDF4] rounded-3xl border border-emerald-300/80 overflow-hidden shadow-2xs hover:shadow-md hover:border-[#16A34A] transition-all"
-            >
-              <div className="relative h-56 bg-[#DCFCE7] overflow-hidden">
-                <img
-                  src={item.imageUrl}
-                  alt={item.title}
-                  referrerPolicy="no-referrer"
-                  onClick={() => setLightboxPhoto(item)}
-                  className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
-                />
+        <>
+          {/* Khu vực Minh chứng thực tế - Lướt ngang (Mobile & Tablet) */}
+          <div className="lg:hidden py-1 -mx-5 sm:-mx-8">
+            <div className="flex items-center justify-between px-4 sm:px-8 mb-2">
+              <h3 className="text-base font-bold text-emerald-900">
+                Minh chứng thực tế
+              </h3>
+              <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                Vuốt sang ngang ({photos.length}) →
+              </span>
+            </div>
 
-                <button
-                  type="button"
-                  onClick={() => setLightboxPhoto(item)}
-                  className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-black/55 hover:bg-black/75 text-white cursor-pointer transition-colors"
-                  title="Phóng to"
-                  aria-label={`Phóng to ảnh ${item.title}`}
+            <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-8 pb-3 snap-x snap-mandatory">
+              {photos.map((item, index) => (
+                <article
+                  key={item.id || index}
+                  className="snap-center shrink-0 w-[260px] sm:w-[280px] bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden flex flex-col"
                 >
-                  <ZoomIn className="w-4 h-4" />
-                </button>
+                  <div className="relative h-40 w-full bg-emerald-50 overflow-hidden">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      referrerPolicy="no-referrer"
+                      onClick={() => setLightboxPhoto(item)}
+                      className="w-full h-full object-cover cursor-zoom-in"
+                    />
+                    <span className="absolute top-2 left-2 bg-emerald-600/90 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                      {item.tag || 'Minh chứng thực tế'}
+                    </span>
+                    {isAuthenticated && (
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete(item)}
+                        className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/95 hover:bg-rose-100 text-rose-700 shadow-sm cursor-pointer transition-colors"
+                        title="Xóa minh chứng"
+                        aria-label={`Xóa minh chứng ${item.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="p-3 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h3
+                        onClick={() => setLightboxPhoto(item)}
+                        className="font-bold text-gray-800 text-sm line-clamp-2 cursor-pointer hover:text-emerald-700"
+                      >
+                        {item.title}
+                      </h3>
+                      {item.note && (
+                        <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+                          {item.note}
+                        </p>
+                      )}
+                    </div>
+                    {item.date && (
+                      <span className="text-[11px] text-emerald-700 font-medium mt-2 block">
+                        📍 {item.location || 'Tràng Xá'} • {item.date}
+                      </span>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
 
-                {/* Nút xóa chỉ hiện khi Admin đăng nhập */}
-                {isAuthenticated && (
+          {/* Lưới 3 cột đầy đủ trên Desktop (>= 1024px) */}
+          <div className="hidden lg:grid lg:grid-cols-3 gap-5">
+            {photos.map((item) => (
+              <article
+                key={item.id}
+                className="group bg-[#F0FDF4] rounded-3xl border border-emerald-300/80 overflow-hidden shadow-2xs hover:shadow-md hover:border-[#16A34A] transition-all"
+              >
+                <div className="relative h-56 bg-[#DCFCE7] overflow-hidden">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.title}
+                    referrerPolicy="no-referrer"
+                    onClick={() => setLightboxPhoto(item)}
+                    className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform duration-300"
+                  />
+
                   <button
                     type="button"
-                    onClick={() => setPendingDelete(item)}
-                    className="absolute top-2.5 right-2.5 p-2 rounded-xl bg-white/95 hover:bg-rose-100 text-rose-700 shadow-sm cursor-pointer transition-colors"
-                    title="Xóa minh chứng"
-                    aria-label={`Xóa minh chứng ${item.title}`}
+                    onClick={() => setLightboxPhoto(item)}
+                    className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-black/55 hover:bg-black/75 text-white cursor-pointer transition-colors"
+                    title="Phóng to"
+                    aria-label={`Phóng to ảnh ${item.title}`}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <ZoomIn className="w-4 h-4" />
                   </button>
-                )}
-              </div>
 
-              <div className="p-4 space-y-1">
-                <p className="font-mono tabular-nums text-[11px] font-bold text-[#16A34A]">
-                  {item.date}
-                </p>
-                <h3 className="font-display font-extrabold text-sm sm:text-base text-[#14532D] leading-snug">
-                  {item.title}
-                </h3>
-                {item.note && (
-                  <p className="text-xs text-[#1E2E20] leading-relaxed">
-                    {item.note}
+                  {/* Nút xóa chỉ hiện khi Admin đăng nhập */}
+                  {isAuthenticated && (
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(item)}
+                      className="absolute top-2.5 right-2.5 p-2 rounded-xl bg-white/95 hover:bg-rose-100 text-rose-700 shadow-sm cursor-pointer transition-colors"
+                      title="Xóa minh chứng"
+                      aria-label={`Xóa minh chứng ${item.title}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="p-4 space-y-1">
+                  <p className="font-mono tabular-nums text-[11px] font-bold text-[#16A34A]">
+                    {item.date}
                   </p>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+                  <h3 className="font-display font-extrabold text-sm sm:text-base text-[#14532D] leading-snug">
+                    {item.title}
+                  </h3>
+                  {item.note && (
+                    <p className="text-xs text-[#1E2E20] leading-relaxed">
+                      {item.note}
+                    </p>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
       )}
 
       {/* MODAL ĐẨY ẢNH MINH CHỨNG (CHỈ RENDER KHI LÀ ADMIN) */}

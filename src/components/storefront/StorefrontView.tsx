@@ -60,7 +60,7 @@ import {
 } from './StartupPortalSections';
 
 export type MobileBottomTabId = 'home' | 'products' | 'explore' | 'journey' | 'account';
-export type MobileExploreSubTabId = 'map' | 'story' | 'pitch' | 'passport';
+export type MobileExploreSubTabId = 'map' | 'story' | 'passport';
 export type MobileJourneySubTabId = 'evidence' | 'steps' | 'videos' | 'members';
 
 function normalizeViText(input: string): string {
@@ -329,7 +329,6 @@ export function StorefrontView({
                 [
                   ['map', 'Hạt Map'],
                   ['story', 'Hạt Story'],
-                  ['pitch', 'Gọi vốn'],
                   ['passport', 'Hộ chiếu QR'],
                 ] as const
               ).map(([subId, label]) => (
@@ -1114,7 +1113,7 @@ export function StorefrontView({
         {/* SECTION 6: PITCH DECK & BRAND HUB */}
         <div
           className={vis(
-            mobileTab === 'explore' && mobileExploreSubTab === 'pitch',
+            false,
             activeNav === 'pitch' || activeNav === 'brandhub'
           )}
         >
@@ -1127,7 +1126,8 @@ export function StorefrontView({
         {/* SECTION 7: HÀNH TRÌNH KHỞI NGHIỆP (8 BƯỚC) */}
         <div
           className={vis(
-            mobileTab === 'journey' && mobileJourneySubTab === 'steps',
+            (mobileTab === 'journey' && mobileJourneySubTab === 'steps') ||
+              (mobileTab === 'explore' && mobileExploreSubTab === 'story'),
             activeNav === 'home' || activeNav === 'story' || activeNav === 'pitch'
           )}
         >
@@ -1140,7 +1140,7 @@ export function StorefrontView({
         {/* SECTION 8: TUẦN HOÀN BAO BÌ & TÁC ĐỘNG DỰ ÁN (HOME & PITCH/GREEN) */}
         <div
           className={vis(
-            mobileTab === 'explore' && mobileExploreSubTab === 'pitch',
+            mobileTab === 'explore' && mobileExploreSubTab === 'story',
             activeNav === 'home' || activeNav === 'pitch'
           )}
         >

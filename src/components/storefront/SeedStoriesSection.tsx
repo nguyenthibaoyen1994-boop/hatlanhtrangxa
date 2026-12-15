@@ -123,6 +123,7 @@ export function SeedStoriesSection({
 
   const [selectedSeed, setSelectedSeed] = useState<string>('Tất cả');
   const [pendingDelete, setPendingDelete] = useState<SeedStory | null>(null);
+  const [activeStoryDetail, setActiveStoryDetail] = useState<SeedStory | null>(null);
   const [formState, setFormState] = useState<StoryFormState>({
     isOpen: false,
     mode: 'add',
@@ -280,7 +281,7 @@ export function SeedStoriesSection({
 
           {/* Interactive Seed Filter Buttons */}
           <div
-            className="flex flex-wrap gap-1.5"
+            className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 md:pb-0"
             role="tablist"
             aria-label="Lọc câu chuyện theo loại hạt"
           >
@@ -307,8 +308,82 @@ export function SeedStoriesSection({
         </div>
       </div>
 
-      {/* Stories Editorial Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {/* Khu vực Hạt Story - Trượt ngang trên Mobile & Tablet */}
+      <div className="lg:hidden py-1 -mx-6 sm:-mx-8">
+        <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
+          <h3 className="text-base font-bold text-emerald-900">
+            Hạt Story – Câu chuyện từng loại hạt
+          </h3>
+          <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+            Vuốt sang ngang →
+          </span>
+        </div>
+
+        <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-6 pb-3 snap-x snap-mandatory">
+          {filteredStories.map((story, index) => (
+            <article
+              key={story.id}
+              className="snap-center shrink-0 w-[265px] sm:w-[290px] bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden flex flex-col justify-between"
+            >
+              <div>
+                {/* Ảnh minh họa từng câu chuyện */}
+                <div className="relative h-36 w-full bg-emerald-50 overflow-hidden [&>div]:h-full [&>div]:rounded-none [&>div]:border-0">
+                  <SeedStoryIllustration seedName={story.seedName} tag={story.tag} />
+                  <span className="absolute top-2 left-2 z-10 bg-amber-500 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow">
+                    Câu chuyện {index + 1}
+                  </span>
+                </div>
+
+                {/* Nội dung câu chuyện */}
+                <div className="p-3.5">
+                  <span className="inline-block bg-emerald-50 text-emerald-700 text-[11px] font-semibold px-2 py-0.5 rounded-full mb-1.5">
+                    {story.seedName}
+                  </span>
+                  <h4 className="font-bold text-gray-800 text-sm line-clamp-2">
+                    {story.title}
+                  </h4>
+                  <p className="text-xs text-gray-600 mt-1.5 line-clamp-3 leading-relaxed">
+                    {story.legendOrigin || story.meaning}
+                  </p>
+                </div>
+              </div>
+
+              <div className="px-3.5 pb-3 pt-0 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveStoryDetail(story)}
+                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                >
+                  Đọc chi tiết →
+                </button>
+                <div className="flex items-center gap-1.5">
+                  {isAuthenticated && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(story)}
+                        className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800 cursor-pointer"
+                      >
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete(story)}
+                        className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 cursor-pointer"
+                      >
+                        Xóa
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      {/* Stories Editorial Grid (Desktop) */}
+      <div className="hidden lg:grid lg:grid-cols-3 gap-5">
         {filteredStories.map((story) => (
           <article
             key={story.id}
@@ -560,6 +635,73 @@ export function SeedStoriesSection({
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
               >
                 Xóa câu chuyện
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal Đọc Chi Tiết Câu Chuyện Hạt */}
+      {activeStoryDetail && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setActiveStoryDetail(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-emerald-200 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-emerald-100 pb-3">
+              <div>
+                <span className="inline-block bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1">
+                  {activeStoryDetail.seedName} · {activeStoryDetail.tag}
+                </span>
+                <h3 className="font-display text-lg font-bold text-[#14532D] leading-snug">
+                  {activeStoryDetail.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveStoryDetail(null)}
+                aria-label="Đóng"
+                className="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <SeedStoryIllustration
+              seedName={activeStoryDetail.seedName}
+              tag={activeStoryDetail.tag}
+            />
+
+            <div className="space-y-3 text-sm text-[#1E2E20] leading-relaxed">
+              <p>
+                <strong className="text-[#14532D]">Sự tích &amp; truyền kể:</strong>{' '}
+                {activeStoryDetail.legendOrigin}
+              </p>
+              <p>
+                <strong className="text-[#14532D]">Hương vị Tràng Xá:</strong>{' '}
+                {activeStoryDetail.meaning}
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-emerald-100 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#526355]">
+                Nhóm: {activeStoryDetail.linkedCategoryLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const cat = activeStoryDetail.linkedCategory;
+                  setActiveStoryDetail(null);
+                  onExploreCategory(cat);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                <span>Xem sản phẩm</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
