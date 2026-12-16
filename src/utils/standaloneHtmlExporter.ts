@@ -6069,7 +6069,7 @@ function App() {
             </div>
           </div>
 
-          <div className={(mobileTab === 'home' ? 'flex ' : 'hidden ') + 'md:flex justify-center relative z-10 w-full pt-0.5'}>
+          <div className={(mobileTab === 'home' ? 'flex ' : 'hidden ') + 'md:flex justify-start relative z-10 w-full pt-0.5'}>
             <button
               type="button"
               onClick={() => {
@@ -6077,11 +6077,11 @@ function App() {
                 setLookupSearched(true);
                 fetchOrders(false);
               }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-[11.5px] sm:text-xs px-4 sm:px-5 py-1.5 sm:py-2 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer"
+              className="w-auto inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-[10.5px] sm:text-xs px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Icon name="Package" className="w-3.5 h-3.5" />
+              <Icon name="Package" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               <span>Tra cứu đơn hàng</span>
-              <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+              <Icon name="ArrowRight" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </button>
           </div>
         </section>
@@ -6192,48 +6192,38 @@ function App() {
               </div>
             </div>
 
-            <div className="pt-2.5 border-t border-emerald-100 flex flex-wrap items-center gap-2">
-              {isAdmin ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setOrdersModalOpen(true)}
-                    className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#14532D] text-white text-xs font-extrabold cursor-pointer"
-                  >
-                    📦 Quản lý Đơn ({pendingOrdersCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSupabaseModalOpen(true)}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-                  >
-                    ⚡ Supabase
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDownloadLatestHtml}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer"
-                  >
-                    📥 HTML
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
-                  >
-                    Thoát
-                  </button>
-                </>
-              ) : (
+            {isAdmin && (
+              <div className="pt-2.5 border-t border-emerald-100 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setLoginOpen(true)}
-                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[#F0FDF4] border border-emerald-300 text-[#14532D] text-xs font-extrabold cursor-pointer"
+                  onClick={() => setOrdersModalOpen(true)}
+                  className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#14532D] text-white text-xs font-extrabold cursor-pointer"
                 >
-                  Đăng nhập Quản trị viên (Admin / ?edit=1)
+                  📦 Quản lý Đơn ({pendingOrdersCount})
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setSupabaseModalOpen(true)}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  ⚡ Supabase
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadLatestHtml}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  📥 HTML
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  Thoát
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -8066,6 +8056,45 @@ function App() {
               <strong id="visit-count">{visitCount !== null ? visitCount.toLocaleString('vi-VN') : 'Đang tải...'}</strong>
             </div>
             <p className="tracking-wide text-[#B4C2B9]">Local × Modern × Natural × Technology × Storytelling</p>
+            <div className="flex md:hidden items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isAdmin) {
+                    setOrdersModalOpen(true);
+                  } else {
+                    setLoginOpen(true);
+                  }
+                }}
+                className={
+                  'inline-flex items-center justify-center gap-1.5 font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm border transition-colors cursor-pointer whitespace-nowrap ' +
+                  (isAdmin
+                    ? 'bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] border-[#86EFAC]/75'
+                    : 'bg-white hover:bg-[#ECFDF5] text-[#14532D] border-[#22C55E]/60')
+                }
+                title={isAdmin ? 'Mở quản lý Admin' : 'Đăng nhập Quản trị viên (Admin)'}
+              >
+                <Icon name="ShieldCheck" className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAdmin && pendingOrdersCount > 0 ? 'Admin (' + pendingOrdersCount + ')' : 'Admin'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isAdmin) {
+                    handleLogout();
+                  } else {
+                    setMobileTab('home');
+                    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+                    showToast('Đã quay về trang chủ!');
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm border border-rose-300/70 transition-colors cursor-pointer whitespace-nowrap"
+                title={isAdmin ? 'Thoát chế độ Quản trị (Admin)' : 'Thoát về trang chủ'}
+              >
+                <Icon name="LogOut" className="w-3.5 h-3.5 shrink-0" />
+                <span>Thoát</span>
+              </button>
+            </div>
           </div>
         </div>
       </footer>
@@ -8752,23 +8781,6 @@ function App() {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-emerald-600"
                   autoFocus
                 />
-
-                {/* Dòng thông tin Demo mật khẩu cho giám khảo */}
-                <div className="mt-2 flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                  <span className="text-xs text-amber-900">
-                    Demo mật khẩu là: <strong className="font-mono text-emerald-800">giatrivang</strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginPass('giatrivang');
-                      setLoginError('');
-                    }}
-                    className="text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
-                  >
-                    Điền nhanh
-                  </button>
-                </div>
               </div>
 
               {loginError && (

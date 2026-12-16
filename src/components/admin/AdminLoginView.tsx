@@ -102,24 +102,6 @@ export function AdminLoginView({ mode, onLogin, onCancel }: AdminLoginViewProps)
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-
-          {/* Dòng thông tin Demo mật khẩu cho giám khảo */}
-          <div className="mt-2 flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-            <span className="text-xs text-amber-900">
-              Demo mật khẩu là:{' '}
-              <strong className="font-mono text-emerald-800">giatrivang</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setPassword('giatrivang');
-                setError('');
-              }}
-              className="text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
-            >
-              Điền nhanh
-            </button>
-          </div>
         </div>
 
         {error && (

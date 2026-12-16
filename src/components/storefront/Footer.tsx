@@ -1,13 +1,22 @@
 import React from 'react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import { CONTACT_PHONE } from '../../data/seedData';
 import { useOfficialBrandLogo } from './BrandLogo';
 import { VisitorCounter } from './VisitorCounter';
 
 interface FooterProps {
   onNavigate?: (id: string) => void;
+  isAuthenticated?: boolean;
+  onRequestAdminAccess?: () => void;
+  onExitMobile?: () => void;
 }
 
-export function Footer({ onNavigate }: FooterProps) {
+export function Footer({
+  onNavigate,
+  isAuthenticated = false,
+  onRequestAdminAccess,
+  onExitMobile,
+}: FooterProps) {
   const { logoSrc } = useOfficialBrandLogo();
 
   const scrollToSection = (id: string) => {
@@ -163,6 +172,36 @@ export function Footer({ onNavigate }: FooterProps) {
           <p className="tracking-wide text-[#B4C2B9]">
             Local × Modern × Natural × Technology × Storytelling
           </p>
+          {(onRequestAdminAccess || onExitMobile) && (
+            <div className="flex md:hidden items-center justify-center gap-2 pt-1">
+              {onRequestAdminAccess && (
+                <button
+                  type="button"
+                  onClick={onRequestAdminAccess}
+                  className={`inline-flex items-center justify-center gap-1.5 font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm border transition-colors cursor-pointer whitespace-nowrap ${
+                    isAuthenticated
+                      ? 'bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] border-[#86EFAC]/75'
+                      : 'bg-white hover:bg-[#ECFDF5] text-[#14532D] border-[#22C55E]/60'
+                  }`}
+                  title={isAuthenticated ? 'Mở trang Quản trị Admin' : 'Đăng nhập Quản trị viên (Admin)'}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Admin</span>
+                </button>
+              )}
+              {onExitMobile && (
+                <button
+                  type="button"
+                  onClick={onExitMobile}
+                  className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm border border-rose-300/70 transition-colors cursor-pointer whitespace-nowrap"
+                  title={isAuthenticated ? 'Thoát chế độ Quản trị (Admin)' : 'Thoát về trang chủ'}
+                >
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                  <span>Thoát</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </footer>

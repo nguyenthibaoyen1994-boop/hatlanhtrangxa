@@ -309,17 +309,17 @@ export function SixDHillCover({
         </div>
       </div>
 
-      {/* CHỈ GIỮ LẠI NÚT TRA CỨU ĐƠN HÀNG GỌN GÀNG */}
+      {/* CHỈ GIỮ LẠI NÚT TRA CỨU ĐƠN HÀNG GỌN GÀNG Ở GÓC TRÁI */}
       {showActions && onOpenOrderLookup && (
-        <div className="relative z-10 w-full flex justify-center pt-0.5">
+        <div className="relative z-10 w-full flex justify-start pt-0.5">
           <button
             type="button"
             onClick={onOpenOrderLookup}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-[11.5px] sm:text-xs px-4 sm:px-5 py-1.5 sm:py-2 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer"
+            className="w-auto inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-[10.5px] sm:text-xs px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Truck className="w-3.5 h-3.5 shrink-0" />
+            <Truck className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>Tra cứu đơn hàng</span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
           </button>
         </div>
       )}

@@ -454,64 +454,54 @@ export function StorefrontView({
               </div>
             </div>
 
-            <div className="pt-2.5 border-t border-emerald-100 flex flex-wrap items-center gap-2">
-              {isAuthenticated ? (
-                <>
-                  {onOpenOrdersModal && (
-                    <button
-                      type="button"
-                      onClick={onOpenOrdersModal}
-                      className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#14532D] text-white text-xs font-extrabold cursor-pointer"
-                    >
-                      📦 Quản lý Đơn ({pendingOrderCount})
-                    </button>
-                  )}
+            {isAuthenticated && (
+              <div className="pt-2.5 border-t border-emerald-100 flex flex-wrap items-center gap-2">
+                {onOpenOrdersModal && (
                   <button
                     type="button"
-                    onClick={onRequestAdminAccess}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#16A34A] text-white text-xs font-bold cursor-pointer"
+                    onClick={onOpenOrdersModal}
+                    className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#14532D] text-white text-xs font-extrabold cursor-pointer"
                   >
-                    Quản trị
+                    📦 Quản lý Đơn ({pendingOrderCount})
                   </button>
-                  {onSyncSupabase && (
-                    <button
-                      type="button"
-                      onClick={onSyncSupabase}
-                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-                    >
-                      ⚡ Supabase
-                    </button>
-                  )}
-                  {onExportHtml && (
-                    <button
-                      type="button"
-                      onClick={onExportHtml}
-                      disabled={isExportingHtml}
-                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-                    >
-                      📥 HTML
-                    </button>
-                  )}
-                  {onLogout && (
-                    <button
-                      type="button"
-                      onClick={onLogout}
-                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
-                    >
-                      Thoát
-                    </button>
-                  )}
-                </>
-              ) : (
+                )}
                 <button
                   type="button"
                   onClick={onRequestAdminAccess}
-                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[#F0FDF4] border border-emerald-300 text-[#14532D] text-xs font-extrabold cursor-pointer"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#16A34A] text-white text-xs font-bold cursor-pointer"
                 >
-                  Đăng nhập Quản trị viên (Admin / ?edit=1)
+                  Quản trị
                 </button>
-              )}
-            </div>
+                {onSyncSupabase && (
+                  <button
+                    type="button"
+                    onClick={onSyncSupabase}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    ⚡ Supabase
+                  </button>
+                )}
+                {onExportHtml && (
+                  <button
+                    type="button"
+                    onClick={onExportHtml}
+                    disabled={isExportingHtml}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    📥 HTML
+                  </button>
+                )}
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Thoát
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -1170,7 +1160,18 @@ export function StorefrontView({
 
       {/* FOOTER */}
       <div className={vis(mobileTab === 'account', true)}>
-        <Footer onNavigate={handleFooterNavigate} />
+        <Footer
+          onNavigate={handleFooterNavigate}
+          isAuthenticated={isAuthenticated}
+          onRequestAdminAccess={onRequestAdminAccess}
+          onExitMobile={() => {
+            if (isAuthenticated && onLogout) {
+              onLogout();
+            } else {
+              handleSwitchMobileTab('home');
+            }
+          }}
+        />
       </div>
 
       {/* BOTTOM TAB BAR 5 TAB CỐ ĐỊNH DƯỚI ĐÁY MÀN HÌNH (CHỈ HIỆN TRÊN MOBILE < 768px) */}
