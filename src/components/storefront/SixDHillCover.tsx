@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Camera, Phone, QrCode, Sprout, Truck } from 'lucide-react';
+import { ArrowRight, Camera, Truck } from 'lucide-react';
 import { CONTACT_PHONE } from '../../data/seedData';
 import { ProductCategory } from '../../types';
 import {
@@ -18,9 +18,6 @@ interface SixDHillCoverProps {
 }
 
 export function SixDHillCover({
-  onExploreProducts,
-  onOpenStory,
-  onOpenPassport,
   onOpenOrderLookup,
   showActions = true,
 }: SixDHillCoverProps) {
@@ -57,7 +54,7 @@ export function SixDHillCover({
       aria-label="Trang bìa đồi núi Hạt Lành Tràng Xá"
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setParallax({ x: 0, y: 0 })}
-      className="relative overflow-hidden -mx-3 sm:mx-0 rounded-b-[24px] sm:rounded-[28px] border-b-2 sm:border-2 border-[#16A34A]/60 shadow-lg sm:shadow-xl flex flex-col justify-between gap-2 sm:gap-3.5 px-3 pt-2.5 pb-3 sm:p-6 md:p-7 select-none"
+      className="relative overflow-hidden -mx-3 sm:mx-0 rounded-b-[22px] sm:rounded-[28px] border-b-2 sm:border-2 border-[#16A34A]/60 shadow-lg sm:shadow-xl flex flex-col justify-between gap-1 sm:gap-2.5 px-3 pt-2 pb-2 sm:p-5 md:p-6 select-none"
       style={{
         background:
           'linear-gradient(180deg, #86EFAC 0%, #4ADE80 34%, #22C55E 68%, #15803D 100%)',
@@ -199,7 +196,7 @@ export function SixDHillCover({
       </div>
 
       {/* LOGO TRÒN BÊN TRÁI + CHỮ NỔI TRỘI MÀU XANH LÁ ĐẬM GỌN GÀNG + HẠT MỜ ĐÁNG YÊU */}
-      <div className="relative z-10 text-center space-y-2 sm:space-y-2.5 w-full">
+      <div className="relative z-10 text-center space-y-1 sm:space-y-2 w-full">
         <div className="relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center px-3 sm:px-6 py-2 sm:py-3 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-[#DCFCE7]/95 via-[#EBFDF2]/95 to-[#BBF7D0]/95 backdrop-blur-md border-[1.5px] border-[#16A34A]/75 shadow-lg max-w-full">
           {/* Hạt mờ đáng yêu di chuyển nhẹ nhàng bên trong khung tiêu đề */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -312,62 +309,18 @@ export function SixDHillCover({
         </div>
       </div>
 
-      {/* NÚT HÀNH ĐỘNG GỌN GÀNG (HIỂN THỊ TRÊN TRANG CHỦ) */}
-      {showActions && (
-        <div className="relative z-10 w-full space-y-2 pt-0.5">
-          <div className="w-full grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-2.5">
-            <div className="contents sm:flex sm:flex-wrap sm:items-center sm:justify-start sm:gap-2">
-              <button
-                type="button"
-                onClick={() => onExploreProducts('all')}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#15803D] hover:bg-[#166534] text-white font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-[#86EFAC]/80 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span>Khám phá &amp; Đặt hàng</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenStory}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-white/95 hover:bg-[#ECFDF5] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Sprout className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
-                <span>Sự tích các loại hạt</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenPassport}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#DCFCE7]/95 hover:bg-[#BBF7D0] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <QrCode className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
-                <span>Passport QR</span>
-              </button>
-            </div>
-
-            <a
-              href={`tel:${CONTACT_PHONE}`}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md transition-colors text-center leading-tight whitespace-nowrap shrink-0"
-            >
-              <Phone className="w-3.5 h-3.5 shrink-0" />
-              <span>SĐT: {CONTACT_PHONE}</span>
-            </a>
-          </div>
-
-          {/* NÚT THEO DÕI ĐƠN HÀNG NGAY DƯỚI HÀNG NÚT HÀNH ĐỘNG */}
-          {onOpenOrderLookup && (
-            <div className="w-full flex justify-center sm:justify-start">
-              <button
-                type="button"
-                onClick={onOpenOrderLookup}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs sm:text-[13px] px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-amber-200 transition-colors cursor-pointer"
-              >
-                <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span>Theo dõi đơn hàng</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-              </button>
-            </div>
-          )}
+      {/* CHỈ GIỮ LẠI NÚT TRA CỨU ĐƠN HÀNG GỌN GÀNG */}
+      {showActions && onOpenOrderLookup && (
+        <div className="relative z-10 w-full flex justify-center pt-0.5">
+          <button
+            type="button"
+            onClick={onOpenOrderLookup}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-[11.5px] sm:text-xs px-4 sm:px-5 py-1.5 sm:py-2 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer"
+          >
+            <Truck className="w-3.5 h-3.5 shrink-0" />
+            <span>Tra cứu đơn hàng</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
         </div>
       )}
     </section>
