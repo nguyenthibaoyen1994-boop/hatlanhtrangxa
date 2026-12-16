@@ -1347,9 +1347,9 @@ export function MobileStorefrontShell({
       {/* ================= FIXED MOBILE BOTTOM TAB BAR ================= */}
       <nav
         aria-label="Điều hướng chính trên di động"
-        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-emerald-100 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-gradient-to-r from-[#DCFCE7]/95 via-[#ECFDF5]/95 to-[#D1FAE5]/95 backdrop-blur-md border-t-2 border-[#4ADE80]/60 shadow-[0_-6px_20px_rgba(22,101,52,0.12)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-4 h-16">
+        <div className="grid grid-cols-4 h-16 px-1">
           {[
             { id: 'home' as const, label: 'Trang chủ', Icon: Home },
             { id: 'products' as const, label: 'Sản phẩm', Icon: ShoppingBag },
@@ -1363,13 +1363,15 @@ export function MobileStorefrontShell({
                 type="button"
                 onClick={() => handleTabSwitch(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center min-h-[48px] transition-colors cursor-pointer ${
-                  active ? 'text-[#16A34A]' : 'text-[#526355]'
+                className={`relative flex flex-col items-center justify-center my-1 mx-0.5 rounded-xl min-h-[48px] transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#BBF7D0]/85 text-[#14532D] border border-[#4ADE80]/70 shadow-2xs'
+                    : 'text-[#166534]/75 hover:bg-[#DCFCE7]/60'
                 }`}
               >
                 {active && (
                   <span
-                    className="absolute top-0 w-9 h-[3px] rounded-b-full bg-[#16A34A]"
+                    className="absolute -top-1 w-9 h-[3px] rounded-b-full bg-[#16A34A]"
                     aria-hidden="true"
                   />
                 )}
@@ -1383,7 +1385,7 @@ export function MobileStorefrontShell({
                 </span>
                 <span
                   className={`text-[10.5px] mt-1 leading-none whitespace-nowrap ${
-                    active ? 'font-bold text-[#14532D]' : 'font-medium'
+                    active ? 'font-bold text-[#14532D]' : 'font-semibold'
                   }`}
                 >
                   {label}

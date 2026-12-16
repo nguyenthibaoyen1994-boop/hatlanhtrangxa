@@ -318,7 +318,25 @@ export function StorefrontView({
 
   return (
     <main id="dau-trang" className="relative bg-transparent min-h-[calc(100vh-4rem)] text-[#14532D] w-full max-w-full overflow-x-clip pb-24 md:pb-0">
-      <div className={`relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 ${mobileTab === 'home' ? 'pt-0' : 'pt-3'} md:pt-5 pb-12 sm:pb-14 space-y-5 sm:space-y-10`}>
+      <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-0 md:pt-5 pb-12 sm:pb-14 space-y-5 sm:space-y-10">
+        {/* SECTION 1: 6D HILL COVER — LUÔN GIỮ CỐ ĐỊNH TRÊN ĐẦU KHI CHUYỂN CÁC MỤC */}
+        <div className="block">
+          <SixDHillCover
+            showActions={mobileTab === 'home' && showHero}
+            onExploreProducts={(cat) => {
+              setCategoryFilter(cat || 'all');
+              onSelectNav('products');
+              window.setTimeout(() => {
+                const el = document.getElementById('gian-hang');
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
+              }, 40);
+            }}
+            onOpenStory={() => onSelectNav('story')}
+            onOpenPassport={() => onSelectNav('passport')}
+            onOpenOrderLookup={onOpenOrderLookup}
+          />
+        </div>
+
         {/* THANH CHUYỂN NHANH TRONG TAB 3: KHÁM PHÁ (CHỈ HIỆN TRÊN MOBILE) */}
         <div className={`${mobileTab === 'explore' ? 'block' : 'hidden'} md:hidden`}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
@@ -497,30 +515,13 @@ export function StorefrontView({
           </div>
         </div>
 
-        {/* SECTION 1: 6D HILL COVER WITH SINGLE-LINE SPROUT-GREEN TITLE */}
-        <div className={vis(mobileTab === 'home', showHero)}>
-          <SixDHillCover
-            onExploreProducts={(cat) => {
-              setCategoryFilter(cat || 'all');
-              onSelectNav('products');
-              window.setTimeout(() => {
-                const el = document.getElementById('gian-hang');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }, 40);
-            }}
-            onOpenStory={() => onSelectNav('story')}
-            onOpenPassport={() => onSelectNav('passport')}
-            onOpenOrderLookup={onOpenOrderLookup}
-          />
-        </div>
-
         {/* SECTION 2: GIAN HÀNG SẢN PHẨM */}
         <section
           id="gian-hang"
           className={`${vis(mobileTab === 'home' || mobileTab === 'products', showStorefrontCatalog)} space-y-6 scroll-mt-24`}
         >
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div>
+              <div className="hidden md:block">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A]">
                   Gian hàng nông sản sạch · Quy cách 500g
                 </p>
@@ -1175,10 +1176,10 @@ export function StorefrontView({
       {/* BOTTOM TAB BAR 5 TAB CỐ ĐỊNH DƯỚI ĐÁY MÀN HÌNH (CHỈ HIỆN TRÊN MOBILE < 768px) */}
       <nav
         aria-label="Điều hướng chính di động"
-        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-emerald-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-gradient-to-r from-[#DCFCE7]/95 via-[#ECFDF5]/95 to-[#D1FAE5]/95 backdrop-blur-md border-t-2 border-[#4ADE80]/60 shadow-[0_-6px_20px_rgba(22,101,52,0.12)]"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto">
+        <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
           {(
             [
               { id: 'home', label: 'Trang chủ', IconComp: Home },
@@ -1194,12 +1195,14 @@ export function StorefrontView({
                 key={id}
                 type="button"
                 onClick={() => handleSwitchMobileTab(id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  active ? 'text-[#16A34A]' : 'text-[#64748B]'
+                className={`relative flex flex-col items-center justify-center gap-0.5 my-1 mx-0.5 rounded-xl cursor-pointer transition-all ${
+                  active
+                    ? 'bg-[#BBF7D0]/85 text-[#14532D] border border-[#4ADE80]/70 shadow-2xs'
+                    : 'text-[#166534]/75 hover:bg-[#DCFCE7]/60'
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 inset-x-2.5 h-[2.5px] rounded-b-full bg-[#16A34A]" />
+                  <span className="absolute -top-1 inset-x-3 h-[2.5px] rounded-b-full bg-[#16A34A]" />
                 )}
                 <span className="relative">
                   <IconComp className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
@@ -1212,7 +1215,7 @@ export function StorefrontView({
                     <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
                   )}
                 </span>
-                <span className={`text-[10px] leading-none ${active ? 'font-extrabold' : 'font-semibold'}`}>
+                <span className={`text-[10px] leading-none ${active ? 'font-extrabold text-[#14532D]' : 'font-semibold'}`}>
                   {label}
                 </span>
               </button>

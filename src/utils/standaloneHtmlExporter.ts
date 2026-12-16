@@ -5908,7 +5908,207 @@ function App() {
         </div>
       </div>
 
-      <main className={'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 ' + (mobileTab === 'home' ? 'pt-0' : 'pt-3') + ' md:pt-4 pb-14 space-y-5 sm:space-y-10'}>
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-0 md:pt-4 pb-14 space-y-5 sm:space-y-10">
+        {/* SECTION 1: BANNER 6D ĐỒI NÚI HẠT LÀNH TRÀNG XÁ — LUÔN GIỮ CỐ ĐỊNH TRÊN ĐẦU */}
+        <section
+          aria-label="Trang bìa đồi núi Hạt Lành Tràng Xá"
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+            const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+            setParallax({ x: nx, y: ny });
+          }}
+          onMouseLeave={() => setParallax({ x: 0, y: 0 })}
+          className="flex relative overflow-hidden -mx-3 sm:mx-0 rounded-b-[24px] sm:rounded-[28px] border-b-2 sm:border-2 border-[#16A34A]/60 shadow-lg sm:shadow-xl flex-col justify-between gap-2 sm:gap-3.5 px-3 pt-2.5 pb-3 sm:p-6 md:p-7 select-none"
+          style={{ background: 'linear-gradient(180deg, #86EFAC 0%, #4ADE80 34%, #22C55E 68%, #15803D 100%)' }}
+        >
+          {/* NỀN ĐỒI NÚI ĐA TẦNG 6D + HẠT MỜ ĐÁNG YÊU */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <div
+              style={{ transform: 'translate3d(' + (parallax.x * -6) + 'px,' + (parallax.y * -4) + 'px,0)' }}
+              className="absolute -top-16 right-8 w-64 h-64 rounded-full bg-emerald-200/45 blur-2xl transition-transform duration-200"
+            />
+            <svg
+              viewBox="0 0 1440 520"
+              preserveAspectRatio="none"
+              style={{ transform: 'translate3d(' + (parallax.x * -10) + 'px,' + (parallax.y * -6) + 'px,0)' }}
+              className="absolute inset-x-0 bottom-10 w-full h-[76%] transition-transform duration-200"
+            >
+              <path d="M0,250 Q210,110 430,220 T880,185 T1220,145 L1440,210 L1440,520 L0,520 Z" fill="#16A34A" opacity="0.45" />
+            </svg>
+            <svg
+              viewBox="0 0 1440 520"
+              preserveAspectRatio="none"
+              style={{ transform: 'translate3d(' + (parallax.x * -16) + 'px,' + (parallax.y * -10) + 'px,0)' }}
+              className="absolute inset-x-0 bottom-4 w-full h-[64%] transition-transform duration-200"
+            >
+              <path d="M0,290 Q280,165 560,275 T1120,210 Q1290,180 1440,250 L1440,520 L0,520 Z" fill="#15803D" opacity="0.65" />
+            </svg>
+            <svg
+              viewBox="0 0 1440 520"
+              preserveAspectRatio="none"
+              style={{ transform: 'translate3d(' + (parallax.x * -24) + 'px,' + (parallax.y * -14) + 'px,0)' }}
+              className="absolute inset-x-0 bottom-0 w-full h-[52%] transition-transform duration-200"
+            >
+              <defs>
+                <linearGradient id="hill6DGradStandalone" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#15803D" />
+                  <stop offset="55%" stopColor="#166534" />
+                  <stop offset="100%" stopColor="#14532D" />
+                </linearGradient>
+              </defs>
+              <path d="M0,260 C240,180 420,310 720,220 C1010,135 1230,255 1440,195 L1440,520 L0,520 Z" fill="url(#hill6DGradStandalone)" />
+              <path d="M0,315 C260,245 470,355 760,275 C1030,200 1250,295 1440,255" fill="none" stroke="#86EFAC" strokeWidth="3" opacity="0.6" />
+              <path d="M0,375 C310,320 520,415 840,340 C1100,280 1280,350 1440,325" fill="none" stroke="#BEF264" strokeWidth="2.5" opacity="0.45" />
+            </svg>
+
+            {/* Các loại hạt mờ mờ đáng yêu di chuyển nhẹ nhàng trên nền bìa */}
+            <svg viewBox="0 0 48 48" className="hl-seed-float-1 absolute top-2 left-3 w-7 h-7 sm:w-9 sm:h-9 opacity-30">
+              <ellipse cx="24" cy="25" rx="13" ry="15" fill="#F59E0B" />
+              <ellipse cx="20" cy="20" rx="4" ry="6" fill="#FDE68A" opacity="0.65" />
+              <circle cx="20" cy="25" r="1.7" fill="#78350F" />
+              <circle cx="28" cy="25" r="1.7" fill="#78350F" />
+              <path d="M21.5 29 Q24 31.5 26.5 29" fill="none" stroke="#78350F" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            <svg viewBox="0 0 54 44" className="hl-seed-float-2 absolute top-3 right-3 sm:right-6 w-8 h-7 sm:w-10 sm:h-8 opacity-30">
+              <path d="M16 10 C8 10 5 18 9 25 C6 31 11 38 19 36 C24 35 28 31 32 32 C39 34 47 29 45 20 C43 12 35 10 29 14 C25 16 21 10 16 10 Z" fill="#D97706" />
+              <circle cx="20" cy="22" r="1.6" fill="#451A03" />
+              <circle cx="27" cy="21" r="1.6" fill="#451A03" />
+              <path d="M21 25.5 Q24 27.5 26.5 25" fill="none" stroke="#451A03" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <svg viewBox="0 0 48 48" className="hl-seed-bob absolute bottom-3 left-4 sm:left-10 w-7 h-7 sm:w-9 sm:h-9 opacity-30">
+              <path d="M24 14 C24 8 18 5 14 8 C16 12 20 14 24 14 Z" fill="#BBF7D0" />
+              <path d="M24 14 C24 8 30 5 34 8 C32 12 28 14 24 14 Z" fill="#86EFAC" />
+              <ellipse cx="24" cy="29" rx="12" ry="11" fill="#4ADE80" stroke="#166534" strokeWidth="1.5" />
+              <circle cx="20" cy="28" r="1.5" fill="#14532D" />
+              <circle cx="28" cy="28" r="1.5" fill="#14532D" />
+              <path d="M21.5 32 Q24 34 26.5 32" fill="none" stroke="#14532D" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <svg viewBox="0 0 44 44" className="hl-seed-sway absolute bottom-4 right-5 sm:right-12 w-6 h-6 sm:w-8 sm:h-8 opacity-30">
+              <path d="M22 6 C30 16 34 24 30 33 C26 39 18 39 14 33 C10 24 14 16 22 6 Z" fill="#FDE047" />
+              <circle cx="19" cy="25" r="1.4" fill="#713F12" />
+              <circle cx="25" cy="25" r="1.4" fill="#713F12" />
+              <path d="M20 29 Q22 31 24 29" fill="none" stroke="#713F12" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+
+            <div className="absolute -bottom-8 -left-8 w-40 h-40 rounded-full bg-[#22C55E]/40 blur-xl" />
+            <div className="absolute -bottom-10 right-6 w-44 h-44 rounded-full bg-[#4ADE80]/35 blur-xl" />
+          </div>
+
+          <div className="relative z-10 text-center space-y-2 sm:space-y-2.5 w-full">
+            <div className="relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center px-3 sm:px-6 py-2 sm:py-3 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-[#DCFCE7]/95 via-[#EBFDF2]/95 to-[#BBF7D0]/95 backdrop-blur-md border-[1.5px] border-[#16A34A]/75 shadow-lg max-w-full">
+              {/* Hạt mờ đáng yêu trôi nhẹ nhàng bên trong khung chữ */}
+              <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                <svg viewBox="0 0 54 44" className="hl-seed-float-1 absolute top-0.5 right-2 sm:right-3 w-7 h-6 sm:w-8 sm:h-7 opacity-[0.26]">
+                  <path d="M16 10 C8 10 5 18 9 25 C6 31 11 38 19 36 C24 35 28 31 32 32 C39 34 47 29 45 20 C43 12 35 10 29 14 C25 16 21 10 16 10 Z" fill="#D97706" />
+                  <circle cx="20" cy="22" r="1.7" fill="#451A03" />
+                  <circle cx="27" cy="21" r="1.7" fill="#451A03" />
+                  <circle cx="17.5" cy="24.5" r="1.6" fill="#FB7185" opacity="0.7" />
+                  <circle cx="29.5" cy="23.5" r="1.6" fill="#FB7185" opacity="0.7" />
+                  <path d="M21 25.5 Q24 27.5 26.5 25" fill="none" stroke="#451A03" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+                <svg viewBox="0 0 48 48" className="hl-seed-float-2 absolute bottom-0.5 right-10 sm:right-14 w-6 h-6 sm:w-7 sm:h-7 opacity-[0.26]">
+                  <path d="M24 14 C24 8 18 5 14 8 C16 12 20 14 24 14 Z" fill="#16A34A" />
+                  <path d="M24 14 C24 8 30 5 34 8 C32 12 28 14 24 14 Z" fill="#22C55E" />
+                  <ellipse cx="24" cy="29" rx="12" ry="11" fill="#4ADE80" />
+                  <circle cx="20" cy="28" r="1.5" fill="#14532D" />
+                  <circle cx="28" cy="28" r="1.5" fill="#14532D" />
+                  <path d="M21.5 32 Q24 34 26.5 32" fill="none" stroke="#14532D" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+                <svg viewBox="0 0 44 44" className="hl-seed-bob absolute bottom-0.5 left-1.5 w-5 h-5 sm:w-6 sm:h-6 opacity-[0.26]">
+                  <path d="M22 6 C30 16 34 24 30 33 C26 39 18 39 14 33 C10 24 14 16 22 6 Z" fill="#F59E0B" />
+                  <circle cx="19" cy="25" r="1.4" fill="#78350F" />
+                  <circle cx="25" cy="25" r="1.4" fill="#78350F" />
+                  <path d="M20 29 Q22 31 24 29" fill="none" stroke="#78350F" strokeWidth="1.4" strokeLinecap="round" />
+                </svg>
+                <svg viewBox="0 0 44 44" className="hl-seed-sway absolute top-0.5 left-[54%] w-5 h-5 sm:w-6 sm:h-6 opacity-[0.22]">
+                  <ellipse cx="22" cy="23" rx="13" ry="10.5" fill="#14532D" />
+                  <ellipse cx="18" cy="19" rx="3.5" ry="2" fill="#86EFAC" opacity="0.55" />
+                  <circle cx="18.5" cy="23" r="1.3" fill="#ECFDF5" />
+                  <circle cx="25.5" cy="23" r="1.3" fill="#ECFDF5" />
+                  <path d="M20 26.5 Q22 28.2 24 26.5" fill="none" stroke="#ECFDF5" strokeWidth="1.3" strokeLinecap="round" />
+                </svg>
+              </div>
+
+              <div className="relative z-10 flex items-center justify-center gap-2.5 sm:gap-4 max-w-full">
+                <label className="group relative w-[48px] h-[48px] sm:w-[74px] sm:h-[74px] rounded-full overflow-hidden bg-white p-[3px] sm:p-[5px] border-2 border-[#F59E0B]/80 shadow-[0_4px_14px_rgba(20,83,45,0.22)] shrink-0 cursor-pointer flex items-center justify-center" title="Logo chính thức Hạt Lành Tràng Xá (bấm nếu muốn đổi ảnh)">
+                  {brandLogo ? (
+                    <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
+                  ) : (
+                    <DefaultLogoSvg />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files && e.target.files[0];
+                      if (!f) return;
+                      const url = await compressFileToDataUrl(f, 512, 0.9);
+                      setBrandLogo(url);
+                      showToast('Đã cập nhật Logo Hạt Lành Tràng Xá!');
+                    }}
+                  />
+                </label>
+                <div className="flex flex-col items-start text-left min-w-0">
+                  <h1 className="font-display text-[21px] sm:text-4xl md:text-5xl font-black tracking-tight text-[#14532D] leading-tight sm:leading-none sm:whitespace-nowrap" style={{ textShadow: '0 2px 0 rgba(22, 163, 74, 0.2)' }}>
+                    Hạt Lành Tràng Xá
+                  </h1>
+                  <p className="mt-0.5 sm:mt-1 text-[10.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
+                    Trường THCS Tràng Xá – Phân hiệu Đông Bo{' '}
+                    <span className="text-[#D97706] mx-0.5">•</span>{' '}
+                    <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="w-full flex justify-center">
+              <p className="inline-block text-[10px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
+                TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {phoneDisplay}
+              </p>
+            </div>
+          </div>
+
+          <div className={(mobileTab === 'home' ? 'block ' : 'hidden ') + 'md:block relative z-10 w-full space-y-2 pt-0.5'}>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-1.5 sm:gap-2.5">
+              <div className="contents sm:flex sm:flex-wrap gap-2">
+                <button type="button" onClick={() => scrollTo('gian-hang')} className="inline-flex items-center justify-center gap-1.5 bg-[#15803D] hover:bg-[#166534] text-white font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-[#86EFAC]/80 whitespace-nowrap cursor-pointer">
+                  <span>Khám phá &amp; Đặt hàng</span>
+                  <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" onClick={() => scrollTo('su-tich-hat')} className="inline-flex items-center justify-center gap-1.5 bg-white/95 hover:bg-[#ECFDF5] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 whitespace-nowrap cursor-pointer">
+                  <Icon name="Sprout" className="w-3.5 h-3.5 text-[#16A34A]" />
+                  <span>Sự tích các loại hạt</span>
+                </button>
+                <button type="button" onClick={() => scrollTo('truy-xuat')} className="inline-flex items-center justify-center gap-1.5 bg-[#DCFCE7]/95 hover:bg-[#BBF7D0] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 whitespace-nowrap cursor-pointer">
+                  <Icon name="QrCode" className="w-3.5 h-3.5 text-[#15803D]" />
+                  <span>Passport QR</span>
+                </button>
+              </div>
+              <a href={'tel:' + phoneDisplay} className="inline-flex items-center justify-center gap-1.5 bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md whitespace-nowrap">
+                <Icon name="Phone" className="w-3.5 h-3.5" />
+                <span>SĐT: {phoneDisplay}</span>
+              </a>
+            </div>
+
+            <div className="w-full flex justify-center sm:justify-start">
+              <button
+                type="button"
+                onClick={() => {
+                  setOrderLookupOpen(true);
+                  setLookupSearched(true);
+                  fetchOrders(false);
+                }}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs sm:text-[13px] px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-amber-200 transition-colors cursor-pointer"
+              >
+                <Icon name="Package" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Theo dõi đơn hàng</span>
+                <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </section>
+
         {/* THANH CHUYỂN NHANH TRONG TAB 3: KHÁM PHÁ (CHỈ HIỆN TRÊN MOBILE) */}
         <div className={(mobileTab === 'explore' ? 'block ' : 'hidden ') + 'md:hidden'}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
@@ -6060,147 +6260,10 @@ function App() {
           </div>
         </div>
 
-        {/* SECTION 1: BANNER 6D ĐỒI NÚI HẠT LÀNH TRÀNG XÁ */}
-        <section
-          aria-label="Trang bìa đồi núi Hạt Lành Tràng Xá"
-          onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-            const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-            setParallax({ x: nx, y: ny });
-          }}
-          onMouseLeave={() => setParallax({ x: 0, y: 0 })}
-          className={(mobileTab === 'home' ? 'flex ' : 'hidden ') + 'md:flex relative overflow-hidden -mx-3 sm:mx-0 rounded-b-[24px] sm:rounded-[28px] border-b-2 sm:border-2 border-[#16A34A]/60 shadow-lg sm:shadow-xl flex-col justify-between gap-2 sm:gap-3.5 px-3 pt-2.5 pb-3 sm:p-6 md:p-7 select-none'}
-          style={{ background: 'linear-gradient(180deg, #86EFAC 0%, #4ADE80 34%, #22C55E 68%, #15803D 100%)' }}
-        >
-          {/* NỀN ĐỒI NÚI ĐA TẦNG 6D */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <div
-              style={{ transform: 'translate3d(' + (parallax.x * -6) + 'px,' + (parallax.y * -4) + 'px,0)' }}
-              className="absolute -top-16 right-8 w-64 h-64 rounded-full bg-emerald-200/45 blur-2xl transition-transform duration-200"
-            />
-            <svg
-              viewBox="0 0 1440 520"
-              preserveAspectRatio="none"
-              style={{ transform: 'translate3d(' + (parallax.x * -10) + 'px,' + (parallax.y * -6) + 'px,0)' }}
-              className="absolute inset-x-0 bottom-10 w-full h-[76%] transition-transform duration-200"
-            >
-              <path d="M0,250 Q210,110 430,220 T880,185 T1220,145 L1440,210 L1440,520 L0,520 Z" fill="#16A34A" opacity="0.45" />
-            </svg>
-            <svg
-              viewBox="0 0 1440 520"
-              preserveAspectRatio="none"
-              style={{ transform: 'translate3d(' + (parallax.x * -16) + 'px,' + (parallax.y * -10) + 'px,0)' }}
-              className="absolute inset-x-0 bottom-4 w-full h-[64%] transition-transform duration-200"
-            >
-              <path d="M0,290 Q280,165 560,275 T1120,210 Q1290,180 1440,250 L1440,520 L0,520 Z" fill="#15803D" opacity="0.65" />
-            </svg>
-            <svg
-              viewBox="0 0 1440 520"
-              preserveAspectRatio="none"
-              style={{ transform: 'translate3d(' + (parallax.x * -24) + 'px,' + (parallax.y * -14) + 'px,0)' }}
-              className="absolute inset-x-0 bottom-0 w-full h-[52%] transition-transform duration-200"
-            >
-              <defs>
-                <linearGradient id="hill6DGradStandalone" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#15803D" />
-                  <stop offset="55%" stopColor="#166534" />
-                  <stop offset="100%" stopColor="#14532D" />
-                </linearGradient>
-              </defs>
-              <path d="M0,260 C240,180 420,310 720,220 C1010,135 1230,255 1440,195 L1440,520 L0,520 Z" fill="url(#hill6DGradStandalone)" />
-              <path d="M0,315 C260,245 470,355 760,275 C1030,200 1250,295 1440,255" fill="none" stroke="#86EFAC" strokeWidth="3" opacity="0.6" />
-              <path d="M0,375 C310,320 520,415 840,340 C1100,280 1280,350 1440,325" fill="none" stroke="#BEF264" strokeWidth="2.5" opacity="0.45" />
-            </svg>
-            <div className="absolute -bottom-8 -left-8 w-40 h-40 rounded-full bg-[#22C55E]/40 blur-xl" />
-            <div className="absolute -bottom-10 right-6 w-44 h-44 rounded-full bg-[#4ADE80]/35 blur-xl" />
-          </div>
-
-          <div className="relative z-10 text-center space-y-2 sm:space-y-2.5 w-full">
-            <div className="w-full sm:w-auto inline-flex items-center justify-center px-3 sm:px-6 py-2 sm:py-3 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-[#DCFCE7]/95 via-[#EBFDF2]/95 to-[#BBF7D0]/95 backdrop-blur-md border-[1.5px] border-[#16A34A]/75 shadow-lg max-w-full">
-              <div className="flex items-center justify-center gap-2.5 sm:gap-4 max-w-full">
-                <label className="group relative w-[48px] h-[48px] sm:w-[74px] sm:h-[74px] rounded-full overflow-hidden bg-white p-[3px] sm:p-[5px] border-2 border-[#F59E0B]/80 shadow-[0_4px_14px_rgba(20,83,45,0.22)] shrink-0 cursor-pointer flex items-center justify-center" title="Logo chính thức Hạt Lành Tràng Xá (bấm nếu muốn đổi ảnh)">
-                  {brandLogo ? (
-                    <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
-                  ) : (
-                    <DefaultLogoSvg />
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const f = e.target.files && e.target.files[0];
-                      if (!f) return;
-                      const url = await compressFileToDataUrl(f, 512, 0.9);
-                      setBrandLogo(url);
-                      showToast('Đã cập nhật Logo Hạt Lành Tràng Xá!');
-                    }}
-                  />
-                </label>
-                <div className="flex flex-col items-start text-left min-w-0">
-                  <h1 className="font-display text-[21px] sm:text-4xl md:text-5xl font-black tracking-tight text-[#14532D] leading-tight sm:leading-none sm:whitespace-nowrap" style={{ textShadow: '0 2px 0 rgba(22, 163, 74, 0.2)' }}>
-                    Hạt Lành Tràng Xá
-                  </h1>
-                  <p className="mt-0.5 sm:mt-1 text-[10.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
-                    Trường THCS Tràng Xá – Phân hiệu Đông Bo{' '}
-                    <span className="text-[#D97706] mx-0.5">•</span>{' '}
-                    <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="w-full flex justify-center">
-              <p className="inline-block text-[10px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
-                TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {phoneDisplay}
-              </p>
-            </div>
-          </div>
-
-          <div className="relative z-10 w-full space-y-2 pt-0.5">
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-1.5 sm:gap-2.5">
-              <div className="contents sm:flex sm:flex-wrap gap-2">
-                <button type="button" onClick={() => scrollTo('gian-hang')} className="inline-flex items-center justify-center gap-1.5 bg-[#15803D] hover:bg-[#166534] text-white font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-[#86EFAC]/80 whitespace-nowrap cursor-pointer">
-                  <span>Khám phá &amp; Đặt hàng</span>
-                  <Icon name="ArrowRight" className="w-3.5 h-3.5" />
-                </button>
-                <button type="button" onClick={() => scrollTo('su-tich-hat')} className="inline-flex items-center justify-center gap-1.5 bg-white/95 hover:bg-[#ECFDF5] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 whitespace-nowrap cursor-pointer">
-                  <Icon name="Sprout" className="w-3.5 h-3.5 text-[#16A34A]" />
-                  <span>Sự tích các loại hạt</span>
-                </button>
-                <button type="button" onClick={() => scrollTo('truy-xuat')} className="inline-flex items-center justify-center gap-1.5 bg-[#DCFCE7]/95 hover:bg-[#BBF7D0] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 whitespace-nowrap cursor-pointer">
-                  <Icon name="QrCode" className="w-3.5 h-3.5 text-[#15803D]" />
-                  <span>Passport QR</span>
-                </button>
-              </div>
-              <a href={'tel:' + phoneDisplay} className="inline-flex items-center justify-center gap-1.5 bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md whitespace-nowrap">
-                <Icon name="Phone" className="w-3.5 h-3.5" />
-                <span>SĐT: {phoneDisplay}</span>
-              </a>
-            </div>
-
-            <div className="w-full flex justify-center sm:justify-start">
-              <button
-                type="button"
-                onClick={() => {
-                  setOrderLookupOpen(true);
-                  setLookupSearched(true);
-                  fetchOrders(false);
-                }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs sm:text-[13px] px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-amber-200 transition-colors cursor-pointer"
-              >
-                <Icon name="Package" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>Theo dõi đơn hàng</span>
-                <Icon name="ArrowRight" className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </section>
-
         {/* SECTION 4: GIAN HÀNG SẢN PHẨM */}
         <section id="gian-hang" className={(mobileTab === 'home' || mobileTab === 'products' ? 'block ' : 'hidden ') + 'md:block space-y-6 scroll-mt-32'}>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
+            <div className="hidden md:block">
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A]">
                 Gian hàng nông sản sạch · Quy cách 500g
               </p>
@@ -8033,10 +8096,10 @@ function App() {
       {/* BOTTOM TAB BAR 5 TAB CỐ ĐỊNH DƯỚI ĐÁY MÀN HÌNH (CHỈ HIỆN TRÊN MOBILE < 768px) */}
       <nav
         aria-label="Điều hướng chính di động"
-        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-emerald-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-gradient-to-r from-[#DCFCE7]/95 via-[#ECFDF5]/95 to-[#D1FAE5]/95 backdrop-blur-md border-t-2 border-[#4ADE80]/60 shadow-[0_-6px_20px_rgba(22,101,52,0.12)]"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto">
+        <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
           {[
             ['home', 'Trang chủ'],
             ['products', 'Sản phẩm'],
@@ -8051,11 +8114,13 @@ function App() {
                 type="button"
                 onClick={() => switchMobileTab(tabId)}
                 className={
-                  'relative flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ' +
-                  (isAct ? 'text-[#16A34A]' : 'text-[#64748B]')
+                  'relative flex flex-col items-center justify-center gap-0.5 my-1 mx-0.5 rounded-xl cursor-pointer transition-all ' +
+                  (isAct
+                    ? 'bg-[#BBF7D0]/85 text-[#14532D] border border-[#4ADE80]/70 shadow-2xs'
+                    : 'text-[#166534]/75 hover:bg-[#DCFCE7]/60')
                 }
               >
-                {isAct && <span className="absolute top-0 inset-x-2.5 h-[2.5px] rounded-b-full bg-[#16A34A]" />}
+                {isAct && <span className="absolute -top-1 inset-x-3 h-[2.5px] rounded-b-full bg-[#16A34A]" />}
                 <span className="relative">
                   {tabId === 'home' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" /></svg>}
                   {tabId === 'products' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12l-1 13H7L6 7zM9 7V5a3 3 0 0 1 6 0v2" /></svg>}
@@ -8071,7 +8136,7 @@ function App() {
                     <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
                   )}
                 </span>
-                <span className={'text-[10px] leading-none ' + (isAct ? 'font-extrabold' : 'font-semibold')}>
+                <span className={'text-[10px] leading-none ' + (isAct ? 'font-extrabold text-[#14532D]' : 'font-semibold')}>
                   {label}
                 </span>
               </button>
@@ -9939,6 +10004,27 @@ export async function exportStandaloneHtml({
       scrollbar-width: none;  /* Firefox */
       -webkit-overflow-scrolling: touch;
     }
+    @keyframes hl-seed-float-1 {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg) scale(1); }
+      50% { transform: translate3d(9px, -9px, 0) rotate(8deg) scale(1.06); }
+    }
+    @keyframes hl-seed-float-2 {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(7deg) scale(1); }
+      50% { transform: translate3d(-10px, -8px, 0) rotate(-9deg) scale(1.05); }
+    }
+    @keyframes hl-seed-bob {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+      35% { transform: translate3d(6px, -7px, 0) rotate(6deg); }
+      70% { transform: translate3d(-5px, -2px, 0) rotate(-7deg); }
+    }
+    @keyframes hl-seed-sway {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-8deg) scale(0.98); }
+      50% { transform: translate3d(7px, 6px, 0) rotate(10deg) scale(1.06); }
+    }
+    .hl-seed-float-1 { animation: hl-seed-float-1 5.6s ease-in-out infinite; }
+    .hl-seed-float-2 { animation: hl-seed-float-2 6.8s ease-in-out infinite; }
+    .hl-seed-bob { animation: hl-seed-bob 6.2s ease-in-out infinite; }
+    .hl-seed-sway { animation: hl-seed-sway 7.4s ease-in-out infinite; }
   </style>
 </head>
 <body class="bg-[#ECFDF5] text-[#14532D] antialiased">

@@ -14,6 +14,7 @@ interface SixDHillCoverProps {
   onOpenStory: () => void;
   onOpenPassport: () => void;
   onOpenOrderLookup?: () => void;
+  showActions?: boolean;
 }
 
 export function SixDHillCover({
@@ -21,6 +22,7 @@ export function SixDHillCover({
   onOpenStory,
   onOpenPassport,
   onOpenOrderLookup,
+  showActions = true,
 }: SixDHillCoverProps) {
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const { logoSrc, setLogoSrc, setLogoError, hasCustomLogo } =
@@ -138,6 +140,50 @@ export function SixDHillCover({
           />
         </svg>
 
+        {/* CÁC LOẠI HẠT MỜ MỜ ĐÁNG YÊU DI CHUYỂN NHẸ NHÀNG TRÊN NỀN BÌA */}
+        <svg
+          viewBox="0 0 48 48"
+          className="hl-seed-float-1 absolute top-2 left-3 w-7 h-7 sm:w-9 sm:h-9 opacity-30"
+        >
+          <ellipse cx="24" cy="25" rx="13" ry="15" fill="#F59E0B" />
+          <ellipse cx="20" cy="20" rx="4" ry="6" fill="#FDE68A" opacity="0.65" />
+          <circle cx="20" cy="25" r="1.7" fill="#78350F" />
+          <circle cx="28" cy="25" r="1.7" fill="#78350F" />
+          <path d="M21.5 29 Q24 31.5 26.5 29" fill="none" stroke="#78350F" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+
+        <svg
+          viewBox="0 0 54 44"
+          className="hl-seed-float-2 absolute top-3 right-3 sm:right-6 w-8 h-7 sm:w-10 sm:h-8 opacity-30"
+        >
+          <path d="M16 10 C8 10 5 18 9 25 C6 31 11 38 19 36 C24 35 28 31 32 32 C39 34 47 29 45 20 C43 12 35 10 29 14 C25 16 21 10 16 10 Z" fill="#D97706" />
+          <circle cx="20" cy="22" r="1.6" fill="#451A03" />
+          <circle cx="27" cy="21" r="1.6" fill="#451A03" />
+          <path d="M21 25.5 Q24 27.5 26.5 25" fill="none" stroke="#451A03" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+
+        <svg
+          viewBox="0 0 48 48"
+          className="hl-seed-bob absolute bottom-3 left-4 sm:left-10 w-7 h-7 sm:w-9 sm:h-9 opacity-30"
+        >
+          <path d="M24 14 C24 8 18 5 14 8 C16 12 20 14 24 14 Z" fill="#BBF7D0" />
+          <path d="M24 14 C24 8 30 5 34 8 C32 12 28 14 24 14 Z" fill="#86EFAC" />
+          <ellipse cx="24" cy="29" rx="12" ry="11" fill="#4ADE80" stroke="#166534" strokeWidth="1.5" />
+          <circle cx="20" cy="28" r="1.5" fill="#14532D" />
+          <circle cx="28" cy="28" r="1.5" fill="#14532D" />
+          <path d="M21.5 32 Q24 34 26.5 32" fill="none" stroke="#14532D" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+
+        <svg
+          viewBox="0 0 44 44"
+          className="hl-seed-sway absolute bottom-4 right-5 sm:right-12 w-6 h-6 sm:w-8 sm:h-8 opacity-30"
+        >
+          <path d="M22 6 C30 16 34 24 30 33 C26 39 18 39 14 33 C10 24 14 16 22 6 Z" fill="#FDE047" />
+          <circle cx="19" cy="25" r="1.4" fill="#713F12" />
+          <circle cx="25" cy="25" r="1.4" fill="#713F12" />
+          <path d="M20 29 Q22 31 24 29" fill="none" stroke="#713F12" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+
         <div
           style={{
             transform: `translate3d(${parallax.x * 18}px, ${parallax.y * 12}px, 0)`,
@@ -152,10 +198,62 @@ export function SixDHillCover({
         />
       </div>
 
-      {/* LOGO TRÒN BÊN TRÁI + CHỮ NỔI TRỘI MÀU XANH LÁ ĐẬM GỌN GÀNG */}
+      {/* LOGO TRÒN BÊN TRÁI + CHỮ NỔI TRỘI MÀU XANH LÁ ĐẬM GỌN GÀNG + HẠT MỜ ĐÁNG YÊU */}
       <div className="relative z-10 text-center space-y-2 sm:space-y-2.5 w-full">
-        <div className="w-full sm:w-auto inline-flex items-center justify-center px-3 sm:px-6 py-2 sm:py-3 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-[#DCFCE7]/95 via-[#EBFDF2]/95 to-[#BBF7D0]/95 backdrop-blur-md border-[1.5px] border-[#16A34A]/75 shadow-lg max-w-full">
-          <div className="flex items-center justify-center gap-2.5 sm:gap-4 max-w-full">
+        <div className="relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center px-3 sm:px-6 py-2 sm:py-3 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-[#DCFCE7]/95 via-[#EBFDF2]/95 to-[#BBF7D0]/95 backdrop-blur-md border-[1.5px] border-[#16A34A]/75 shadow-lg max-w-full">
+          {/* Hạt mờ đáng yêu di chuyển nhẹ nhàng bên trong khung tiêu đề */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            {/* Hạt lạc đỏ đáng yêu góc phải trên */}
+            <svg
+              viewBox="0 0 54 44"
+              className="hl-seed-float-1 absolute top-0.5 right-2 sm:right-3 w-7 h-6 sm:w-8 sm:h-7 opacity-[0.26]"
+            >
+              <path d="M16 10 C8 10 5 18 9 25 C6 31 11 38 19 36 C24 35 28 31 32 32 C39 34 47 29 45 20 C43 12 35 10 29 14 C25 16 21 10 16 10 Z" fill="#D97706" />
+              <circle cx="20" cy="22" r="1.7" fill="#451A03" />
+              <circle cx="27" cy="21" r="1.7" fill="#451A03" />
+              <circle cx="17.5" cy="24.5" r="1.6" fill="#FB7185" opacity="0.7" />
+              <circle cx="29.5" cy="23.5" r="1.6" fill="#FB7185" opacity="0.7" />
+              <path d="M21 25.5 Q24 27.5 26.5 25" fill="none" stroke="#451A03" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+
+            {/* Hạt đậu xanh nảy mầm góc phải dưới */}
+            <svg
+              viewBox="0 0 48 48"
+              className="hl-seed-float-2 absolute bottom-0.5 right-10 sm:right-14 w-6 h-6 sm:w-7 sm:h-7 opacity-[0.26]"
+            >
+              <path d="M24 14 C24 8 18 5 14 8 C16 12 20 14 24 14 Z" fill="#16A34A" />
+              <path d="M24 14 C24 8 30 5 34 8 C32 12 28 14 24 14 Z" fill="#22C55E" />
+              <ellipse cx="24" cy="29" rx="12" ry="11" fill="#4ADE80" />
+              <circle cx="20" cy="28" r="1.5" fill="#14532D" />
+              <circle cx="28" cy="28" r="1.5" fill="#14532D" />
+              <path d="M21.5 32 Q24 34 26.5 32" fill="none" stroke="#14532D" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+
+            {/* Hạt vừng vàng đáng yêu góc trái dưới */}
+            <svg
+              viewBox="0 0 44 44"
+              className="hl-seed-bob absolute bottom-0.5 left-1.5 w-5 h-5 sm:w-6 sm:h-6 opacity-[0.26]"
+            >
+              <path d="M22 6 C30 16 34 24 30 33 C26 39 18 39 14 33 C10 24 14 16 22 6 Z" fill="#F59E0B" />
+              <circle cx="19" cy="25" r="1.4" fill="#78350F" />
+              <circle cx="25" cy="25" r="1.4" fill="#78350F" />
+              <path d="M20 29 Q22 31 24 29" fill="none" stroke="#78350F" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+
+            {/* Hạt đậu đen xanh lòng góc trái trên */}
+            <svg
+              viewBox="0 0 44 44"
+              className="hl-seed-sway absolute top-0.5 left-[54%] w-5 h-5 sm:w-6 sm:h-6 opacity-[0.22]"
+            >
+              <ellipse cx="22" cy="23" rx="13" ry="10.5" fill="#14532D" />
+              <ellipse cx="18" cy="19" rx="3.5" ry="2" fill="#86EFAC" opacity="0.55" />
+              <circle cx="18.5" cy="23" r="1.3" fill="#ECFDF5" />
+              <circle cx="25.5" cy="23" r="1.3" fill="#ECFDF5" />
+              <path d="M20 26.5 Q22 28.2 24 26.5" fill="none" stroke="#ECFDF5" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+          </div>
+
+          <div className="relative z-10 flex items-center justify-center gap-2.5 sm:gap-4 max-w-full">
             <button
               type="button"
               onClick={() => logoInputRef.current?.click()}
@@ -214,62 +312,64 @@ export function SixDHillCover({
         </div>
       </div>
 
-      {/* NÚT HÀNH ĐỘNG GỌN GÀNG */}
-      <div className="relative z-10 w-full space-y-2 pt-0.5">
-        <div className="w-full grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-2.5">
-          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:justify-start sm:gap-2">
-            <button
-              type="button"
-              onClick={() => onExploreProducts('all')}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#15803D] hover:bg-[#166534] text-white font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-[#86EFAC]/80 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>Khám phá &amp; Đặt hàng</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-            </button>
+      {/* NÚT HÀNH ĐỘNG GỌN GÀNG (HIỂN THỊ TRÊN TRANG CHỦ) */}
+      {showActions && (
+        <div className="relative z-10 w-full space-y-2 pt-0.5">
+          <div className="w-full grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-2.5">
+            <div className="contents sm:flex sm:flex-wrap sm:items-center sm:justify-start sm:gap-2">
+              <button
+                type="button"
+                onClick={() => onExploreProducts('all')}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#15803D] hover:bg-[#166534] text-white font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-[#86EFAC]/80 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Khám phá &amp; Đặt hàng</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
 
-            <button
-              type="button"
-              onClick={onOpenStory}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-white/95 hover:bg-[#ECFDF5] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Sprout className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
-              <span>Sự tích các loại hạt</span>
-            </button>
+              <button
+                type="button"
+                onClick={onOpenStory}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-white/95 hover:bg-[#ECFDF5] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Sprout className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
+                <span>Sự tích các loại hạt</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={onOpenPassport}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#DCFCE7]/95 hover:bg-[#BBF7D0] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
+              <button
+                type="button"
+                onClick={onOpenPassport}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#DCFCE7]/95 hover:bg-[#BBF7D0] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 transition-colors text-center leading-tight whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+                <span>Passport QR</span>
+              </button>
+            </div>
+
+            <a
+              href={`tel:${CONTACT_PHONE}`}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md transition-colors text-center leading-tight whitespace-nowrap shrink-0"
             >
-              <QrCode className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
-              <span>Passport QR</span>
-            </button>
+              <Phone className="w-3.5 h-3.5 shrink-0" />
+              <span>SĐT: {CONTACT_PHONE}</span>
+            </a>
           </div>
 
-          <a
-            href={`tel:${CONTACT_PHONE}`}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md transition-colors text-center leading-tight whitespace-nowrap shrink-0"
-          >
-            <Phone className="w-3.5 h-3.5 shrink-0" />
-            <span>SĐT: {CONTACT_PHONE}</span>
-          </a>
+          {/* NÚT THEO DÕI ĐƠN HÀNG NGAY DƯỚI HÀNG NÚT HÀNH ĐỘNG */}
+          {onOpenOrderLookup && (
+            <div className="w-full flex justify-center sm:justify-start">
+              <button
+                type="button"
+                onClick={onOpenOrderLookup}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs sm:text-[13px] px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-amber-200 transition-colors cursor-pointer"
+              >
+                <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>Theo dõi đơn hàng</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
+          )}
         </div>
-
-        {/* NÚT THEO DÕI ĐƠN HÀNG NGAY DƯỚI HÀNG NÚT HÀNH ĐỘNG */}
-        {onOpenOrderLookup && (
-          <div className="w-full flex justify-center sm:justify-start">
-            <button
-              type="button"
-              onClick={onOpenOrderLookup}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs sm:text-[13px] px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-amber-200 transition-colors cursor-pointer"
-            >
-              <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span>Theo dõi đơn hàng</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-            </button>
-          </div>
-        )}
-      </div>
+      )}
     </section>
   );
 }
