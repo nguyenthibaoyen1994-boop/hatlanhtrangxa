@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Camera, Phone, QrCode, Sprout } from 'lucide-react';
+import { ArrowRight, Camera, Phone, QrCode, Sprout, Truck } from 'lucide-react';
 import { CONTACT_PHONE } from '../../data/seedData';
 import { ProductCategory } from '../../types';
 import {
@@ -13,12 +13,14 @@ interface SixDHillCoverProps {
   onExploreProducts: (category?: 'all' | ProductCategory) => void;
   onOpenStory: () => void;
   onOpenPassport: () => void;
+  onOpenOrderLookup?: () => void;
 }
 
 export function SixDHillCover({
   onExploreProducts,
   onOpenStory,
   onOpenPassport,
+  onOpenOrderLookup,
 }: SixDHillCoverProps) {
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const { logoSrc, setLogoSrc, setLogoError, hasCustomLogo } =
@@ -252,6 +254,21 @@ export function SixDHillCover({
           <span>SĐT: {CONTACT_PHONE}</span>
         </a>
       </div>
+
+      {/* NÚT THEO DÕI ĐƠN HÀNG NGAY DƯỚI HÀNG NÚT HÀNH ĐỘNG */}
+      {onOpenOrderLookup && (
+        <div className="relative z-10 w-full flex justify-center sm:justify-start pt-2.5">
+          <button
+            type="button"
+            onClick={onOpenOrderLookup}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-[13px] sm:text-sm px-4 sm:px-5 py-2.5 sm:py-3 rounded-full sm:rounded-2xl shadow-lg border border-amber-200 transition-colors cursor-pointer min-h-[42px] sm:min-h-[44px]"
+          >
+            <Truck className="w-4 h-4 shrink-0" />
+            <span>Theo dõi đơn hàng</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
+        </div>
+      )}
     </section>
   );
 }

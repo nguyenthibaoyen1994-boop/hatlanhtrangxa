@@ -1651,6 +1651,7 @@ export default function App() {
           cartCount={cartCount}
           pendingOrderCount={pendingOrderCount}
           onOpenOrdersModal={() => setOrdersModalOpen(true)}
+          onOpenOrderLookup={() => setOrderLookupOpen(true)}
           onSyncSupabase={handleSyncSupabaseNow}
           onExportHtml={handleExportStandaloneHtml}
           isExportingHtml={exportingHtml}

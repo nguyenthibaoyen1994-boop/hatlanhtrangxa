@@ -6252,6 +6252,22 @@ function App() {
               <span>SĐT: {phoneDisplay}</span>
             </a>
           </div>
+
+          <div className="relative z-10 w-full flex justify-center sm:justify-start pt-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setOrderLookupOpen(true);
+                setLookupSearched(true);
+                fetchOrders(false);
+              }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-lg border border-amber-200 transition-colors cursor-pointer"
+            >
+              <Icon name="Package" className="w-4 h-4" />
+              <span>Theo dõi đơn hàng</span>
+              <Icon name="ArrowRight" className="w-4 h-4" />
+            </button>
+          </div>
         </section>
 
         {/* SECTION 4: GIAN HÀNG SẢN PHẨM */}
@@ -6588,10 +6604,10 @@ function App() {
           </div>
         </section>
 
-        {/* SECTION 4B: QUẢN LÝ TRẠNG THÁI (ADMIN) & THEO DÕI GIAO HÀNG (KHÁCH HÀNG) */}
+        {/* SECTION 4B: QUẢN LÝ TRẠNG THÁI (ADMIN) */}
+        {isAdmin && (
         <section id="theo-doi-don-hang" className={(mobileTab === 'account' ? 'block ' : 'hidden ') + 'md:block space-y-6 scroll-mt-24'}>
           {(() => {
-            const normalizePh = (p) => String(p || '').replace(/[\\s.-]+/g, '').trim();
             const mapSt = (raw) => {
               const s = String(raw || '').toLowerCase().trim();
               if (s === 'đang giao hàng' || s === 'shipping') return 'shipping';
@@ -6606,12 +6622,9 @@ function App() {
               cancelled: { label: '❌ Đã hủy', rt: 'Đã hủy', step: 0, msg: 'Đơn hàng đã hủy. Vui lòng gọi ' + phoneDisplay + ' nếu bạn cần hỗ trợ thêm.', badge: 'bg-rose-100 text-rose-800 border-rose-300', active: 'bg-rose-600 text-white border-rose-600' },
             };
             const adminList = trackFilter === 'all' ? orders : orders.filter((o) => mapSt(o.status) === trackFilter);
-            const targetPhone = normalizePh(trackPhone);
-            const matchedCust = targetPhone ? orders.filter((o) => normalizePh(o.customer_phone) === targetPhone) : [];
             const summarize = (o) => Array.isArray(o.items) && o.items.length > 0 ? o.items.map((i) => i.name + ' × ' + i.qty).join(', ') : 'Sản phẩm Hạt Lành Tràng Xá';
             return (
               <div className="space-y-6">
-                {isAdmin && (
                   <div className="bg-white/90 backdrop-blur-sm rounded-3xl p-5 md:p-6 shadow-md border-2 border-lime-400">
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                       <div>
@@ -6727,95 +6740,11 @@ function App() {
                       </div>
                     )}
                   </div>
-                )}
-
-                <div className="bg-gradient-to-br from-lime-50 via-yellow-50 to-emerald-50 rounded-3xl p-5 md:p-6 shadow-sm border border-emerald-300">
-                  <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#14532D] mb-1">🚚 Theo Dõi Quá Trình Giao Hàng</h3>
-                  <p className="text-sm text-[#37513D] mb-4">Nhập số điện thoại đặt hàng để xem đơn của bạn đang chuẩn bị, đang giao hay đã nhận:</p>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!trackPhone.trim()) return;
-                      try { localStorage.setItem('hlt_customer_phone', trackPhone.trim()); } catch (err) {}
-                      setTrackSearched(true);
-                      fetchOrders(false);
-                    }}
-                    className="flex flex-col sm:flex-row gap-2 mb-5"
-                  >
-                    <input type="tel" inputMode="tel" value={trackPhone} onChange={(e) => setTrackPhone(e.target.value)} placeholder={'Nhập SĐT đặt hàng (VD: ' + phoneDisplay + ')'} className="flex-1 px-4 py-3 rounded-2xl border border-emerald-300 bg-white text-base sm:text-sm min-h-[46px]" />
-                    <button type="submit" className="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm rounded-2xl shadow cursor-pointer min-h-[46px]">Kiểm tra</button>
-                  </form>
-                  {trackSearched && trackPhone.trim() && matchedCust.length === 0 ? (
-                    <div className="p-4 bg-amber-100/80 text-amber-900 rounded-2xl text-sm font-medium">Chưa tìm thấy đơn hàng nào gắn với số điện thoại <strong>{trackPhone}</strong>.</div>
-                  ) : (
-                    <div className="space-y-4">
-                      {matchedCust.map((o) => {
-                        const stKey = mapSt(o.status);
-                        const info = ST_CFG[stKey];
-                        return (
-                          <div key={o.id} className="p-4 md:p-5 bg-white rounded-2xl border border-emerald-200 space-y-3">
-                            <div className="flex flex-wrap justify-between items-center gap-2">
-                              <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-mono text-xs font-extrabold text-[#15803D] bg-[#F0FDF4] px-2 py-0.5 rounded-lg border border-emerald-200">#{o.order_code}</span>
-                                  <span className="font-extrabold text-[#14532D]">Khách hàng: {o.customer_name}</span>
-                                </div>
-                                <p className="text-xs text-gray-500 mt-0.5">Cập nhật lúc: {new Date(o.updated_at || o.created_at).toLocaleString('vi-VN')}</p>
-                              </div>
-                              <span className={'px-3 py-1 rounded-full text-xs font-extrabold border ' + info.badge}>{info.label}</span>
-                            </div>
-                            {stKey === 'cancelled' ? (
-                              <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200">{info.msg}</div>
-                            ) : (
-                              <div className="grid grid-cols-3 gap-2 py-1">
-                                <div className={'p-2.5 rounded-xl text-center text-xs font-extrabold ' + (info.step >= 1 ? 'bg-lime-600 text-white' : 'bg-gray-100 text-gray-400')}>1. Đã nhận đơn</div>
-                                <div className={'p-2.5 rounded-xl text-center text-xs font-extrabold ' + (info.step >= 2 ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-400')}>2. Đang giao hàng</div>
-                                <div className={'p-2.5 rounded-xl text-center text-xs font-extrabold ' + (info.step >= 3 ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-400')}>3. Đã nhận hàng</div>
-                              </div>
-                            )}
-                            {stKey !== 'cancelled' && <p className="text-sm text-gray-700 bg-lime-50 p-3 rounded-xl border border-lime-100">💬 <strong>Trạng thái hiện tại:</strong> {info.msg}</p>}
-                            {o.tracking_code && (
-                              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50 border border-orange-200">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-xs font-extrabold text-orange-900">📮 Vận chuyển bởi {o.shipping_carrier || VTP_CARRIER}</span>
-                                    <span className="font-mono text-sm font-black text-[#C2410C] bg-white px-2.5 py-1 rounded-lg border border-orange-300 select-all">{o.tracking_code}</span>
-                                  </div>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCopyCustomerTrackingStandalone(o.id, o.tracking_code)}
-                                      className={'px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer ' + (copiedTrackingId === o.id ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white hover:bg-orange-100 text-orange-900 border-orange-300')}
-                                    >
-                                      {copiedTrackingId === o.id ? '✓ Đã copy mã' : '📋 Copy mã'}
-                                    </button>
-                                    <a
-                                      href={VTP_TRACK_URL}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={() => { copyTextSafe(o.tracking_code); showToast('Đã copy mã ' + o.tracking_code + ' — dán vào trang tra cứu Viettel Post!'); }}
-                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:from-[#C2410C] hover:to-[#B91C1C] text-white text-xs font-extrabold shadow-xs"
-                                    >
-                                      🔍 Tra cứu bưu tá Viettel Post
-                                    </a>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                            <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
-                              <span>🛍️ {summarize(o)}</span>
-                              <span className="font-mono font-extrabold text-rose-600 text-sm">{formatVND(o.total_amount)}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
               </div>
             );
           })()}
         </section>
+        )}
 
         {/* SECTION 5: NHỮNG NGƯỜI GIEO HẠT */}
         <section id="nguoi-gieo-hat" className={(mobileTab === 'journey' && mobileJourneySubTab === 'members' ? 'block ' : 'hidden ') + 'md:block bg-[#FDFBF5]/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-32'}>

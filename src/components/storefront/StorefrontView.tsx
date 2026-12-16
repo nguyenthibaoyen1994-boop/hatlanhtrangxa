@@ -105,6 +105,7 @@ interface StorefrontViewProps {
   cartCount?: number;
   pendingOrderCount?: number;
   onOpenOrdersModal?: () => void;
+  onOpenOrderLookup?: () => void;
   onSyncSupabase?: () => void;
   onExportHtml?: () => void;
   isExportingHtml?: boolean;
@@ -147,6 +148,7 @@ export function StorefrontView({
   cartCount = 0,
   pendingOrderCount = 0,
   onOpenOrdersModal,
+  onOpenOrderLookup,
   onSyncSupabase,
   onExportHtml,
   isExportingHtml = false,
@@ -508,6 +510,7 @@ export function StorefrontView({
             }}
             onOpenStory={() => onSelectNav('story')}
             onOpenPassport={() => onSelectNav('passport')}
+            onOpenOrderLookup={onOpenOrderLookup}
           />
         </div>
 

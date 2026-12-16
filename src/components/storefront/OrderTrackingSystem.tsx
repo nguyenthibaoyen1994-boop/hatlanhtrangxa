@@ -27,7 +27,6 @@ import {
   VIETTEL_POST_CARRIER,
   VIETTEL_POST_CREATE_URL,
   VIETTEL_POST_HOTLINE,
-  VIETTEL_POST_TRACK_URL,
 } from '../../utils/viettelPost';
 
 export const CUSTOMER_TRACK_PHONE_KEY = 'hlt_customer_phone';
@@ -97,10 +96,6 @@ const STATUS_CONFIG: Record<
     btnActive: 'bg-rose-600 text-white border-rose-600 shadow-sm',
   },
 };
-
-function normalizePhone(raw: string): string {
-  return String(raw || '').replace(/[\s.-]+/g, '').trim();
-}
 
 function toTrackingStatus(rawStatus: string): TrackingStatusKey {
   const appStatus = realtimeStatusToAppStatus(rawStatus);
@@ -259,21 +254,7 @@ export const OrderTrackingSystem: React.FC<OrderTrackingSystemProps> = ({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [savingTrackingId, setSavingTrackingId] = useState<string | null>(null);
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
-  const [copiedTrackingId, setCopiedTrackingId] = useState<string>('');
   const [statusError, setStatusError] = useState<string>('');
-
-  // State cho Khách hàng tra cứu theo SĐT
-  const [trackPhone, setTrackPhone] = useState<string>(() => {
-    try {
-      return typeof window !== 'undefined'
-        ? window.localStorage.getItem(CUSTOMER_TRACK_PHONE_KEY) || ''
-        : '';
-    } catch {
-      return '';
-    }
-  });
-  const [loadingCustomer, setLoadingCustomer] = useState<boolean>(false);
-  const [searched, setSearched] = useState<boolean>(() => Boolean(trackPhone.trim()));
 
   // Gộp đơn hàng đang chia sẻ từ App (useRealtimeOrders) + bản đồng bộ trực tiếp
   const allRecords = useMemo(() => {
@@ -312,30 +293,7 @@ export const OrderTrackingSystem: React.FC<OrderTrackingSystemProps> = ({
     [supabase]
   );
 
-  // 2. Tra cứu đơn hàng theo SĐT cho Khách hàng
-  const handleSearchCustomerOrders = useCallback(
-    async (phoneToSearch?: string, silent = false) => {
-      const phone = (phoneToSearch ?? trackPhone).trim();
-      if (!phone) return;
-
-      if (!silent) setLoadingCustomer(true);
-      setSearched(true);
-      try {
-        window.localStorage.setItem(CUSTOMER_TRACK_PHONE_KEY, phone);
-      } catch {
-        // ignore quota errors
-      }
-
-      if (onRefreshOrders) {
-        onRefreshOrders();
-      }
-      await loadLatestOrders(true);
-      if (!silent) setLoadingCustomer(false);
-    },
-    [trackPhone, onRefreshOrders, loadLatestOrders]
-  );
-
-  // 3. Admin đổi trạng thái đơn hàng thực tế
+  // 2. Admin đổi trạng thái đơn hàng thực tế
   const handleUpdateStatus = async (order: OrderRecord, newStatus: TrackingStatusKey) => {
     const orderId = toValidOrderUuid(order.id);
     setUpdatingId(order.id);
@@ -507,40 +465,13 @@ export const OrderTrackingSystem: React.FC<OrderTrackingSystemProps> = ({
     }
   };
 
-  // 3D. Khách hàng copy mã vận đơn Viettel Post
-  const handleCopyCustomerTracking = async (orderId: string, code: string) => {
-    await copyTextToClipboard(code);
-    setCopiedTrackingId(orderId);
-    showToast?.(`Đã copy mã vận đơn ${code}!`);
-    window.setTimeout(() => {
-      setCopiedTrackingId((curr) => (curr === orderId ? '' : curr));
-    }, 2200);
-  };
-
-  // Lắng nghe sự kiện khi khách hàng vừa đặt hàng xong -> tự động hiện đơn mới ngay
+  // 3. Tự động tải dữ liệu & lắng nghe đồng bộ đám mây + Supabase Realtime bảng public.orders khi Admin đang mở
   useEffect(() => {
-    const onPhoneUpdated = (ev: Event) => {
-      const custom = ev as CustomEvent<string>;
-      const nextPhone = String(custom.detail || '').trim();
-      if (nextPhone) {
-        setTrackPhone(nextPhone);
-        setSearched(true);
-        loadLatestOrders(true);
-      }
-    };
-    window.addEventListener(CUSTOMER_PHONE_EVENT, onPhoneUpdated);
-    return () => window.removeEventListener(CUSTOMER_PHONE_EVENT, onPhoneUpdated);
-  }, [loadLatestOrders]);
-
-  // 4. Tự động tải dữ liệu & lắng nghe đồng bộ đám mây + Supabase Realtime bảng public.orders
-  useEffect(() => {
+    if (!checkAdmin) return;
     loadLatestOrders(false);
 
-    // Tự động đồng bộ tiến trình giao hàng mỗi 8 giây nếu khách đang theo dõi hoặc Admin đang mở
     const interval = window.setInterval(() => {
-      if (checkAdmin || searched) {
-        loadLatestOrders(true);
-      }
+      loadLatestOrders(true);
     }, 8000);
 
     let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
@@ -581,18 +512,16 @@ export const OrderTrackingSystem: React.FC<OrderTrackingSystemProps> = ({
         supabase.removeChannel(channel);
       }
     };
-  }, [checkAdmin, searched, loadLatestOrders, supabase]);
+  }, [checkAdmin, loadLatestOrders, supabase]);
 
   const filteredAdminOrders = useMemo(() => {
     if (filterStatus === 'all') return allRecords;
     return allRecords.filter((o) => (o.status || 'pending') === filterStatus);
   }, [allRecords, filterStatus]);
 
-  const customerOrders = useMemo(() => {
-    const target = normalizePhone(trackPhone);
-    if (!target) return [];
-    return allRecords.filter((o) => normalizePhone(o.customer_phone) === target);
-  }, [allRecords, trackPhone]);
+  if (!checkAdmin) {
+    return null;
+  }
 
   return (
     <div id="theo-doi-don-hang" className="w-full space-y-6 scroll-mt-24">
@@ -805,181 +734,6 @@ export const OrderTrackingSystem: React.FC<OrderTrackingSystemProps> = ({
           )}
         </section>
       )}
-
-      {/* ================= KHU VỰC KHÁCH HÀNG THEO DÕI GIAO HÀNG ================= */}
-      <section className="bg-gradient-to-br from-lime-50/90 via-yellow-50/90 to-emerald-50/90 backdrop-blur-sm rounded-3xl p-5 md:p-6 shadow-sm border border-emerald-300/90">
-        <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#14532D] mb-1">
-          🚚 Theo Dõi Quá Trình Giao Hàng
-        </h3>
-        <p className="text-sm text-[#37513D] mb-4">
-          Nhập số điện thoại đặt hàng để xem đơn của bạn đang chuẩn bị, đang giao hay đã nhận:
-        </p>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSearchCustomerOrders();
-          }}
-          className="flex flex-col sm:flex-row gap-2 mb-5"
-        >
-          <input
-            type="tel"
-            inputMode="tel"
-            value={trackPhone}
-            onChange={(e) => setTrackPhone(e.target.value)}
-            placeholder={`Nhập SĐT đặt hàng (VD: ${CONTACT_PHONE})`}
-            className="flex-1 px-4 py-3 rounded-2xl border border-emerald-300 bg-white text-base sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 min-h-[46px]"
-          />
-          <button
-            type="submit"
-            className="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm rounded-2xl shadow transition cursor-pointer min-h-[46px] shrink-0"
-          >
-            Kiểm tra
-          </button>
-        </form>
-
-        {loadingCustomer ? (
-          <p className="text-sm text-gray-600">Đang kiểm tra hành trình đơn hàng...</p>
-        ) : searched && trackPhone.trim() && customerOrders.length === 0 ? (
-          <div className="p-4 bg-amber-100/80 text-amber-900 rounded-2xl text-sm font-medium">
-            Chưa tìm thấy đơn hàng nào gắn với số điện thoại <strong>{trackPhone}</strong>.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {customerOrders.map((order) => {
-              const st = order.status || 'pending';
-              const info = STATUS_CONFIG[st] || STATUS_CONFIG.pending;
-              const currentStep = info.step;
-
-              return (
-                <div
-                  key={order.id}
-                  className="p-4 md:p-5 bg-white rounded-2xl border border-emerald-200 shadow-2xs space-y-3"
-                >
-                  <div className="flex flex-wrap justify-between items-center gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {order.order_code && (
-                          <span className="font-mono text-xs font-extrabold text-[#15803D] bg-[#F0FDF4] px-2 py-0.5 rounded-lg border border-emerald-200">
-                            #{order.order_code}
-                          </span>
-                        )}
-                        <span className="font-extrabold text-[#14532D] text-base">
-                          Khách hàng: {order.customer_name}
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        Cập nhật lúc:{' '}
-                        {new Date(order.updated_at || order.created_at).toLocaleString('vi-VN')}
-                      </p>
-                    </div>
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-extrabold border ${info.badge}`}
-                    >
-                      {info.label}
-                    </span>
-                  </div>
-
-                  {/* Thanh tiến trình 3 bước trực quan */}
-                  {st === 'cancelled' ? (
-                    <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200">
-                      {info.customerMsg}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-3 gap-2 py-1">
-                      <div
-                        className={`p-2.5 rounded-xl text-center text-xs font-extrabold transition ${
-                          currentStep >= 1
-                            ? 'bg-lime-600 text-white shadow-sm'
-                            : 'bg-gray-100 text-gray-400'
-                        }`}
-                      >
-                        1. Đã nhận đơn
-                      </div>
-                      <div
-                        className={`p-2.5 rounded-xl text-center text-xs font-extrabold transition ${
-                          currentStep >= 2
-                            ? 'bg-blue-600 text-white shadow-sm'
-                            : 'bg-gray-100 text-gray-400'
-                        }`}
-                      >
-                        2. Đang giao hàng
-                      </div>
-                      <div
-                        className={`p-2.5 rounded-xl text-center text-xs font-extrabold transition ${
-                          currentStep >= 3
-                            ? 'bg-emerald-600 text-white shadow-sm'
-                            : 'bg-gray-100 text-gray-400'
-                        }`}
-                      >
-                        3. Đã nhận hàng
-                      </div>
-                    </div>
-                  )}
-
-                  {st !== 'cancelled' && (
-                    <p className="text-sm text-gray-700 bg-lime-50 p-3 rounded-xl border border-lime-100">
-                      💬 <strong>Trạng thái hiện tại:</strong> {info.customerMsg}
-                    </p>
-                  )}
-
-                  {/* Mã vận đơn Viettel Post & Tra cứu hành trình bưu tá cho Khách hàng */}
-                  {order.tracking_code && (
-                    <div className="p-3.5 rounded-2xl bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50 border border-orange-200 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-extrabold text-orange-900">
-                            📮 Vận chuyển bởi {order.shipping_carrier || VIETTEL_POST_CARRIER}
-                          </span>
-                          <span className="font-mono text-sm font-black text-[#C2410C] bg-white px-2.5 py-1 rounded-lg border border-orange-300 select-all">
-                            {order.tracking_code}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyCustomerTracking(order.id, order.tracking_code || '')
-                            }
-                            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                              copiedTrackingId === order.id
-                                ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-white hover:bg-orange-100 text-orange-900 border-orange-300'
-                            }`}
-                          >
-                            {copiedTrackingId === order.id ? '✓ Đã copy mã' : '📋 Copy mã'}
-                          </button>
-                          <a
-                            href={VIETTEL_POST_TRACK_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => {
-                              void copyTextToClipboard(order.tracking_code || '');
-                              showToast?.(
-                                `Đã copy mã ${order.tracking_code} — dán vào trang tra cứu Viettel Post!`
-                              );
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:from-[#C2410C] hover:to-[#B91C1C] text-white text-xs font-extrabold shadow-xs transition"
-                          >
-                            <span>🔍 Tra cứu bưu tá Viettel Post</span>
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
-                    <span>🛍️ {order.items_summary}</span>
-                    <span className="font-mono font-extrabold text-rose-600 text-sm">
-                      {Number(order.total_amount || 0).toLocaleString('vi-VN')}đ
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
     </div>
   );
 };
