@@ -5957,8 +5957,8 @@ function App() {
         </header>
         </div>
 
-        {/* THANH TAB VUỐT NGANG DỰ ÁN HẠT LÀNH TRÀNG XÁ */}
-        <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-gray-100">
+        {/* THANH TAB VUỐT NGANG DỰ ÁN HẠT LÀNH TRÀNG XÁ (ẨN TRÊN ĐIỆN THOẠI) */}
+        <div className="hidden md:block sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-gray-100">
           <div className="max-w-7xl mx-auto flex flex-nowrap items-center md:justify-center gap-2 overflow-x-auto whitespace-nowrap no-scrollbar px-3 py-2.5 snap-x">
             {PROJECT_TABS.map((tab) => {
               const isActive = activeTab === tab.id;

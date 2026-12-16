@@ -329,10 +329,10 @@ export function StorefrontHeader({
         </div>
       </div>
 
-      {/* Sticky Horizontal Quick Tabs Bar (Mobile + Tablet + Desktop) */}
+      {/* Sticky Horizontal Quick Tabs Bar (Hidden on Mobile, visible on Tablet/Desktop) */}
       <nav
         aria-label="Danh mục dự án Hạt Lành Tràng Xá"
-        className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-t border-gray-100"
+        className="hidden md:block sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-t border-gray-100"
       >
         <div className="max-w-7xl mx-auto flex flex-nowrap items-center md:justify-center gap-2 overflow-x-auto whitespace-nowrap no-scrollbar px-3 py-2.5 snap-x">
           {TABS.map((tab) => {
