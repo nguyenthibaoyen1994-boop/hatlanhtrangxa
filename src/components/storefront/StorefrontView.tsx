@@ -511,11 +511,6 @@ export function StorefrontView({
           />
         </div>
 
-        {/* MỘT CHẠM · NHIỀU CÂU CHUYỆN (HOME ECOSYSTEM DOORS) */}
-        <div className={vis(mobileTab === 'home', activeNav === 'home')}>
-          <OneTouchStoriesBanner onSelectSection={onSelectNav} />
-        </div>
-
         {/* SECTION 2: GIAN HÀNG SẢN PHẨM */}
         <section
           id="gian-hang"
@@ -837,6 +832,11 @@ export function StorefrontView({
             )}
           </section>
 
+        {/* MỘT CHẠM · NHIỀU CÂU CHUYỆN (HOME ECOSYSTEM DOORS) */}
+        <div className={vis(mobileTab === 'home', activeNav === 'home')}>
+          <OneTouchStoriesBanner onSelectSection={onSelectNav} />
+        </div>
+
         {/* THEO DÕI QUÁ TRÌNH GIAO HÀNG (KHÁCH HÀNG) & CẬP NHẬT TRẠNG THÁI (ADMIN) */}
         <div className={vis(mobileTab === 'account', showStorefrontCatalog)}>
           <OrderTrackingSystem
@@ -1109,15 +1109,15 @@ export function StorefrontView({
           <HatStorySection onSelectNav={onSelectNav} />
         </div>
 
-        {/* SECTION 6: PITCH DECK & BRAND HUB */}
+        {/* SECTION 6: PITCH DECK */}
         <div
           className={vis(
             false,
-            activeNav === 'pitch' || activeNav === 'brandhub'
+            activeNav === 'pitch'
           )}
         >
           <PitchAndBrandHubSection
-            mode={activeNav === 'brandhub' ? 'brandhub' : 'pitch'}
+            mode="pitch"
             onSelectNav={onSelectNav}
           />
         </div>

@@ -4,12 +4,10 @@ import {
   Briefcase,
   Check,
   Compass,
-  Copy,
   ExternalLink,
   Map as MapIcon,
   MapPin,
   Navigation,
-  Palette,
   Pencil,
   Plus,
   QrCode,
@@ -27,7 +25,6 @@ import {
   upsertSiteContentPatch,
 } from '../../services/siteContentService';
 import { StorefrontNav } from '../../types';
-import { useOfficialBrandLogo } from './BrandLogo';
 
 interface PortalSectionNavProps {
   onSelectNav: (nav: StorefrontNav) => void;
@@ -304,34 +301,6 @@ interface ZoneFormState {
   harvest: string;
   products: string;
 }
-
-const BRAND_SWATCHES = [
-  {
-    name: 'Xanh Lá Mạ Chủ Đạo',
-    hex: '#16A34A',
-    role: 'Màu nhận diện nổi trội · Sức sống mầm xanh Tràng Xá',
-  },
-  {
-    name: 'Xanh Mầm Non Tươi Sáng',
-    hex: '#22C55E',
-    role: 'Hành động chính, lá mầm nảy chồi & viền nổi khối 6D',
-  },
-  {
-    name: 'Nền Xanh Mạ Non',
-    hex: '#ECFDF5',
-    role: 'Bề mặt trang chủ nhẹ dịu, tươi mát & thoáng mắt',
-  },
-  {
-    name: 'Sắc Xanh Rừng Sâu',
-    hex: '#14532D',
-    role: 'Chữ tiêu đề đậm độ tương phản cao, vững chãi',
-  },
-  {
-    name: 'Vàng Giá Trị Nông Sản',
-    hex: '#D97706',
-    role: 'Điểm nhấn sắc lạc rang & mật mạch nha',
-  },
-];
 
 export function HatMapSection({ onSelectNav, isAdmin = false, showToast }: PortalSectionNavProps) {
   const [rawMaterialZones, setRawMaterialZones] = useState<RawMaterialZoneItem[]>(() =>
@@ -1115,27 +1084,16 @@ export function HatStorySection({ onSelectNav: _onSelectNav }: PortalSectionNavP
 
 export function PitchAndBrandHubSection({
   mode,
-  onSelectNav,
+  onSelectNav: _onSelectNav,
 }: {
   mode: 'pitch' | 'brandhub';
   onSelectNav: (nav: StorefrontNav) => void;
 }) {
-  const [copiedHex, setCopiedHex] = useState<string | null>(null);
-  const { logoSrc } = useOfficialBrandLogo();
-
-  const handleCopyHex = (hex: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(hex).catch(() => {});
-    }
-    setCopiedHex(hex);
-    window.setTimeout(() => {
-      setCopiedHex((curr) => (curr === hex ? null : curr));
-    }, 1500);
-  };
+  void _onSelectNav;
 
   return (
     <section className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* PITCH DECK CARD */}
         <div
           className={`bg-white rounded-2xl p-6 sm:p-7 border transition-colors space-y-5 ${
@@ -1189,84 +1147,6 @@ export function PitchAndBrandHubSection({
               <p className="font-mono tabular-nums text-lg font-bold text-[#1E3A24]">3 KHÔNG</p>
               <p className="text-xs text-[#526355]">Sạch & nguyên bản</p>
             </div>
-          </div>
-        </div>
-
-        {/* BRAND HUB CARD */}
-        <div
-          className={`bg-white rounded-2xl p-6 sm:p-7 border transition-colors space-y-5 ${
-            mode === 'brandhub' ? 'border-[#2B5938]' : 'border-[#2B5938]/12'
-          }`}
-        >
-          <div className="flex items-start gap-4">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white p-[4px] sm:p-[5px] border-2 border-[#D97706]/65 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
-              <img
-                src={logoSrc}
-                alt="Logo chính thức Hạt Lành Tràng Xá – Gieo Giá Trị Vàng"
-                className="w-full h-full object-contain block"
-              />
-            </div>
-            <div className="space-y-1.5 min-w-0">
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
-                <Palette className="w-4 h-4" />
-                <span>Brand Hub · Bộ nhận diện thương hiệu</span>
-              </p>
-              <h2 className="font-display text-2xl font-bold text-[#1E3A24]">
-                Ngôn ngữ hình ảnh &amp; giá trị cốt lõi
-              </h2>
-            </div>
-          </div>
-          <p className="text-sm text-[#526355] leading-relaxed">
-            Tông xanh lá rừng Tràng Xá (<strong>#2B5938</strong>), nền kem hạt lành (<strong>#F5F7F0</strong>) và sắc vàng giá trị nông sản (<strong>#D97706</strong>). Chữ hiển thị kết hợp Playfair Display truyền thống và Plus Jakarta Sans hiện đại.
-          </p>
-
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold text-[#1E3A24]">
-              Bảng màu thương hiệu (nhấn để sao chép mã màu):
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {BRAND_SWATCHES.map((swatch) => {
-                const isCopied = copiedHex === swatch.hex;
-                return (
-                  <button
-                    key={swatch.hex}
-                    type="button"
-                    onClick={() => handleCopyHex(swatch.hex)}
-                    className="flex items-center gap-3 p-2.5 rounded-xl border border-[#2B5938]/12 bg-[#FFFDF7] hover:border-[#2B5938]/40 text-left transition-colors cursor-pointer"
-                  >
-                    <span
-                      className="w-9 h-9 rounded-lg shrink-0 border border-black/10"
-                      style={{ backgroundColor: swatch.hex }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <p className="text-xs font-bold text-[#1E3A24] truncate">{swatch.name}</p>
-                        {isCopied ? (
-                          <Check className="w-3.5 h-3.5 text-[#2E7D32] shrink-0" />
-                        ) : (
-                          <Copy className="w-3 h-3 text-[#526355] shrink-0" />
-                        )}
-                      </div>
-                      <p className="font-mono text-[11px] text-[#526355]">{swatch.hex}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-[#2B5938]/12 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-[#2B5938] font-semibold">
-              <Sprout className="w-4 h-4 shrink-0" />
-              <span>TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onSelectNav('products')}
-              className="text-xs font-semibold text-[#2B5938] hover:underline underline-offset-2 whitespace-nowrap cursor-pointer"
-            >
-              Xem gian hàng →
-            </button>
           </div>
         </div>
       </div>

@@ -52,7 +52,6 @@ const NAV_ITEMS: { id: StorefrontNav; label: string }[] = [
   { id: 'map', label: 'Hạt Map' },
   { id: 'story', label: 'Hạt Story' },
   { id: 'pitch', label: 'Pitch' },
-  { id: 'brandhub', label: 'Brand Hub' },
 ];
 
 export function StorefrontHeader({
@@ -83,7 +82,7 @@ export function StorefrontHeader({
 
   const resolvedQuickTab: ProjectQuickTabId | '' =
     activeQuickTab ||
-    (activeNav === 'products'
+    (activeNav === 'home' || activeNav === 'products'
       ? 'products'
       : activeNav === 'map'
         ? 'hat-map'

@@ -948,7 +948,6 @@ const NAV_ITEMS = [
   ['hat-map', 'Hạt Map'],
   ['hat-story', 'Hạt Story'],
   ['pitch-brand-hub', 'Pitch'],
-  ['brand-hub-card', 'Brand Hub'],
 ];
 
 const STORY_DOORS = [
@@ -6255,47 +6254,6 @@ function App() {
           </div>
         </section>
 
-        {/* SECTION 3: MỘT CHẠM · NHIỀU CÂU CHUYỆN */}
-        <section className={(mobileTab === 'home' ? 'block ' : 'hidden ') + 'md:block rounded-3xl bg-[#F0FDF4] border border-emerald-300/80 p-6 sm:p-10 space-y-8'}>
-          <div className="space-y-2.5 max-w-4xl">
-            <p className="text-[11px] sm:text-xs font-extrabold tracking-widest uppercase text-[#16A34A]">
-              MỘT CHẠM · NHIỀU CÂU CHUYỆN
-            </p>
-            <h2 className="font-display text-3xl sm:text-5xl font-bold text-[#14532D] tracking-tight leading-tight">
-              Mở một ô cửa, gặp một câu chuyện.
-            </h2>
-            <p className="text-sm sm:text-lg text-[#15803D] leading-relaxed">
-              Khám phá sản phẩm, vùng nguyên liệu, con người, truy xuất và những giá trị xanh trong một hệ sinh thái số duy nhất.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {STORY_DOORS.map((door) => (
-              <button
-                key={door.badge}
-                type="button"
-                onClick={() => scrollTo(door.target)}
-                className="group text-left bg-white/95 hover:bg-white rounded-2xl p-5 border border-emerald-300/80 hover:border-[#16A34A] transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between gap-4 cursor-pointer"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
-                    <Icon name={door.icon} className="w-5 h-5" />
-                  </span>
-                  <span className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#16A34A]">
-                    {door.badge}
-                  </span>
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-[#14532D] flex items-center justify-between gap-2">
-                    <span>{door.title}</span>
-                    <Icon name="ArrowUpRight" className="w-4 h-4 text-[#16A34A]" />
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[#1E2E20]/80 mt-1 leading-relaxed">{door.subtitle}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-
         {/* SECTION 4: GIAN HÀNG SẢN PHẨM */}
         <section id="gian-hang" className={(mobileTab === 'home' || mobileTab === 'products' ? 'block ' : 'hidden ') + 'md:block space-y-6 scroll-mt-32'}>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -6585,6 +6543,47 @@ function App() {
                   )}
                 </div>
               </article>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 3: MỘT CHẠM · NHIỀU CÂU CHUYỆN */}
+        <section className={(mobileTab === 'home' ? 'block ' : 'hidden ') + 'md:block rounded-3xl bg-[#F0FDF4] border border-emerald-300/80 p-6 sm:p-10 space-y-8'}>
+          <div className="space-y-2.5 max-w-4xl">
+            <p className="text-[11px] sm:text-xs font-extrabold tracking-widest uppercase text-[#16A34A]">
+              MỘT CHẠM · NHIỀU CÂU CHUYỆN
+            </p>
+            <h2 className="font-display text-3xl sm:text-5xl font-bold text-[#14532D] tracking-tight leading-tight">
+              Mở một ô cửa, gặp một câu chuyện.
+            </h2>
+            <p className="text-sm sm:text-lg text-[#15803D] leading-relaxed">
+              Khám phá sản phẩm, vùng nguyên liệu, con người, truy xuất và những giá trị xanh trong một hệ sinh thái số duy nhất.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {STORY_DOORS.map((door) => (
+              <button
+                key={door.badge}
+                type="button"
+                onClick={() => scrollTo(door.target)}
+                className="group text-left bg-white/95 hover:bg-white rounded-2xl p-5 border border-emerald-300/80 hover:border-[#16A34A] transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between gap-4 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
+                    <Icon name={door.icon} className="w-5 h-5" />
+                  </span>
+                  <span className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#16A34A]">
+                    {door.badge}
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-[#14532D] flex items-center justify-between gap-2">
+                    <span>{door.title}</span>
+                    <Icon name="ArrowUpRight" className="w-4 h-4 text-[#16A34A]" />
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#1E2E20]/80 mt-1 leading-relaxed">{door.subtitle}</p>
+                </div>
+              </button>
             ))}
           </div>
         </section>
@@ -7783,9 +7782,9 @@ function App() {
           </div>
         </section>
 
-        {/* SECTION 13: PITCH DECK & BRAND HUB */}
+        {/* SECTION 13: PITCH DECK */}
         <section id="pitch-brand-hub" className="hidden md:block scroll-mt-32">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6">
             <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#2B5938]/20 space-y-5">
               <div className="space-y-1.5">
                 <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
@@ -7806,62 +7805,6 @@ function App() {
                 <div><p className="font-mono text-lg font-bold text-[#2B5938]">100%</p><p className="text-xs text-[#526355]">Hạt quê Tràng Xá</p></div>
                 <div><p className="font-mono text-lg font-bold text-[#D97706]">~50%</p><p className="text-xs text-[#526355]">Biên gộp chế biến</p></div>
                 <div><p className="font-mono text-lg font-bold text-[#1E3A24]">3 KHÔNG</p><p className="text-xs text-[#526355]">Sạch &amp; nguyên bản</p></div>
-              </div>
-            </div>
-
-            <div id="brand-hub-card" className="bg-white rounded-3xl p-6 sm:p-7 border border-[#2B5938]/20 space-y-5 scroll-mt-24">
-              <div className="flex items-start gap-4">
-                {brandLogo && (
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white p-[4px] sm:p-[5px] border-2 border-[#D97706]/65 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
-                    <img src={brandLogo} alt="Logo chính thức Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
-                  </div>
-                )}
-                <div className="space-y-1.5 min-w-0">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2B5938]">
-                    <Icon name="Palette" className="w-4 h-4" />
-                    <span>Brand Hub · Bộ nhận diện thương hiệu</span>
-                  </p>
-                  <h2 className="font-display text-2xl font-bold text-[#1E3A24]">Ngôn ngữ hình ảnh &amp; giá trị cốt lõi</h2>
-                </div>
-              </div>
-              <p className="text-sm text-[#526355] leading-relaxed">
-                Tông xanh lá rừng Tràng Xá (<strong>#2B5938</strong>), nền kem hạt lành (<strong>#F5F7F0</strong>) và sắc vàng giá trị nông sản (<strong>#D97706</strong>). Chữ hiển thị kết hợp Playfair Display truyền thống và Plus Jakarta Sans hiện đại.
-              </p>
-              <div className="space-y-2.5">
-                <p className="text-xs font-semibold text-[#1E3A24]">Bảng màu thương hiệu (nhấn để sao chép mã màu):</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {BRAND_SWATCHES.map((swatch) => (
-                    <button
-                      key={swatch.hex}
-                      type="button"
-                      onClick={async () => {
-                        await copyTextSafe(swatch.hex);
-                        setCopiedHex(swatch.hex);
-                        showToast('Đã sao chép mã màu ' + swatch.hex);
-                        setTimeout(() => setCopiedHex((c) => (c === swatch.hex ? '' : c)), 1500);
-                      }}
-                      className="flex items-center gap-3 p-2.5 rounded-xl border border-[#2B5938]/15 bg-[#FFFDF7] hover:border-[#2B5938]/40 text-left cursor-pointer"
-                    >
-                      <span className="w-9 h-9 rounded-lg shrink-0 border border-black/10" style={{ backgroundColor: swatch.hex }} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="text-xs font-bold text-[#1E3A24] truncate">{swatch.name}</p>
-                          <Icon name={copiedHex === swatch.hex ? 'Check' : 'Copy'} className="w-3.5 h-3.5 text-[#526355]" />
-                        </div>
-                        <p className="font-mono text-[11px] text-[#526355]">{swatch.hex}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="pt-4 border-t border-[#2B5938]/15 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-[#2B5938] font-semibold">
-                  <Icon name="Sprout" className="w-4 h-4" />
-                  <span>TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG</span>
-                </div>
-                <button type="button" onClick={() => scrollTo('gian-hang')} className="text-xs font-semibold text-[#2B5938] hover:underline cursor-pointer">
-                  Xem gian hàng →
-                </button>
               </div>
             </div>
           </div>
