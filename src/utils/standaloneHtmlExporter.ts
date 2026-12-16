@@ -5755,81 +5755,6 @@ function App() {
       <div className="relative z-10 pb-24 md:pb-0">
       {/* KHỐI STICKY: MOBILE COMPACT BAR (< 768px) + DESKTOP HEADER (>= 768px) */}
       <div className="sticky top-0 z-40">
-        {/* MOBILE 2-ROW COMPACT STICKY HEADER (< 768px) */}
-        <header className="md:hidden bg-white/95 backdrop-blur-md border-b border-emerald-100 px-3 py-2.5 space-y-2 shadow-2xs">
-          {/* Row 1: Logo + Brand Title on left; Tra cứu đơn + conditional Admin badge on right */}
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => switchMobileTab('home')}
-              className="flex items-center gap-2 text-left min-w-0 cursor-pointer"
-            >
-              <span className="w-9 h-9 rounded-full overflow-hidden bg-white p-[2px] flex items-center justify-center border border-amber-400/90 shadow-xs shrink-0">
-                {brandLogo ? <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá" className="w-full h-full object-contain block" /> : 'HL'}
-              </span>
-              <span className="min-w-0">
-                <span className="block font-display text-[14.5px] font-extrabold tracking-tight text-[#14532D] leading-tight truncate">
-                  Hạt Lành Tràng Xá
-                </span>
-                <span className="block text-[10.5px] font-medium text-[#16A34A] leading-tight truncate mt-0.5">
-                  Gieo Giá Trị Vàng • Thái Nguyên
-                </span>
-              </span>
-            </button>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => switchMobileTab('account')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-bold bg-[#F0FDF4] active:bg-[#DCFCE7] text-[#14532D] border border-emerald-200 cursor-pointer whitespace-nowrap shrink-0 min-h-[34px]"
-                title="Tra cứu đơn hàng online"
-              >
-                <Icon name="Search" className="w-3.5 h-3.5 text-[#16A34A]" />
-                <span>Tra cứu đơn</span>
-              </button>
-
-              {(isAdmin || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('edit') === '1')) && (
-                <button
-                  type="button"
-                  onClick={() => (isAdmin ? setOrdersModalOpen(true) : setLoginOpen(true))}
-                  className="inline-flex items-center px-2.5 py-1.5 rounded-full text-[11px] font-extrabold bg-[#15803D] text-white cursor-pointer whitespace-nowrap shrink-0 min-h-[34px] shadow-2xs"
-                >
-                  Admin
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Row 2: Rounded Quick Search Bar */}
-          <div className="relative">
-            <Icon name="Search" className="w-4 h-4 text-[#526355] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={mobileSearchQuery}
-              onChange={(e) => {
-                const v = e.target.value;
-                setMobileSearchQuery(v);
-                if (v.trim().length > 0 && mobileTab !== 'products') {
-                  setMobileTab('products');
-                }
-              }}
-              placeholder="Tìm Muối vừng, Kẹo lạc, Bột ngũ cốc, Sữa hạt..."
-              aria-label="Tìm kiếm nhanh sản phẩm"
-              className="w-full h-9 pl-9 pr-8 rounded-full bg-[#F4F8F4] border border-emerald-200/80 text-[13px] text-[#14532D] placeholder:text-[#6B7C6E] focus:outline-none focus:bg-white focus:border-[#16A34A] focus:ring-2 focus:ring-[#16A34A]/20 transition-colors"
-            />
-            {mobileSearchQuery.trim().length > 0 && (
-              <button
-                type="button"
-                onClick={() => setMobileSearchQuery('')}
-                aria-label="Xóa từ khóa tìm kiếm"
-                className="w-6 h-6 rounded-full bg-emerald-100 text-[#14532D] text-xs font-bold flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </header>
-
         {/* DESKTOP ADMIN BAR & HEADER (>= 768px) — PRESERVED */}
         <div className="hidden md:block">
         {isAdmin && (
@@ -5983,7 +5908,7 @@ function App() {
         </div>
       </div>
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-14 space-y-6 sm:space-y-10">
+      <main className={'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 ' + (mobileTab === 'home' ? 'pt-0' : 'pt-3') + ' md:pt-4 pb-14 space-y-5 sm:space-y-10'}>
         {/* THANH CHUYỂN NHANH TRONG TAB 3: KHÁM PHÁ (CHỈ HIỆN TRÊN MOBILE) */}
         <div className={(mobileTab === 'explore' ? 'block ' : 'hidden ') + 'md:hidden'}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
@@ -6145,30 +6070,30 @@ function App() {
             setParallax({ x: nx, y: ny });
           }}
           onMouseLeave={() => setParallax({ x: 0, y: 0 })}
-          className={(mobileTab === 'home' ? 'flex ' : 'hidden ') + 'md:flex relative overflow-hidden rounded-[22px] sm:rounded-[32px] border-2 border-[#22C55E]/40 shadow-2xl min-h-[310px] sm:min-h-[380px] flex-col justify-between p-4 sm:p-10 select-none'}
-          style={{ background: 'linear-gradient(180deg, #DCFCE7 0%, #BBF7D0 32%, #86EFAC 62%, #4ADE80 100%)' }}
+          className={(mobileTab === 'home' ? 'flex ' : 'hidden ') + 'md:flex relative overflow-hidden -mx-3 sm:mx-0 rounded-b-[24px] sm:rounded-[28px] border-b-2 sm:border-2 border-[#16A34A]/60 shadow-lg sm:shadow-xl flex-col justify-between gap-2 sm:gap-3.5 px-3 pt-2.5 pb-3 sm:p-6 md:p-7 select-none'}
+          style={{ background: 'linear-gradient(180deg, #86EFAC 0%, #4ADE80 34%, #22C55E 68%, #15803D 100%)' }}
         >
           {/* NỀN ĐỒI NÚI ĐA TẦNG 6D */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <div
               style={{ transform: 'translate3d(' + (parallax.x * -6) + 'px,' + (parallax.y * -4) + 'px,0)' }}
-              className="absolute -top-20 right-10 w-80 h-80 rounded-full bg-lime-200/75 blur-2xl transition-transform duration-200"
+              className="absolute -top-16 right-8 w-64 h-64 rounded-full bg-emerald-200/45 blur-2xl transition-transform duration-200"
             />
             <svg
               viewBox="0 0 1440 520"
               preserveAspectRatio="none"
               style={{ transform: 'translate3d(' + (parallax.x * -10) + 'px,' + (parallax.y * -6) + 'px,0)' }}
-              className="absolute inset-x-0 bottom-14 w-full h-[72%] transition-transform duration-200"
+              className="absolute inset-x-0 bottom-10 w-full h-[76%] transition-transform duration-200"
             >
-              <path d="M0,250 Q210,110 430,220 T880,185 T1220,145 L1440,210 L1440,520 L0,520 Z" fill="#34D399" opacity="0.55" />
+              <path d="M0,250 Q210,110 430,220 T880,185 T1220,145 L1440,210 L1440,520 L0,520 Z" fill="#16A34A" opacity="0.45" />
             </svg>
             <svg
               viewBox="0 0 1440 520"
               preserveAspectRatio="none"
               style={{ transform: 'translate3d(' + (parallax.x * -16) + 'px,' + (parallax.y * -10) + 'px,0)' }}
-              className="absolute inset-x-0 bottom-6 w-full h-[62%] transition-transform duration-200"
+              className="absolute inset-x-0 bottom-4 w-full h-[64%] transition-transform duration-200"
             >
-              <path d="M0,290 Q280,165 560,275 T1120,210 Q1290,180 1440,250 L1440,520 L0,520 Z" fill="#22C55E" opacity="0.72" />
+              <path d="M0,290 Q280,165 560,275 T1120,210 Q1290,180 1440,250 L1440,520 L0,520 Z" fill="#15803D" opacity="0.65" />
             </svg>
             <svg
               viewBox="0 0 1440 520"
@@ -6178,23 +6103,23 @@ function App() {
             >
               <defs>
                 <linearGradient id="hill6DGradStandalone" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#16A34A" />
-                  <stop offset="55%" stopColor="#15803D" />
-                  <stop offset="100%" stopColor="#166534" />
+                  <stop offset="0%" stopColor="#15803D" />
+                  <stop offset="55%" stopColor="#166534" />
+                  <stop offset="100%" stopColor="#14532D" />
                 </linearGradient>
               </defs>
               <path d="M0,260 C240,180 420,310 720,220 C1010,135 1230,255 1440,195 L1440,520 L0,520 Z" fill="url(#hill6DGradStandalone)" />
-              <path d="M0,315 C260,245 470,355 760,275 C1030,200 1250,295 1440,255" fill="none" stroke="#86EFAC" strokeWidth="3" opacity="0.65" />
-              <path d="M0,375 C310,320 520,415 840,340 C1100,280 1280,350 1440,325" fill="none" stroke="#BEF264" strokeWidth="2.5" opacity="0.5" />
+              <path d="M0,315 C260,245 470,355 760,275 C1030,200 1250,295 1440,255" fill="none" stroke="#86EFAC" strokeWidth="3" opacity="0.6" />
+              <path d="M0,375 C310,320 520,415 840,340 C1100,280 1280,350 1440,325" fill="none" stroke="#BEF264" strokeWidth="2.5" opacity="0.45" />
             </svg>
-            <div className="absolute -bottom-8 -left-8 w-44 h-44 rounded-full bg-[#4ADE80]/45 blur-xl" />
-            <div className="absolute -bottom-10 right-6 w-52 h-52 rounded-full bg-[#A3E635]/40 blur-xl" />
+            <div className="absolute -bottom-8 -left-8 w-40 h-40 rounded-full bg-[#22C55E]/40 blur-xl" />
+            <div className="absolute -bottom-10 right-6 w-44 h-44 rounded-full bg-[#4ADE80]/35 blur-xl" />
           </div>
 
-          <div className="relative z-10 my-3 sm:my-8 text-center space-y-3 sm:space-y-4 w-full">
-            <div className="inline-flex items-center justify-center px-4 sm:px-8 py-3 sm:py-3.5 rounded-[22px] sm:rounded-3xl bg-white/90 backdrop-blur-md border-2 border-[#22C55E] shadow-xl max-w-full">
-              <div className="inline-flex flex-wrap sm:flex-nowrap items-center justify-center gap-3 sm:gap-4">
-                <label className="group relative w-[64px] h-[64px] sm:w-[96px] sm:h-[96px] rounded-full overflow-hidden bg-white p-[4px] sm:p-[6px] border-2 border-[#F59E0B]/75 shadow-[0_6px_18px_rgba(22,101,52,0.22)] shrink-0 cursor-pointer flex items-center justify-center" title="Logo chính thức Hạt Lành Tràng Xá (bấm nếu muốn đổi ảnh)">
+          <div className="relative z-10 text-center space-y-2 sm:space-y-2.5 w-full">
+            <div className="w-full sm:w-auto inline-flex items-center justify-center px-3 sm:px-6 py-2 sm:py-3 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-[#DCFCE7]/95 via-[#EBFDF2]/95 to-[#BBF7D0]/95 backdrop-blur-md border-[1.5px] border-[#16A34A]/75 shadow-lg max-w-full">
+              <div className="flex items-center justify-center gap-2.5 sm:gap-4 max-w-full">
+                <label className="group relative w-[48px] h-[48px] sm:w-[74px] sm:h-[74px] rounded-full overflow-hidden bg-white p-[3px] sm:p-[5px] border-2 border-[#F59E0B]/80 shadow-[0_4px_14px_rgba(20,83,45,0.22)] shrink-0 cursor-pointer flex items-center justify-center" title="Logo chính thức Hạt Lành Tràng Xá (bấm nếu muốn đổi ảnh)">
                   {brandLogo ? (
                     <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
                   ) : (
@@ -6213,60 +6138,62 @@ function App() {
                     }}
                   />
                 </label>
-                <div className="flex flex-col items-center sm:items-start text-center sm:text-left min-w-0">
-                  <h1 className="font-display text-[clamp(22px,5.8vw,34px)] sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight text-[#15803D] leading-tight sm:leading-none">
+                <div className="flex flex-col items-start text-left min-w-0">
+                  <h1 className="font-display text-[21px] sm:text-4xl md:text-5xl font-black tracking-tight text-[#14532D] leading-tight sm:leading-none sm:whitespace-nowrap" style={{ textShadow: '0 2px 0 rgba(22, 163, 74, 0.2)' }}>
                     Hạt Lành Tràng Xá
                   </h1>
-                  <p className="mt-1 sm:mt-2 text-[11.5px] sm:text-sm md:text-base font-bold tracking-wide text-[#0A5C4B] leading-snug text-balance">
-                    Trường THCS Tràng Xá - Phân hiệu Đông Bo{' '}
+                  <p className="mt-0.5 sm:mt-1 text-[10.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
+                    Trường THCS Tràng Xá – Phân hiệu Đông Bo{' '}
                     <span className="text-[#D97706] mx-0.5">•</span>{' '}
                     <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
                   </p>
                 </div>
               </div>
             </div>
-            <div>
-              <p className="inline-block text-xs sm:text-base font-extrabold tracking-wide sm:tracking-widest uppercase text-[#14532D] bg-[#DCFCE7]/90 px-4 py-1.5 rounded-full border border-[#4ADE80]">
+            <div className="w-full flex justify-center">
+              <p className="inline-block text-[10px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
                 TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {phoneDisplay}
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-2.5 pt-2">
-            <div className="contents sm:flex sm:flex-wrap gap-2.5">
-              <button type="button" onClick={() => scrollTo('gian-hang')} className="inline-flex items-center justify-center gap-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white font-extrabold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-lg border border-lime-300 cursor-pointer">
-                <span>Khám phá &amp; Đặt hàng</span>
-                <Icon name="ArrowRight" className="w-4 h-4" />
-              </button>
-              <button type="button" onClick={() => scrollTo('su-tich-hat')} className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-[#ECFDF5] text-[#14532D] font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-md border border-emerald-500/40 cursor-pointer">
-                <Icon name="Sprout" className="w-4 h-4 text-[#16A34A]" />
-                <span>Sự tích các loại hạt</span>
-              </button>
-              <button type="button" onClick={() => scrollTo('truy-xuat')} className="inline-flex items-center justify-center gap-1.5 bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#14532D] font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-md border border-emerald-500/40 cursor-pointer">
-                <Icon name="QrCode" className="w-4 h-4 text-[#15803D]" />
-                <span>Passport QR</span>
+          <div className="relative z-10 w-full space-y-2 pt-0.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-1.5 sm:gap-2.5">
+              <div className="contents sm:flex sm:flex-wrap gap-2">
+                <button type="button" onClick={() => scrollTo('gian-hang')} className="inline-flex items-center justify-center gap-1.5 bg-[#15803D] hover:bg-[#166534] text-white font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-[#86EFAC]/80 whitespace-nowrap cursor-pointer">
+                  <span>Khám phá &amp; Đặt hàng</span>
+                  <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" onClick={() => scrollTo('su-tich-hat')} className="inline-flex items-center justify-center gap-1.5 bg-white/95 hover:bg-[#ECFDF5] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 whitespace-nowrap cursor-pointer">
+                  <Icon name="Sprout" className="w-3.5 h-3.5 text-[#16A34A]" />
+                  <span>Sự tích các loại hạt</span>
+                </button>
+                <button type="button" onClick={() => scrollTo('truy-xuat')} className="inline-flex items-center justify-center gap-1.5 bg-[#DCFCE7]/95 hover:bg-[#BBF7D0] text-[#14532D] font-bold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-sm border border-[#22C55E]/50 whitespace-nowrap cursor-pointer">
+                  <Icon name="QrCode" className="w-3.5 h-3.5 text-[#15803D]" />
+                  <span>Passport QR</span>
+                </button>
+              </div>
+              <a href={'tel:' + phoneDisplay} className="inline-flex items-center justify-center gap-1.5 bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] font-extrabold text-[11.5px] sm:text-xs px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl shadow-md whitespace-nowrap">
+                <Icon name="Phone" className="w-3.5 h-3.5" />
+                <span>SĐT: {phoneDisplay}</span>
+              </a>
+            </div>
+
+            <div className="w-full flex justify-center sm:justify-start">
+              <button
+                type="button"
+                onClick={() => {
+                  setOrderLookupOpen(true);
+                  setLookupSearched(true);
+                  fetchOrders(false);
+                }}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs sm:text-[13px] px-4 py-2 sm:py-2.5 rounded-xl shadow-md border border-amber-200 transition-colors cursor-pointer"
+              >
+                <Icon name="Package" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Theo dõi đơn hàng</span>
+                <Icon name="ArrowRight" className="w-3.5 h-3.5" />
               </button>
             </div>
-            <a href={'tel:' + phoneDisplay} className="inline-flex items-center justify-center gap-1.5 bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] font-extrabold text-xs sm:text-sm px-4 py-3 rounded-2xl shadow-md">
-              <Icon name="Phone" className="w-4 h-4" />
-              <span>SĐT: {phoneDisplay}</span>
-            </a>
-          </div>
-
-          <div className="relative z-10 w-full flex justify-center sm:justify-start pt-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setOrderLookupOpen(true);
-                setLookupSearched(true);
-                fetchOrders(false);
-              }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-lg border border-amber-200 transition-colors cursor-pointer"
-            >
-              <Icon name="Package" className="w-4 h-4" />
-              <span>Theo dõi đơn hàng</span>
-              <Icon name="ArrowRight" className="w-4 h-4" />
-            </button>
           </div>
         </section>
 
@@ -7567,7 +7494,7 @@ function App() {
               </div>
             </div>
 
-            <div className="lg:col-span-5 rounded-2xl border border-[#2B5938]/15 bg-[#FFFDF7] p-5 sm:p-6 flex flex-col justify-between gap-5">
+            <div className="hidden lg:flex lg:col-span-5 rounded-2xl border border-[#2B5938]/15 bg-[#FFFDF7] p-5 sm:p-6 flex-col justify-between gap-5">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-mono text-xs font-semibold text-[#D97706]">{activeZone.code}</p>
@@ -7641,45 +7568,94 @@ function App() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {rawMaterialZones.map((z, idx) => (
-              <div
-                key={z.id}
-                onClick={() => { setSelectedZoneId(z.id); setMapMode('live'); setConfirmDeleteZoneId(''); }}
-                className={'p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between gap-3 ' + (z.id === activeZone.id ? 'bg-[#F0FDF4] border-[#16A34A] shadow-md' : 'bg-[#F8FAF4] border-[#2B5938]/15 hover:border-[#2B5938]/40')}
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="font-bold text-[#D97706]">{String(idx + 1).padStart(2, '0')}</span>
-                    <div className="flex items-center gap-1.5">
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); openEditZoneModal(z); }}
-                          title="Sửa vùng nguyên liệu"
-                          className="p-1 rounded-md text-[#15803D] hover:bg-emerald-100 cursor-pointer"
-                        >
-                          <Icon name="Pencil" className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <Icon name="MapPin" className="w-3.5 h-3.5 text-[#16A34A]" />
-                    </div>
-                  </div>
-                  <h3 className="font-bold text-sm text-[#1E3A24] mt-1">{z.title}</h3>
-                  <p className="text-[11.5px] font-medium text-[#15803D] mt-0.5">{z.address}</p>
-                  <p className="text-xs text-[#526355] mt-1.5 leading-relaxed">{z.summary}</p>
-                </div>
-                <a
-                  href={buildZoneDirectionsUrlStandalone(z)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-[#15803D] hover:text-white text-[#15803D] text-xs font-bold w-fit"
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-[#1E3A24]">
+                Các vùng nguyên liệu
+              </h3>
+              <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+                Vuốt sang ngang ({rawMaterialZones.length}) →
+              </span>
+            </div>
+
+            <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-2">
+              {rawMaterialZones.map((z, idx) => (
+                <div
+                  key={z.id}
+                  onClick={() => { setSelectedZoneId(z.id); setMapMode('live'); setConfirmDeleteZoneId(''); }}
+                  className={'snap-center shrink-0 w-[285px] sm:w-[310px] lg:w-[320px] p-4 sm:p-5 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between gap-3.5 ' + (z.id === activeZone.id ? 'bg-[#F0FDF4] border-[#16A34A] shadow-md' : 'bg-[#FFFDF7] border-[#2B5938]/15 hover:border-[#2B5938]/40')}
                 >
-                  <span>Mở vị trí (Google Maps) ↗</span>
-                </a>
-              </div>
-            ))}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                      <span className="font-bold text-[#D97706] truncate">{z.code || ('VÙNG ' + String(idx + 1).padStart(2, '0'))}</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {isAdmin && (
+                          <React.Fragment>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); openEditZoneModal(z); }}
+                              title="Sửa vùng nguyên liệu"
+                              className="p-1 rounded-md text-[#15803D] hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <Icon name="Pencil" className="w-3.5 h-3.5" />
+                            </button>
+                            {confirmDeleteZoneId === z.id ? (
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); handleConfirmDeleteZoneStandalone(z.id); }}
+                                className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                Xóa?
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setConfirmDeleteZoneId(z.id); }}
+                                title="Xóa vùng nguyên liệu"
+                                className="p-1 rounded-md text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              >
+                                <Icon name="Trash2" className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </React.Fragment>
+                        )}
+                        <Icon name="MapPin" className="w-3.5 h-3.5 text-[#16A34A]" />
+                      </div>
+                    </div>
+                    <h3 className="font-display text-lg font-bold text-[#1E3A24] leading-snug">{z.title}</h3>
+                    <p className="text-[11.5px] font-semibold text-[#15803D] flex items-start gap-1">
+                      <Icon name="MapPin" className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                      <span className="line-clamp-2">{z.address}</span>
+                    </p>
+                    <p className="text-xs text-[#526355] leading-relaxed line-clamp-3">{z.summary}</p>
+                    <dl className="lg:hidden pt-2.5 border-t border-[#2B5938]/12 space-y-1.5 text-[11px]">
+                      <div className="flex justify-between gap-2"><dt className="text-[#526355] shrink-0">Địa hình</dt><dd className="font-semibold text-[#1E3A24] text-right truncate">{z.altitude}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[#526355] shrink-0">Mùa vụ</dt><dd className="font-semibold text-[#1E3A24] text-right truncate">{z.harvest}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[#526355] shrink-0">Sản phẩm</dt><dd className="font-semibold text-[#2B5938] text-right truncate">{z.products}</dd></div>
+                    </dl>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <a
+                      href={buildZoneDirectionsUrlStandalone(z)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-[#15803D] hover:text-white text-[#15803D] text-xs font-bold whitespace-nowrap"
+                    >
+                      <span>Google Maps ↗</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); scrollTo('gian-hang'); }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2B5938] hover:bg-[#1E462A] text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+                    >
+                      <span>Sản phẩm</span>
+                      <Icon name="ArrowRight" className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 

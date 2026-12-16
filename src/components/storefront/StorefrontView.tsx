@@ -318,7 +318,7 @@ export function StorefrontView({
 
   return (
     <main id="dau-trang" className="relative bg-transparent min-h-[calc(100vh-4rem)] text-[#14532D] w-full max-w-full overflow-x-clip pb-24 md:pb-0">
-      <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3.5 sm:pt-5 pb-12 sm:pb-14 space-y-6 sm:space-y-10">
+      <div className={`relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 ${mobileTab === 'home' ? 'pt-0' : 'pt-3'} md:pt-5 pb-12 sm:pb-14 space-y-5 sm:space-y-10`}>
         {/* THANH CHUYỂN NHANH TRONG TAB 3: KHÁM PHÁ (CHỈ HIỆN TRÊN MOBILE) */}
         <div className={`${mobileTab === 'explore' ? 'block' : 'hidden'} md:hidden`}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">

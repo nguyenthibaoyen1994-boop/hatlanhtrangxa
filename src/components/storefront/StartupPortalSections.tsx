@@ -715,7 +715,7 @@ export function HatMapSection({ onSelectNav, isAdmin = false, showToast }: Porta
             </p>
           </div>
 
-          <div className="lg:col-span-5 rounded-2xl border border-[#2B5938]/15 bg-[#FFFDF7] p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="hidden lg:flex lg:col-span-5 rounded-2xl border border-[#2B5938]/15 bg-[#FFFDF7] p-5 sm:p-6 flex-col justify-between gap-5">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-mono text-xs font-semibold text-[#D97706]">{activeZone.code}</p>
@@ -809,66 +809,139 @@ export function HatMapSection({ onSelectNav, isAdmin = false, showToast }: Porta
           </div>
         </div>
 
-        {/* Clickable Zone Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {rawMaterialZones.map((zone, idx) => {
-            const selected = zone.id === activeZone.id;
-            return (
-              <div
-                key={zone.id}
-                data-hl-no-expand="true"
-                onClick={() => {
-                  setSelectedZoneId(zone.id);
-                  setMapMode('live');
-                  setConfirmDeleteId(null);
-                }}
-                className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                  selected
-                    ? 'bg-[#F0FDF4] border-[#16A34A] shadow-[0_8px_24px_rgba(22,163,74,0.16)]'
-                    : 'bg-[#F8FAF4] border-[#2B5938]/12 hover:border-[#2B5938]/35'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs font-mono mb-1.5">
-                    <span className="font-semibold text-[#D97706]">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditZoneModal(zone);
-                          }}
-                          title="Sửa vùng nguyên liệu"
-                          className="p-1 rounded-md text-[#15803D] hover:bg-emerald-100 cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <MapPin className="w-3.5 h-3.5 text-[#16A34A]" />
-                    </div>
-                  </div>
-                  <p className="font-bold text-sm text-[#1E3A24]">{zone.title}</p>
-                  <p className="text-[11.5px] font-medium text-[#15803D] mt-0.5">{zone.address}</p>
-                  <p className="text-xs text-[#526355] mt-1.5 leading-relaxed">{zone.summary}</p>
-                </div>
+        {/* Clickable Zone Cards - Thanh trượt ngang các vùng */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm sm:text-base font-bold text-[#1E3A24]">
+              Các vùng nguyên liệu
+            </h3>
+            <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
+              Vuốt sang ngang ({rawMaterialZones.length}) →
+            </span>
+          </div>
 
-                <a
-                  href={buildDirectionsUrl(zone)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-[#15803D] hover:text-white hover:border-[#15803D] text-[#15803D] text-xs font-bold transition-colors w-fit"
+          <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-2">
+            {rawMaterialZones.map((zone, idx) => {
+              const selected = zone.id === activeZone.id;
+              return (
+                <div
+                  key={zone.id}
+                  data-hl-no-expand="true"
+                  onClick={() => {
+                    setSelectedZoneId(zone.id);
+                    setMapMode('live');
+                    setConfirmDeleteId(null);
+                  }}
+                  className={`snap-center shrink-0 w-[285px] sm:w-[310px] lg:w-[320px] p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3.5 ${
+                    selected
+                      ? 'bg-[#F0FDF4] border-[#16A34A] shadow-[0_8px_24px_rgba(22,163,74,0.16)]'
+                      : 'bg-[#FFFDF7] border-[#2B5938]/15 hover:border-[#2B5938]/35'
+                  }`}
                 >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>Mở vị trí (Google Maps)</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-            );
-          })}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                      <span className="font-semibold text-[#D97706] truncate">
+                        {zone.code || `VÙNG ${String(idx + 1).padStart(2, '0')}`}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {isAdmin && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditZoneModal(zone);
+                              }}
+                              title="Sửa vùng nguyên liệu"
+                              className="p-1 rounded-md text-[#15803D] hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            {confirmDeleteId === zone.id ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleConfirmDeleteZone(zone.id);
+                                }}
+                                className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                Xóa?
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setConfirmDeleteId(zone.id);
+                                }}
+                                title="Xóa vùng nguyên liệu"
+                                className="p-1 rounded-md text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </>
+                        )}
+                        <MapPin className="w-3.5 h-3.5 text-[#16A34A]" />
+                      </div>
+                    </div>
+
+                    <p className="font-display text-lg font-bold text-[#1E3A24] leading-snug">
+                      {zone.title}
+                    </p>
+                    <p className="text-[11.5px] font-semibold text-[#15803D] flex items-start gap-1">
+                      <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                      <span className="line-clamp-2">{zone.address}</span>
+                    </p>
+                    <p className="text-xs text-[#526355] leading-relaxed line-clamp-3">
+                      {zone.summary}
+                    </p>
+
+                    <dl className="lg:hidden pt-2.5 border-t border-[#2B5938]/12 space-y-1.5 text-[11px]">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-[#526355] shrink-0">Địa hình</dt>
+                        <dd className="font-semibold text-[#1E3A24] text-right truncate">{zone.altitude}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-[#526355] shrink-0">Mùa vụ</dt>
+                        <dd className="font-semibold text-[#1E3A24] text-right truncate">{zone.harvest}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-[#526355] shrink-0">Sản phẩm</dt>
+                        <dd className="font-semibold text-[#2B5938] text-right truncate">{zone.products}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <a
+                      href={buildDirectionsUrl(zone)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-[#15803D] hover:text-white hover:border-[#15803D] text-[#15803D] text-xs font-bold transition-colors whitespace-nowrap"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>Google Maps</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectNav('products');
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2B5938] hover:bg-[#1E462A] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <span>Sản phẩm</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 
