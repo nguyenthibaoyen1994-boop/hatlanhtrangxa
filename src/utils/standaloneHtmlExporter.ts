@@ -6336,10 +6336,10 @@ function App() {
                   />
                 </label>
                 <div className="flex flex-col items-start text-left min-w-0">
-                  <h1 className="font-display text-[21px] sm:text-4xl md:text-5xl font-black tracking-tight text-[#14532D] leading-tight sm:leading-none sm:whitespace-nowrap" style={{ textShadow: '0 2px 0 rgba(22, 163, 74, 0.2)' }}>
+                  <h1 className="font-display text-[22px] sm:text-4xl md:text-5xl font-black tracking-tight text-[#14532D] leading-tight sm:leading-none sm:whitespace-nowrap" style={{ textShadow: '0 2px 0 rgba(22, 163, 74, 0.2)' }}>
                     Hạt Lành Tràng Xá
                   </h1>
-                  <p className="mt-0.5 sm:mt-1 text-[10.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
+                  <p className="mt-0.5 sm:mt-1 text-[11.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
                     Trường THCS Tràng Xá – Phân hiệu Đông Bo{' '}
                     <span className="text-[#D97706] mx-0.5">•</span>{' '}
                     <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
@@ -6348,7 +6348,7 @@ function App() {
               </div>
             </div>
             <div className="w-full flex justify-center">
-              <p className="inline-block text-[10px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
+              <p className="inline-block text-[11px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
                 TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {phoneDisplay}
               </p>
             </div>
@@ -6362,19 +6362,19 @@ function App() {
                 setLookupSearched(true);
                 fetchOrders(false);
               }}
-              className="w-auto inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-[10.5px] sm:text-xs px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-auto inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs px-3 sm:px-3.5 py-1.5 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Icon name="Package" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              <Icon name="Package" className="w-3.5 h-3.5" />
               <span>Tra cứu đơn hàng</span>
-              <Icon name="ArrowRight" className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              <Icon name="ArrowRight" className="w-3.5 h-3.5" />
             </button>
           </div>
         </section>
 
         {/* THANH CHUYỂN NHANH TRONG TAB 3: KHÁM PHÁ (CHỈ HIỆN TRÊN MOBILE) */}
         <div className={(mobileTab === 'explore' ? 'block ' : 'hidden ') + 'md:hidden'}>
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
               Khám phá tương tác · Chọn mục xem nhanh
             </p>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
@@ -6388,7 +6388,7 @@ function App() {
                   type="button"
                   onClick={() => { setMobileExploreSubTab(subId); setActiveTab(tabKey); }}
                   className={
-                    'snap-start shrink-0 px-3 py-2 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ' +
+                    'snap-start shrink-0 px-3.5 py-2 rounded-full text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap ' +
                     (mobileExploreSubTab === subId
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95')
@@ -6403,8 +6403,8 @@ function App() {
 
         {/* THANH CHUYỂN NHANH TRONG TAB 4: HÀNH TRÌNH (CHỈ HIỆN TRÊN MOBILE) */}
         <div className={(mobileTab === 'journey' ? 'block ' : 'hidden ') + 'md:hidden'}>
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
               Hành trình &amp; Minh chứng · Chọn mục xem nhanh
             </p>
             <div className="grid grid-cols-2 gap-1.5">
@@ -6419,7 +6419,7 @@ function App() {
                   type="button"
                   onClick={() => setMobileJourneySubTab(subId)}
                   className={
-                    'px-2.5 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ' +
+                    'px-2.5 py-2 rounded-xl text-[13px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ' +
                     (mobileJourneySubTab === subId
                       ? 'bg-[#16A34A] text-white shadow-xs'
                       : 'bg-[#F0FDF4] text-[#14532D] hover:bg-[#DCFCE7]')
@@ -6624,16 +6624,16 @@ function App() {
                               Hạt Lành Tràng Xá
                             </div>
                           )}
-                          <span className="absolute top-2 right-2 bg-amber-500 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow">
+                          <span className="absolute top-2 right-2 bg-amber-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow">
                             Đã bán {soldCount.toLocaleString('vi-VN')}
                           </span>
                         </div>
 
                         {/* Thông tin sản phẩm */}
-                        <div className="p-3">
+                        <div className="p-3.5">
                           <h3
                             onClick={() => setActiveProduct(p)}
-                            className="font-bold text-gray-800 text-sm line-clamp-2 min-h-[40px] cursor-pointer hover:text-emerald-700"
+                            className="font-bold text-gray-800 text-[15px] leading-snug line-clamp-2 min-h-[42px] cursor-pointer hover:text-emerald-700"
                           >
                             {p.name}
                           </h3>
@@ -6642,19 +6642,19 @@ function App() {
                           <button
                             type="button"
                             onClick={() => setActiveProduct(p)}
-                            className="flex items-center gap-1 mt-1 text-xs text-amber-500 cursor-pointer"
+                            className="flex items-center gap-1 mt-1.5 text-[13px] text-amber-500 cursor-pointer"
                             aria-label={'Đánh giá ' + revSum.averageRating.toFixed(1) + ' trên 5 sao'}
                           >
                             <span aria-hidden="true">★★★★★</span>
-                            <span className="text-gray-500 tabular-nums">({revSum.averageRating.toFixed(1)})</span>
+                            <span className="text-gray-500 text-xs tabular-nums">({revSum.averageRating.toFixed(1)})</span>
                           </button>
 
                           {/* Giá bán */}
                           <div className="mt-2 flex items-baseline justify-between gap-2">
-                            <span className="text-base font-extrabold text-emerald-700 font-mono tabular-nums">
+                            <span className="text-[17px] font-extrabold text-emerald-700 font-mono tabular-nums">
                               {Number(p.price || 0).toLocaleString('vi-VN')}đ
                             </span>
-                            <span className={'text-[11px] font-semibold ' + (isAvailable ? 'text-emerald-700' : 'text-amber-700')}>
+                            <span className={'text-xs font-semibold ' + (isAvailable ? 'text-emerald-700' : 'text-amber-700')}>
                               {isAvailable ? ('Còn ' + Math.max(0, Math.round(Number(p.stock) || 0))) : 'Tạm hết'}
                             </span>
                           </div>
@@ -7718,17 +7718,17 @@ function App() {
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
                           <span>QR Truy xuất nguồn gốc</span>
                         </div>
-                        <h4 className="text-base font-bold text-slate-900">{tp.name}</h4>
-                        <p className="text-xs text-slate-600">
+                        <h4 className="text-[15px] sm:text-base font-bold text-slate-900 leading-snug">{tp.name}</h4>
+                        <p className="text-xs sm:text-[13px] text-slate-600">
                           Mã SP: <strong className="text-slate-800">{tp.code}</strong> • Lô:{' '}
                           <strong className="text-slate-800">{tp.batchCode}</strong>
                         </p>
-                        <p className="text-xs text-slate-600">
+                        <p className="text-xs sm:text-[13px] text-slate-600">
                           Giá bán:{' '}
-                          <strong className="text-emerald-700">{tp.price.toLocaleString('vi-VN')}đ</strong>{' '}
+                          <strong className="text-emerald-700 text-sm">{tp.price.toLocaleString('vi-VN')}đ</strong>{' '}
                           • HSD: <strong className="text-slate-800">{tp.expiryDate}</strong>
                         </p>
-                        <p className="text-[11px] leading-snug text-slate-500">
+                        <p className="text-xs leading-relaxed text-slate-500">
                           Quét mã QR để xem đầy đủ nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất.
                         </p>
                         <div className="flex flex-wrap gap-2 pt-1.5">
@@ -8350,22 +8350,22 @@ function App() {
       </main>
 
       {/* SECTION 17: FOOTER 3 CỘT CHÍNH THỨC */}
-      <footer className={(mobileTab === 'account' ? 'block ' : 'hidden ') + 'md:block w-full bg-[#182B1E] text-[#F5F2EB] pt-14 pb-8 px-6 sm:px-10 font-sans'}>
+      <footer className={(mobileTab === 'account' ? 'block ' : 'hidden ') + 'md:block w-full bg-[#182B1E] text-[#F5F2EB] pt-10 sm:pt-14 pb-24 md:pb-8 px-5 sm:px-10 font-sans'}>
         <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 pb-10 sm:pb-12">
             <div className="md:col-span-5 space-y-3">
               <div className="flex items-center gap-3.5">
                 {brandLogo && (
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white p-[4px] border-2 border-[#D4A853]/85 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white p-[4px] border-2 border-[#D4A853]/85 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
                     <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
                   </div>
                 )}
                 <div>
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Hạt Lành Tràng Xá</h3>
-                  <p className="text-xs font-bold uppercase tracking-widest text-[#D4A853] mt-0.5">Gieo Giá Trị Vàng • Khởi nghiệp 2026</p>
+                  <h3 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight">Hạt Lành Tràng Xá</h3>
+                  <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest text-[#D4A853] mt-0.5">Gieo Giá Trị Vàng • Khởi nghiệp 2026</p>
                 </div>
               </div>
-              <p className="text-sm text-[#D1D8D3] leading-relaxed pt-1">
+              <p className="text-[13px] sm:text-sm text-[#D1D8D3] leading-relaxed pt-1">
                 Dự án khởi nghiệp của học sinh Trường THCS Tràng Xá – Phân hiệu Đông Bo. Nâng tầm giá trị nông sản bản địa (lạc đỏ Tràng Xá, vừng, đỗ xanh, đỗ đen, mắc ca) kết hợp công nghệ số và truy xuất nguồn gốc QR minh bạch.
               </p>
             </div>
@@ -8441,7 +8441,7 @@ function App() {
               </div>
             </div>
           </div>
-          <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9AA89F]">
+          <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 text-xs text-[#9AA89F] text-center sm:text-left">
             <p>© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
             <div className="visitor-counter" aria-live="polite">
               <span className="pulse-dot" aria-hidden="true" />
@@ -8535,7 +8535,7 @@ function App() {
                     <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
                   )}
                 </span>
-                <span className={'text-[10px] leading-none ' + (isAct ? 'font-extrabold text-[#14532D]' : 'font-semibold')}>
+                <span className={'text-[11px] leading-tight ' + (isAct ? 'font-extrabold text-[#14532D]' : 'font-semibold')}>
                   {label}
                 </span>
               </button>
@@ -9215,10 +9215,10 @@ function App() {
           >
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
-                <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
                   HẠT LÀNH TRÀNG XÁ • XÁC THỰC SẢN PHẨM
                 </span>
-                <h3 id="qr-trace-title" className="mt-1 text-lg font-bold text-emerald-950">
+                <h3 id="qr-trace-title" className="mt-1.5 text-[17px] sm:text-lg font-bold text-emerald-950 leading-snug">
                   {selectedTraceProduct.name}
                 </h3>
               </div>
@@ -9233,61 +9233,61 @@ function App() {
             </div>
 
             <div className="mt-4 space-y-3 text-sm text-slate-700">
-              <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-emerald-50/70 p-3 border border-emerald-100">
+              <div className="grid grid-cols-2 gap-3 rounded-xl bg-emerald-50/70 p-3.5 border border-emerald-100">
                 <div>
-                  <span className="block text-[11px] text-slate-500">Mã sản phẩm</span>
-                  <span className="font-bold text-slate-900">{selectedTraceProduct.code}</span>
+                  <span className="block text-xs text-slate-500">Mã sản phẩm</span>
+                  <span className="font-bold text-slate-900 text-sm">{selectedTraceProduct.code}</span>
                 </div>
                 <div>
-                  <span className="block text-[11px] text-slate-500">Lô sản xuất</span>
-                  <span className="font-bold text-slate-900">{selectedTraceProduct.batchCode}</span>
+                  <span className="block text-xs text-slate-500">Lô sản xuất</span>
+                  <span className="font-bold text-slate-900 text-sm">{selectedTraceProduct.batchCode}</span>
                 </div>
                 <div>
-                  <span className="block text-[11px] text-slate-500">Giá niêm yết</span>
-                  <span className="font-bold text-emerald-700">
+                  <span className="block text-xs text-slate-500">Giá niêm yết</span>
+                  <span className="font-bold text-emerald-700 text-sm">
                     {selectedTraceProduct.price.toLocaleString('vi-VN')}đ
                     {selectedTraceProduct.weight ? ' / ' + selectedTraceProduct.weight : ''}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[11px] text-slate-500">Hạn sử dụng</span>
-                  <span className="font-bold text-rose-700">
+                  <span className="block text-xs text-slate-500">Hạn sử dụng</span>
+                  <span className="font-bold text-rose-700 text-sm">
                     {selectedTraceProduct.expiryDate}{' '}
-                    <span className="font-normal text-slate-600">(NSX: {selectedTraceProduct.mfgDate})</span>
+                    <span className="font-normal text-xs text-slate-600">(NSX: {selectedTraceProduct.mfgDate})</span>
                   </span>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+              <div className="rounded-xl border border-slate-200 p-3.5 space-y-1">
                 <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
                   Địa chỉ sản xuất &amp; Nguồn gốc
                 </div>
-                <p className="font-semibold text-slate-900">{selectedTraceProduct.productionAddress}</p>
-                <p className="text-xs text-slate-600 leading-relaxed">{selectedTraceProduct.origin}</p>
+                <p className="font-semibold text-slate-900 text-[13.5px] sm:text-sm leading-snug">{selectedTraceProduct.productionAddress}</p>
+                <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed">{selectedTraceProduct.origin}</p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+              <div className="rounded-xl border border-slate-200 p-3.5 space-y-1">
                 <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
                   Thành phần đầy đủ
                 </div>
-                <p className="text-xs text-slate-700 leading-relaxed">{selectedTraceProduct.ingredients}</p>
+                <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">{selectedTraceProduct.ingredients}</p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+              <div className="rounded-xl border border-slate-200 p-3.5 space-y-1">
                 <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
                   Cách dùng &amp; Bảo quản
                 </div>
-                <p className="text-xs text-slate-700 leading-relaxed">
+                <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
                   <strong>Cách dùng:</strong> {selectedTraceProduct.usage}
                 </p>
                 {selectedTraceProduct.storage && (
-                  <p className="text-xs text-slate-600 leading-relaxed mt-1">
+                  <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-1">
                     <strong>Bảo quản:</strong> {selectedTraceProduct.storage}
                   </p>
                 )}
               </div>
 
-              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[13px] text-amber-950 leading-relaxed">
                 Cần hỗ trợ hoặc đối chiếu thông tin lô hàng, vui lòng liên hệ trực tiếp:{' '}
                 <strong>{selectedTraceProduct.hotline}</strong> (Dự án Hạt Lành Tràng Xá – Gieo Giá Trị Vàng).
               </div>
@@ -10443,7 +10443,12 @@ export async function exportStandaloneHtml({
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <style id="hltx-core-style">
     html, body { max-width: 100%; overflow-x: clip; scroll-behavior: smooth; }
-    @media (max-width: 640px) { input, select, textarea { font-size: 16px; } }
+    @media (max-width: 639px) {
+      body { font-size: 14px; line-height: 1.55; }
+      main section h2 { font-size: clamp(1.2rem, 5.2vw, 1.4rem) !important; line-height: 1.28 !important; }
+      main section h3 { line-height: 1.35; }
+      input, select, textarea { font-size: 16px; }
+    }
     .visitor-counter {
       display: inline-flex;
       align-items: center;

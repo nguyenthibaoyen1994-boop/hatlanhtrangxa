@@ -31,14 +31,14 @@ export function Footer({
   };
 
   return (
-    <footer className="relative z-20 w-full bg-[#182B1E] text-[#F5F2EB] pt-14 pb-8 px-6 sm:px-10 font-sans">
+    <footer className="relative z-20 w-full bg-[#182B1E] text-[#F5F2EB] pt-10 sm:pt-14 pb-24 md:pb-8 px-5 sm:px-10 font-sans">
       <div className="max-w-6xl mx-auto">
         {/* Phần 3 cột chính */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 pb-10 sm:pb-12">
           {/* Cột 1: Giới thiệu dự án (chiếm 5 phần) */}
           <div className="md:col-span-5 space-y-3">
             <div className="flex items-center gap-3.5">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white p-[4px] border-2 border-[#D4A853]/85 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white p-[4px] border-2 border-[#D4A853]/85 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
                 <img
                   src={logoSrc}
                   alt="Logo Hạt Lành Tràng Xá – Gieo Giá Trị Vàng"
@@ -46,15 +46,15 @@ export function Footer({
                 />
               </div>
               <div>
-                <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+                <h3 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight">
                   Hạt Lành Tràng Xá
                 </h3>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#D4A853] mt-0.5">
+                <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest text-[#D4A853] mt-0.5">
                   Gieo Giá Trị Vàng • Khởi nghiệp 2026
                 </p>
               </div>
             </div>
-            <p className="text-sm text-[#D1D8D3] leading-relaxed pt-1">
+            <p className="text-[13px] sm:text-sm text-[#D1D8D3] leading-relaxed pt-1">
               Dự án khởi nghiệp của học sinh Trường THCS Tràng Xá – Phân hiệu Đông Bo.
               Nâng tầm giá trị nông sản bản địa (lạc đỏ Tràng Xá, vừng, đỗ xanh, đỗ đen, mắc ca)
               kết hợp công nghệ số và truy xuất nguồn gốc QR minh bạch.
@@ -166,7 +166,7 @@ export function Footer({
         </div>
 
         {/* Đường kẻ phân cách & Dòng bản quyền dưới cùng */}
-        <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9AA89F]">
+        <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 text-xs text-[#9AA89F] text-center sm:text-left">
           <p>© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
           <VisitorCounter />
           <p className="tracking-wide text-[#B4C2B9]">

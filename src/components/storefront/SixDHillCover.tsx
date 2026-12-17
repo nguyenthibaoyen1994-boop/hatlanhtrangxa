@@ -286,14 +286,14 @@ export function SixDHillCover({
 
             <div className="flex flex-col items-start text-left min-w-0">
               <h1
-                className="font-display text-[21px] sm:text-4xl md:text-5xl font-black tracking-tight text-[#14532D] leading-tight sm:leading-none sm:whitespace-nowrap"
+                className="font-display text-[22px] sm:text-4xl md:text-5xl font-black tracking-tight text-[#14532D] leading-tight sm:leading-none sm:whitespace-nowrap"
                 style={{
                   textShadow: '0 2px 0 rgba(22, 163, 74, 0.2)',
                 }}
               >
                 Hạt Lành Tràng Xá
               </h1>
-              <p className="mt-0.5 sm:mt-1 text-[10.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
+              <p className="mt-0.5 sm:mt-1 text-[11.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
                 Trường THCS Tràng Xá – Phân hiệu Đông Bo{' '}
                 <span className="text-[#D97706] mx-0.5">•</span>{' '}
                 <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
@@ -303,7 +303,7 @@ export function SixDHillCover({
         </div>
 
         <div className="w-full flex justify-center">
-          <p className="inline-block text-[10px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
+          <p className="inline-block text-[11px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
             TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {CONTACT_PHONE}
           </p>
         </div>
@@ -315,11 +315,11 @@ export function SixDHillCover({
           <button
             type="button"
             onClick={onOpenOrderLookup}
-            className="w-auto inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-[10.5px] sm:text-xs px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-auto inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-[#14532D] font-extrabold text-xs px-3 sm:px-3.5 py-1.5 rounded-full shadow-sm border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Truck className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+            <Truck className="w-3.5 h-3.5 shrink-0" />
             <span>Tra cứu đơn hàng</span>
-            <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
           </button>
         </div>
       )}

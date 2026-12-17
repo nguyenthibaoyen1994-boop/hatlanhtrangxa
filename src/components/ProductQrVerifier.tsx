@@ -69,19 +69,19 @@ export const ProductQrBadgeCard: React.FC<{
           <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
             <span>QR Truy xuất nguồn gốc</span>
           </div>
-          <h4 className="text-base font-bold text-slate-900">{product.name}</h4>
-          <p className="text-xs text-slate-600">
+          <h4 className="text-[15px] sm:text-base font-bold text-slate-900 leading-snug">{product.name}</h4>
+          <p className="text-xs sm:text-[13px] text-slate-600">
             Mã SP: <strong className="text-slate-800">{product.code}</strong> • Lô:{" "}
             <strong className="text-slate-800">{product.batchCode}</strong>
           </p>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs sm:text-[13px] text-slate-600">
             Giá bán:{" "}
-            <strong className="text-emerald-700">
+            <strong className="text-emerald-700 text-sm">
               {product.price.toLocaleString("vi-VN")}đ
             </strong>{" "}
             • HSD: <strong className="text-slate-800">{product.expiryDate}</strong>
           </p>
-          <p className="text-[11px] leading-snug text-slate-500">
+          <p className="text-xs leading-relaxed text-slate-500">
             Quét mã QR để xem đầy đủ nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất.
           </p>
 
@@ -144,12 +144,12 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
-            <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+            <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
               HẠT LÀNH TRÀNG XÁ • XÁC THỰC SẢN PHẨM CHÍNH HÃNG
             </span>
             <h3
               id="qr-trace-title"
-              className="mt-1 text-lg font-bold text-emerald-950"
+              className="mt-1.5 text-[17px] sm:text-lg font-bold text-emerald-950 leading-snug"
             >
               {product.name}
             </h3>
@@ -165,62 +165,62 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
         </div>
 
         <div className="mt-4 space-y-3 text-sm text-slate-700">
-          <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-emerald-50/70 p-3 border border-emerald-100">
+          <div className="grid grid-cols-2 gap-3 rounded-xl bg-emerald-50/70 p-3.5 border border-emerald-100">
             <div>
-              <span className="block text-[11px] text-slate-500">Mã sản phẩm</span>
-              <span className="font-bold text-slate-900">{product.code}</span>
+              <span className="block text-xs text-slate-500">Mã sản phẩm</span>
+              <span className="font-bold text-slate-900 text-sm">{product.code}</span>
             </div>
             <div>
-              <span className="block text-[11px] text-slate-500">Lô sản xuất</span>
-              <span className="font-bold text-slate-900">{product.batchCode}</span>
+              <span className="block text-xs text-slate-500">Lô sản xuất</span>
+              <span className="font-bold text-slate-900 text-sm">{product.batchCode}</span>
             </div>
             <div>
-              <span className="block text-[11px] text-slate-500">Giá niêm yết</span>
-              <span className="font-bold text-emerald-700">
+              <span className="block text-xs text-slate-500">Giá niêm yết</span>
+              <span className="font-bold text-emerald-700 text-sm">
                 {product.price > 0
                   ? `${product.price.toLocaleString("vi-VN")}đ${product.weight ? ` / ${product.weight}` : ""}`
                   : product.weight || "Liên hệ"}
               </span>
             </div>
             <div>
-              <span className="block text-[11px] text-slate-500">Hạn sử dụng</span>
-              <span className="font-bold text-rose-700">
+              <span className="block text-xs text-slate-500">Hạn sử dụng</span>
+              <span className="font-bold text-rose-700 text-sm">
                 {product.expiryDate}{" "}
-                <span className="font-normal text-slate-600">(NSX: {product.mfgDate})</span>
+                <span className="font-normal text-xs text-slate-600">(NSX: {product.mfgDate})</span>
               </span>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+          <div className="rounded-xl border border-slate-200 p-3.5 space-y-1">
             <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
               Địa chỉ sản xuất &amp; Nguồn gốc
             </div>
-            <p className="font-semibold text-slate-900">{product.productionAddress}</p>
-            <p className="text-xs text-slate-600 leading-relaxed">{product.origin}</p>
+            <p className="font-semibold text-slate-900 text-[13.5px] sm:text-sm leading-snug">{product.productionAddress}</p>
+            <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed">{product.origin}</p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+          <div className="rounded-xl border border-slate-200 p-3.5 space-y-1">
             <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
               Thành phần đầy đủ
             </div>
-            <p className="text-xs text-slate-700 leading-relaxed">{product.ingredients}</p>
+            <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">{product.ingredients}</p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+          <div className="rounded-xl border border-slate-200 p-3.5 space-y-1">
             <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
               Cách dùng &amp; Bảo quản
             </div>
-            <p className="text-xs text-slate-700 leading-relaxed">
+            <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
               <strong>Cách dùng:</strong> {product.usage}
             </p>
             {product.storage && (
-              <p className="text-xs text-slate-600 leading-relaxed mt-1">
+              <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-1">
                 <strong>Bảo quản:</strong> {product.storage}
               </p>
             )}
           </div>
 
-          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[13px] text-amber-950 leading-relaxed">
             Cần hỗ trợ hoặc đối chiếu thông tin lô hàng, vui lòng liên hệ trực tiếp:{" "}
             <a
               href={`tel:${product.hotline}`}

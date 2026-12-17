@@ -450,8 +450,8 @@ export function StorefrontView({
 
         {/* THANH CHUYỂN NHANH TRONG TAB 3: KHÁM PHÁ (CHỈ HIỆN TRÊN MOBILE) */}
         <div className={`${mobileTab === 'explore' ? 'block' : 'hidden'} md:hidden`}>
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
               Khám phá tương tác · Chọn mục xem nhanh
             </p>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
@@ -466,7 +466,7 @@ export function StorefrontView({
                   key={subId}
                   type="button"
                   onClick={() => onChangeMobileExploreSubTab?.(subId)}
-                  className={`snap-start shrink-0 px-3 py-2 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`snap-start shrink-0 px-3.5 py-2 rounded-full text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                     mobileExploreSubTab === subId
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95'
@@ -481,8 +481,8 @@ export function StorefrontView({
 
         {/* THANH CHUYỂN NHANH TRONG TAB 4: HÀNH TRÌNH (CHỈ HIỆN TRÊN MOBILE) */}
         <div className={`${mobileTab === 'journey' ? 'block' : 'hidden'} md:hidden`}>
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2 border border-emerald-200 shadow-xs space-y-1.5">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
               Hành trình &amp; Minh chứng · Chọn mục xem nhanh
             </p>
             <div className="grid grid-cols-2 gap-1.5">
@@ -498,7 +498,7 @@ export function StorefrontView({
                   key={subId}
                   type="button"
                   onClick={() => onChangeMobileJourneySubTab?.(subId)}
-                  className={`px-2.5 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 py-2 rounded-xl text-[13px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
                     mobileJourneySubTab === subId
                       ? 'bg-[#16A34A] text-white shadow-xs'
                       : 'bg-[#F0FDF4] text-[#14532D] hover:bg-[#DCFCE7]'
@@ -725,14 +725,14 @@ export function StorefrontView({
                                 alt={product.name}
                                 className="w-full h-full object-cover object-center"
                               />
-                              <span className="absolute top-2 right-2 bg-amber-500 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow">
+                              <span className="absolute top-2 right-2 bg-amber-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow">
                                 Đã bán {soldCount.toLocaleString('vi-VN')}
                               </span>
                             </button>
 
                             {/* Thông tin sản phẩm */}
-                            <div className="p-3">
-                              <h3 className="font-bold text-gray-800 text-sm line-clamp-2 min-h-[40px]">
+                            <div className="p-3.5">
+                              <h3 className="font-bold text-gray-800 text-[15px] leading-snug line-clamp-2 min-h-[42px]">
                                 <button
                                   type="button"
                                   onClick={() => onOpenProductDetail(product)}
@@ -746,22 +746,22 @@ export function StorefrontView({
                               <button
                                 type="button"
                                 onClick={() => onOpenProductDetail(product)}
-                                className="flex items-center gap-1 mt-1 text-xs text-amber-500 cursor-pointer"
+                                className="flex items-center gap-1 mt-1.5 text-[13px] text-amber-500 cursor-pointer"
                                 aria-label={`Đánh giá ${reviewSummary.averageRating.toFixed(1)} trên 5 sao`}
                               >
                                 <span aria-hidden="true">★★★★★</span>
-                                <span className="text-gray-500 tabular-nums">
+                                <span className="text-gray-500 text-xs tabular-nums">
                                   ({reviewSummary.averageRating.toFixed(1)})
                                 </span>
                               </button>
 
                               {/* Giá bán */}
                               <div className="mt-2 flex items-baseline justify-between gap-2">
-                                <span className="text-base font-extrabold text-emerald-700 font-mono tabular-nums">
+                                <span className="text-[17px] font-extrabold text-emerald-700 font-mono tabular-nums">
                                   {Number(product.price).toLocaleString('vi-VN')}đ
                                 </span>
                                 <span
-                                  className={`text-[11px] font-semibold ${
+                                  className={`text-xs font-semibold ${
                                     isAvailable ? 'text-emerald-700' : 'text-amber-700'
                                   }`}
                                 >
@@ -1373,7 +1373,7 @@ export function StorefrontView({
                     <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
                   )}
                 </span>
-                <span className={`text-[10px] leading-none ${active ? 'font-extrabold text-[#14532D]' : 'font-semibold'}`}>
+                <span className={`text-[11px] leading-tight ${active ? 'font-extrabold text-[#14532D]' : 'font-semibold'}`}>
                   {label}
                 </span>
               </button>
