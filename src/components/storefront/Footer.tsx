@@ -49,8 +49,10 @@ export function Footer({
                 <h3 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight">
                   Hạt Lành Tràng Xá
                 </h3>
-                <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest text-[#D4A853] mt-0.5">
-                  Gieo Giá Trị Vàng • Khởi nghiệp 2026
+                <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest text-[#D4A853] mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                  <span className="whitespace-nowrap">Gieo Giá Trị Vàng</span>
+                  <span>•</span>
+                  <span className="whitespace-nowrap">Khởi nghiệp 2026</span>
                 </p>
               </div>
             </div>
@@ -157,10 +159,10 @@ export function Footer({
               </div>
 
               {/* Địa chỉ */}
-              <p className="text-[#E5E9E6]">Xã Tràng Xá, tỉnh Thái Nguyên</p>
-              <p className="text-[#8F9E94] pt-0.5">
+              <p className="text-[#E5E9E6] font-medium">
                 Trường THCS Tràng Xá – Phân hiệu Đông Bo
               </p>
+              <p className="text-[#9AA89F] pt-0.5">Xã Tràng Xá, tỉnh Thái Nguyên</p>
             </div>
           </div>
         </div>

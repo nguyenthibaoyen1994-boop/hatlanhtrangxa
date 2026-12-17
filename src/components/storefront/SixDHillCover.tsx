@@ -293,18 +293,20 @@ export function SixDHillCover({
               >
                 Hạt Lành Tràng Xá
               </h1>
-              <p className="mt-0.5 sm:mt-1 text-[11.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
-                Trường THCS Tràng Xá – Phân hiệu Đông Bo{' '}
-                <span className="text-[#D97706] mx-0.5">•</span>{' '}
-                <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
+              <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs md:text-sm font-bold tracking-normal sm:tracking-wide text-[#166534] leading-snug">
+                <span className="block sm:inline">Trường THCS Tràng Xá – Phân hiệu Đông Bo</span>
+                <span className="hidden sm:inline text-[#D97706] mx-1.5">•</span>
+                <span className="block sm:inline text-[#B45309] whitespace-nowrap">Dự án khởi nghiệp 2026</span>
               </p>
             </div>
           </div>
         </div>
 
         <div className="w-full flex justify-center">
-          <p className="inline-block text-[11px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
-            TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {CONTACT_PHONE}
+          <p className="inline-block text-[11px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3.5 sm:px-4 py-1.5 sm:py-1 rounded-2xl sm:rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
+            <span className="block sm:inline">TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG</span>
+            <span className="hidden sm:inline mx-1.5">•</span>
+            <span className="block sm:inline whitespace-nowrap">SĐT: {CONTACT_PHONE}</span>
           </p>
         </div>
       </div>

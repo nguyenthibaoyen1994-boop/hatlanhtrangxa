@@ -6339,17 +6339,19 @@ function App() {
                   <h1 className="font-display text-[22px] sm:text-4xl md:text-5xl font-black tracking-tight text-[#14532D] leading-tight sm:leading-none sm:whitespace-nowrap" style={{ textShadow: '0 2px 0 rgba(22, 163, 74, 0.2)' }}>
                     Hạt Lành Tràng Xá
                   </h1>
-                  <p className="mt-0.5 sm:mt-1 text-[11.5px] sm:text-xs md:text-sm font-bold tracking-wide text-[#166534] leading-snug">
-                    Trường THCS Tràng Xá – Phân hiệu Đông Bo{' '}
-                    <span className="text-[#D97706] mx-0.5">•</span>{' '}
-                    <span className="text-[#B45309]">Dự án khởi nghiệp 2026</span>
+                  <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs md:text-sm font-bold tracking-normal sm:tracking-wide text-[#166534] leading-snug">
+                    <span className="block sm:inline">Trường THCS Tràng Xá – Phân hiệu Đông Bo</span>
+                    <span className="hidden sm:inline text-[#D97706] mx-1.5">•</span>
+                    <span className="block sm:inline text-[#B45309] whitespace-nowrap">Dự án khởi nghiệp 2026</span>
                   </p>
                 </div>
               </div>
             </div>
             <div className="w-full flex justify-center">
-              <p className="inline-block text-[11px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3 sm:px-4 py-1 rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
-                TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG • SĐT: {phoneDisplay}
+              <p className="inline-block text-[11px] sm:text-xs font-extrabold tracking-wide sm:tracking-widest uppercase text-[#ECFDF5] bg-[#14532D]/85 px-3.5 sm:px-4 py-1.5 sm:py-1 rounded-2xl sm:rounded-full border border-[#86EFAC]/55 leading-snug text-center shadow-sm">
+                <span className="block sm:inline">TỪ HẠT TRÀNG XÁ – GIEO GIÁ TRỊ VÀNG</span>
+                <span className="hidden sm:inline mx-1.5">•</span>
+                <span className="block sm:inline whitespace-nowrap">SĐT: {phoneDisplay}</span>
               </p>
             </div>
           </div>
@@ -8362,7 +8364,11 @@ function App() {
                 )}
                 <div>
                   <h3 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight">Hạt Lành Tràng Xá</h3>
-                  <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest text-[#D4A853] mt-0.5">Gieo Giá Trị Vàng • Khởi nghiệp 2026</p>
+                  <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest text-[#D4A853] mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                    <span className="whitespace-nowrap">Gieo Giá Trị Vàng</span>
+                    <span>•</span>
+                    <span className="whitespace-nowrap">Khởi nghiệp 2026</span>
+                  </p>
                 </div>
               </div>
               <p className="text-[13px] sm:text-sm text-[#D1D8D3] leading-relaxed pt-1">
@@ -8436,8 +8442,8 @@ function App() {
                     </a>
                   </div>
                 </div>
-                <p className="text-[#E5E9E6]">Xã Tràng Xá, tỉnh Thái Nguyên</p>
-                <p className="text-[#8F9E94] pt-0.5">Trường THCS Tràng Xá – Phân hiệu Đông Bo</p>
+                <p className="text-[#E5E9E6] font-medium">Trường THCS Tràng Xá – Phân hiệu Đông Bo</p>
+                <p className="text-[#9AA89F] pt-0.5">Xã Tràng Xá, tỉnh Thái Nguyên</p>
               </div>
             </div>
           </div>
