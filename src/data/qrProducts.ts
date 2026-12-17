@@ -13,6 +13,7 @@ export interface ProductTraceInfo {
   usage: string; // Cách dùng
   storage?: string; // Bảo quản
   hotline: string; // Hotline hỗ trợ
+  image?: string; // Ảnh sản phẩm thực tế
 }
 
 export const DEFAULT_PRODUCTION_ADDRESS =

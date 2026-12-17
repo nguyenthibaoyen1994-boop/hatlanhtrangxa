@@ -1317,7 +1317,7 @@ function sanitizeExternalUrl(url) {
 }
 
 function getQrImgUrl(data, size = 160) {
-  return 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&margin=6&color=065f46&data=' + encodeURIComponent(data);
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&margin=6&ecc=M&bgcolor=ffffff&color=0f5132&data=' + encodeURIComponent(data);
 }
 
 const DEFAULT_PRODUCTION_ADDRESS_TRACE =
@@ -1412,65 +1412,49 @@ function isPrivatePreviewHostStandalone() {
 }
 
 function getConfiguredQrBaseUrlStandalone(overrideUrl) {
+  const extractOrigin = function(raw) {
+    try {
+      return new URL(raw).origin;
+    } catch (e) {
+      return String(raw || '').replace(/\\/+$/, '');
+    }
+  };
   const candidate = String(overrideUrl || '').trim();
   if (/^https?:\\/\\//i.test(candidate)) {
-    return candidate.split('?')[0].split('#')[0];
+    return extractOrigin(candidate);
   }
   if (typeof window !== 'undefined') {
     try {
       const saved = String(localStorage.getItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE) || '').trim();
       if (/^https?:\\/\\//i.test(saved)) {
-        return saved.split('?')[0].split('#')[0];
+        return extractOrigin(saved);
       }
     } catch (e) {}
     if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
-      return window.location.origin + window.location.pathname;
+      return window.location.origin;
     }
   }
-  return 'https://hatlanhtrangxa.vn/';
-}
-
-function formatDirectProductQrTextStandalone(info) {
-  const lines = [
-    'HAT LANH TRANG XA - GIEO GIA TRI VANG',
-    'San pham: ' + (info.name || 'Hat Lanh Trang Xa'),
-    'Ma lo: ' + (info.batchCode || '') + (info.code && info.code !== info.batchCode ? ' (' + info.code + ')' : ''),
-  ];
-  if (info.price && Number(info.price) > 0) {
-    lines.push('Gia: ' + Number(info.price).toLocaleString('vi-VN') + 'd' + (info.weight ? ' / ' + info.weight : ''));
-  } else if (info.weight) {
-    lines.push('Quy cach: ' + info.weight);
-  }
-  if (info.mfgDate || info.expiryDate) {
-    lines.push('NSX: ' + (info.mfgDate || 'Moi rang') + ' | HSD: ' + (info.expiryDate || '6 thang'));
-  }
-  if (info.ingredients) {
-    const shortIng = info.ingredients.length > 90 ? info.ingredients.slice(0, 87) + '...' : info.ingredients;
-    lines.push('Thanh phan: ' + shortIng);
-  }
-  lines.push('SX: Truong THCS Trang Xa - Phan hieu Dong Bo, Thai Nguyen');
-  lines.push('SDT: ' + (info.hotline || '0817822301'));
-  return lines.join('\\n');
+  return 'https://hatlanhtrangxa.vn';
 }
 
 function buildProductVerifyUrl(product, overrideUrl) {
-  const baseUrl = getConfiguredQrBaseUrlStandalone(overrideUrl);
-  const params = new URLSearchParams({
-    qr: product.code,
-    batch: product.batchCode,
-  });
-  return baseUrl + '?' + params.toString();
+  const origin = getConfiguredQrBaseUrlStandalone(overrideUrl);
+  const code = (product && (product.code || product.batchCode)) || 'HL-MV500';
+  const lot = (product && (product.lot || product.batchCode || product.code)) || code;
+  return origin + '/truy-xuat?code=' + encodeURIComponent(code) + '&lot=' + encodeURIComponent(lot);
 }
 
-function buildBatchVerifyUrl(code, overrideUrl) {
+function buildBatchVerifyUrl(code, overrideUrl, lot) {
   const trimmed = String(code || '').trim();
   if (/^https?:\\/\\//i.test(trimmed)) return trimmed;
-  const baseUrl = getConfiguredQrBaseUrlStandalone(overrideUrl);
-  const params = new URLSearchParams({
-    qr: trimmed || 'TX-MV-021226',
-    batch: trimmed || 'TX-MV-021226',
-  });
-  return baseUrl + '?' + params.toString();
+  const origin = getConfiguredQrBaseUrlStandalone(overrideUrl);
+  const safeCode = trimmed || 'TX-MV-021226';
+  const safeLot = String(lot || '').trim() || safeCode;
+  return origin + '/truy-xuat?code=' + encodeURIComponent(safeCode) + '&lot=' + encodeURIComponent(safeLot);
+}
+
+function formatDirectProductQrTextStandalone(info) {
+  return buildProductVerifyUrl(info || {});
 }
 
 function getEmbedVideoInfo(url) {
@@ -3255,9 +3239,24 @@ function App() {
           'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
         storage: 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
         hotline: hotline || (BAKED && BAKED.contactPhone) || '0817822301',
+        image: p.imageUrl || (Array.isArray(p.images) && p.images[0]) || p.image || '',
       };
     });
   }, [products, hotline]);
+
+  const [isTracePageRoute, setIsTracePageRoute] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return /\\/truy-xuat\\/?$/i.test(window.location.pathname);
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPop = () => {
+      setIsTracePageRoute(/\\/truy-xuat\\/?$/i.test(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const [selectedTraceProduct, setSelectedTraceProduct] = useState(() => liveTraceProducts[0] || SAMPLE_TRACE_PRODUCTS[0]);
   const [qrTraceModalOpen, setQrTraceModalOpen] = useState(false);
@@ -3265,35 +3264,33 @@ function App() {
     try { return localStorage.getItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE) || ''; } catch (e) { return ''; }
   });
   const isPreviewEnvStandalone = isPrivatePreviewHostStandalone();
-  const [qrMode, setQrMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE) || '';
-      if (/^https?:\\/\\//i.test(saved)) return 'link';
-    } catch (e) {}
-    return isPrivatePreviewHostStandalone() ? 'direct' : 'link';
-  });
+  const [qrMode, setQrMode] = useState('link');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const params = new URLSearchParams(window.location.search);
-      const scannedCode = String(params.get('qr') || params.get('batch') || '').trim();
-      const scannedBatch = String(params.get('batch') || '').trim();
+      const scannedCode = String(
+        params.get('code') || params.get('qr') || params.get('lot') || params.get('batch') || ''
+      ).trim();
+      const scannedBatch = String(params.get('lot') || params.get('batch') || '').trim();
       if (!scannedCode) return;
       const target = scannedCode.toLowerCase();
+      const batchTarget = scannedBatch.toLowerCase();
       setBatchCode(scannedBatch || scannedCode);
 
       const liveMatch = liveTraceProducts.find(
         (item) =>
           String(item.code || '').toLowerCase() === target ||
           String(item.batchCode || '').toLowerCase() === target ||
+          (batchTarget && String(item.batchCode || '').toLowerCase() === batchTarget) ||
           String(item.id || '').toLowerCase() === target
       );
       if (liveMatch) {
         setSelectedTraceProduct(
           scannedBatch ? Object.assign({}, liveMatch, { batchCode: scannedBatch }) : liveMatch
         );
-        setQrTraceModalOpen(true);
+        if (!isTracePageRoute) setQrTraceModalOpen(true);
         return;
       }
 
@@ -3301,19 +3298,20 @@ function App() {
         (item) =>
           item.code.toLowerCase() === target ||
           item.batchCode.toLowerCase() === target ||
+          (batchTarget && item.batchCode.toLowerCase() === batchTarget) ||
           item.id.toLowerCase() === target
       );
       if (sampleMatch) {
         setSelectedTraceProduct(
           scannedBatch ? Object.assign({}, sampleMatch, { batchCode: scannedBatch }) : sampleMatch
         );
-        setQrTraceModalOpen(true);
+        if (!isTracePageRoute) setQrTraceModalOpen(true);
         return;
       }
 
       const batchList = (BAKED && Array.isArray(BAKED.batches)) ? BAKED.batches : [];
       const batchMatch = batchList.find(
-        (b) => String(b.batchCode || '').toLowerCase() === target
+        (b) => String(b.batchCode || '').toLowerCase() === target || (batchTarget && String(b.batchCode || '').toLowerCase() === batchTarget)
       );
       if (batchMatch) {
         const prodMatch = (products || []).find((p) => p.id === batchMatch.productId);
@@ -6019,6 +6017,94 @@ function App() {
     );
   };
 
+  if (isTracePageRoute) {
+    const traceParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams('');
+    const traceCodeParam = String(traceParams.get('code') || traceParams.get('qr') || traceParams.get('lot') || traceParams.get('batch') || '').trim();
+    const traceLotParam = String(traceParams.get('lot') || traceParams.get('batch') || '').trim();
+    const targetCode = traceCodeParam.toLowerCase();
+    const targetLot = traceLotParam.toLowerCase();
+    const traceProd =
+      liveTraceProducts.find(
+        (item) =>
+          (targetCode && (String(item.code || '').toLowerCase() === targetCode || String(item.batchCode || '').toLowerCase() === targetCode || String(item.id || '').toLowerCase() === targetCode)) ||
+          (targetLot && String(item.batchCode || '').toLowerCase() === targetLot)
+      ) ||
+      selectedTraceProduct ||
+      liveTraceProducts[0] ||
+      SAMPLE_TRACE_PRODUCTS[0];
+    const displayLot = traceLotParam || traceProd.batchCode || '';
+    const displayPrice =
+      Number(traceProd.price) > 0
+        ? Number(traceProd.price).toLocaleString('vi-VN') + 'đ' + (traceProd.weight ? ' / ' + traceProd.weight : '')
+        : traceProd.weight || 'Liên hệ';
+
+    return (
+      <main className="min-h-screen bg-[#122618] text-stone-100 p-4 flex justify-center items-start sm:items-center font-sans">
+        <div className="w-full max-w-md bg-[#1a3322] border border-white/10 rounded-2xl overflow-hidden shadow-2xl h-fit my-2">
+          {traceProd.image ? (
+            <img
+              src={traceProd.image}
+              alt={traceProd.name}
+              className="w-full h-56 object-cover bg-black/20"
+            />
+          ) : (
+            <div className="w-full h-44 bg-gradient-to-br from-emerald-900 to-[#122618] flex flex-col items-center justify-center px-6 text-center border-b border-white/10">
+              <span className="text-xs font-bold uppercase tracking-widest text-amber-300">Hạt Lành Tràng Xá</span>
+              <p className="mt-1 text-base font-bold text-white">{traceProd.name}</p>
+            </div>
+          )}
+
+          <div className="p-5 space-y-3">
+            <span className="inline-block text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/25">
+              Xác thực truy xuất nguồn gốc
+            </span>
+
+            <h1 className="text-xl font-bold text-white leading-snug">{traceProd.name}</h1>
+
+            <div className="text-sm text-stone-300 space-y-1">
+              <p>
+                <strong className="text-white">Mã SP:</strong> {traceProd.code} •{' '}
+                <strong className="text-white">Lô:</strong> {displayLot}
+              </p>
+              <p>
+                <strong className="text-white">Giá bán:</strong>{' '}
+                <span className="text-amber-400 font-semibold">{displayPrice}</span> •{' '}
+                <strong className="text-white">HSD:</strong> {traceProd.expiryDate}
+              </p>
+              {traceProd.mfgDate && (
+                <p className="text-xs text-stone-400">Ngày sản xuất / rang: {traceProd.mfgDate}</p>
+              )}
+            </div>
+
+            <hr className="border-white/10" />
+
+            <div className="text-sm text-stone-200 space-y-2 leading-relaxed">
+              <p><strong className="text-white">Nguồn gốc:</strong> {traceProd.origin}</p>
+              <p><strong className="text-white">Thành phần:</strong> {traceProd.ingredients}</p>
+              <p><strong className="text-white">Cách dùng:</strong> {traceProd.usage}</p>
+              <p>
+                <strong className="text-white">Đơn vị sản xuất:</strong> Hạt Lành Tràng Xá – Gieo Giá Trị Vàng ({traceProd.productionAddress || DEFAULT_PRODUCTION_ADDRESS_TRACE})
+              </p>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  try { window.history.pushState({}, '', '/'); } catch (e) {}
+                  setIsTracePageRoute(false);
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer"
+              >
+                ← Xem toàn bộ gian hàng Hạt Lành Tràng Xá
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <div id="dau-trang" className="relative min-h-screen text-[#14532D] font-sans overflow-x-clip">
       {/* Lớp ảnh nền ẩn toàn trang */}
@@ -7617,30 +7703,25 @@ function App() {
             })}
           </div>
 
-          {activePassport && (
+          {activePassport && (() => {
+            const passportTraceUrl = buildBatchVerifyUrl(
+              activePassport.batchCode,
+              publicQrBaseUrl,
+              activePassport.batchCode
+            );
+            return (
             <div className="bg-[#FFFDF7] rounded-xl border border-[#2B5938]/15 p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-[#2B5938]/15">
-                <img
-                  src={getQrImgUrl(
-                    qrMode === 'direct'
-                      ? formatDirectProductQrTextStandalone({
-                          name: activePassport.productName,
-                          batchCode: activePassport.batchCode,
-                          price: activePassport.price,
-                          weight: activePassport.packaging,
-                          mfgDate: formatDateVN(activePassport.roastedDate),
-                          expiryDate: activePassport.expiryDate
-                            ? formatDateVN(activePassport.expiryDate)
-                            : '6 thang ke tu ngay rang',
-                          ingredients: activePassport.ingredients,
-                          hotline: phoneDisplay,
-                        })
-                      : buildBatchVerifyUrl(activePassport.batchCode, publicQrBaseUrl),
-                    240
-                  )}
-                  alt={'QR ' + activePassport.batchCode}
-                  className="w-32 h-32 rounded-xl border border-emerald-200 bg-white p-1.5 shrink-0 shadow-2xs"
-                />
+                <div className="flex flex-col items-center gap-1.5 w-full sm:w-44 shrink-0 rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
+                  <img
+                    src={getQrImgUrl(passportTraceUrl, 240)}
+                    alt={'QR ' + activePassport.batchCode}
+                    className="w-32 h-32 rounded-lg bg-white p-1 shrink-0 shadow-2xs"
+                  />
+                  <span className="text-[10px] leading-tight text-emerald-800 break-all text-center">
+                    {passportTraceUrl}
+                  </span>
+                </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 text-xs text-[#2E7D32] font-semibold">
                     <Icon name="ShieldCheck" className="w-4 h-4" />
@@ -7686,7 +7767,8 @@ function App() {
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* TEM QR XÁC THỰC & IN NHÃN SẢN PHẨM */}
           <div className="space-y-3 pt-3 border-t border-[#2B5938]/15">
@@ -7696,25 +7778,25 @@ function App() {
                 <span>Tem QR Xác Thực &amp; In Nhãn Sản Phẩm</span>
               </p>
               <p className="text-xs sm:text-sm text-[#526355]">
-                Quét mã QR bằng điện thoại để xem ngay thông tin sản phẩm, giá bán, ngày sản xuất, hạn sử dụng, thành phần và nguồn gốc xuất xứ — hoặc tải ảnh PNG sắc nét để in dán bao bì.
+                Quét mã QR bằng điện thoại để mở ngay trang truy xuất thông tin sản phẩm, hình ảnh, giá bán, ngày sản xuất, hạn sử dụng, thành phần và nguồn gốc xuất xứ — hoặc tải ảnh PNG sắc nét để in dán bao bì.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {liveTraceProducts.map((tp) => {
-                const qrData =
-                  qrMode === 'direct'
-                    ? formatDirectProductQrTextStandalone(tp)
-                    : buildProductVerifyUrl(tp, publicQrBaseUrl);
+                const qrData = buildProductVerifyUrl(tp, publicQrBaseUrl);
                 const qrUrl = getQrImgUrl(qrData, 260);
                 return (
                   <div key={tp.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
                     <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
-                      <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-2.5 shrink-0">
+                      <div className="flex flex-col items-center gap-1.5 w-full sm:w-[164px] rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 shrink-0">
                         <img
                           src={qrUrl}
                           alt={'Mã QR ' + tp.name}
-                          className="w-[136px] h-[136px] rounded-lg bg-white block"
+                          className="w-[136px] h-[136px] rounded-lg bg-white p-1 block shadow-2xs"
                         />
+                        <span className="text-[10px] leading-tight text-emerald-800 break-all text-center">
+                          {qrData}
+                        </span>
                       </div>
                       <div className="flex-1 text-left space-y-1.5">
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
@@ -8442,20 +8524,20 @@ function App() {
                     </a>
                   </div>
                 </div>
-                <p className="text-[#E5E9E6] font-medium">Trường THCS Tràng Xá – Phân hiệu Đông Bo</p>
-                <p className="text-[#9AA89F] pt-0.5">Xã Tràng Xá, tỉnh Thái Nguyên</p>
+                <p className="text-white font-semibold">Trường THCS Tràng Xá – Phân hiệu Đông Bo</p>
+                <p className="text-white font-semibold pt-0.5">Xã Tràng Xá, tỉnh Thái Nguyên</p>
               </div>
             </div>
           </div>
           <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 text-xs text-[#9AA89F] text-center sm:text-left">
-            <p>© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
+            <p className="text-stone-300">© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
             <div className="visitor-counter" aria-live="polite">
               <span className="pulse-dot" aria-hidden="true" />
               <span>Lượt truy cập:</span>
               <strong id="visit-count">{visitCount !== null ? visitCount.toLocaleString('vi-VN') : 'Đang tải...'}</strong>
             </div>
             <p className="tracking-wide text-[#B4C2B9]">Local × Modern × Natural × Technology × Storytelling</p>
-            <div className="flex md:hidden items-center justify-center gap-2 pt-1">
+            <div className="mt-1 sm:mt-0 inline-flex items-center gap-1.5 p-1 rounded-full bg-black/25 border border-white/10">
               <button
                 type="button"
                 onClick={() => {
@@ -8466,33 +8548,27 @@ function App() {
                   }
                 }}
                 className={
-                  'inline-flex items-center justify-center gap-1.5 font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm border transition-colors cursor-pointer whitespace-nowrap ' +
+                  'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap ' +
                   (isAdmin
-                    ? 'bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] border-[#86EFAC]/75'
-                    : 'bg-white hover:bg-[#ECFDF5] text-[#14532D] border-[#22C55E]/60')
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30'
+                    : 'bg-white text-emerald-900 hover:bg-stone-100')
                 }
                 title={isAdmin ? 'Mở quản lý Admin' : 'Đăng nhập Quản trị viên (Admin)'}
               >
                 <Icon name="ShieldCheck" className="w-3.5 h-3.5 shrink-0" />
-                <span>{isAdmin && pendingOrdersCount > 0 ? 'Admin (' + pendingOrdersCount + ')' : 'Admin'}</span>
+                <span>{isAdmin ? (pendingOrdersCount > 0 ? 'Đang là Admin (' + pendingOrdersCount + ')' : 'Đang là Admin') : 'Admin'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (isAdmin) {
-                    handleLogout();
-                  } else {
-                    setMobileTab('home');
-                    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
-                    showToast('Đã quay về trang chủ!');
-                  }
-                }}
-                className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm border border-rose-300/70 transition-colors cursor-pointer whitespace-nowrap"
-                title={isAdmin ? 'Thoát chế độ Quản trị (Admin)' : 'Thoát về trang chủ'}
-              >
-                <Icon name="LogOut" className="w-3.5 h-3.5 shrink-0" />
-                <span>Thoát</span>
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleLogout()}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer whitespace-nowrap"
+                  title="Thoát chế độ Quản trị (Admin)"
+                >
+                  <Icon name="LogOut" className="w-3.5 h-3.5 shrink-0" />
+                  <span>Thoát</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

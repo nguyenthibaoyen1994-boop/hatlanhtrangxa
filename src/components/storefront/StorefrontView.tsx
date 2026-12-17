@@ -44,8 +44,7 @@ import {
   RealtimeProjectOrder,
 } from '../../hooks/useRealtimeOrders';
 import {
-  formatDirectProductQrText,
-  isPrivatePreviewHost,
+  buildPassportVerifyUrl,
   QR_PUBLIC_URL_STORAGE_KEY,
   QrEncodeMode,
   QrVisual,
@@ -181,11 +180,7 @@ export function StorefrontView({
       return '';
     }
   }, []);
-  const qrMode = useMemo<QrEncodeMode>(() => {
-    if (typeof window === 'undefined') return 'link';
-    if (/^https?:\/\//i.test(publicQrBaseUrl)) return 'link';
-    return isPrivatePreviewHost(window.location.hostname) ? 'direct' : 'link';
-  }, [publicQrBaseUrl]);
+  const qrMode: QrEncodeMode = 'link';
 
   useEffect(() => {
     if (selectedBatchCode) {
@@ -196,7 +191,13 @@ export function StorefrontView({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const scanned = (params.get('batch') || params.get('qr') || '').trim();
+    const scanned = (
+      params.get('lot') ||
+      params.get('batch') ||
+      params.get('code') ||
+      params.get('qr') ||
+      ''
+    ).trim();
     if (scanned) {
       setBatchSearch(scanned);
       onSelectBatchCode(scanned);
@@ -241,6 +242,7 @@ export function StorefrontView({
         storage:
           'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
         hotline: hotline || CONTACT_PHONE,
+        image: p.imageUrl || '',
       };
     });
   }, [visibleProducts, batches, hotline]);
@@ -1086,26 +1088,24 @@ export function StorefrontView({
               {activePassport ? (
                 <div className="space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#2B5938]/12">
-                    <div className="flex items-start gap-4">
-                      <QrVisual
-                        code={activePassport.batchCode}
-                        size={120}
-                        mode={qrMode}
-                        publicBaseUrl={publicQrBaseUrl}
-                        directText={formatDirectProductQrText({
-                          name: activePassport.productName,
-                          batchCode: activePassport.batchCode,
-                          price: activePassport.price,
-                          weight: activePassport.packaging,
-                          mfgDate: formatDateVN(activePassport.roastedDate),
-                          expiryDate: activePassport.expiryDate
-                            ? formatDateVN(activePassport.expiryDate)
-                            : '6 thang ke tu ngay rang',
-                          ingredients: activePassport.ingredients,
-                          hotline: hotline || CONTACT_PHONE,
-                        })}
-                        className="shrink-0"
-                      />
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                      <div className="flex flex-col items-center gap-1.5 w-full sm:w-44 shrink-0 rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
+                        <QrVisual
+                          code={activePassport.batchCode}
+                          lot={activePassport.batchCode}
+                          size={120}
+                          mode={qrMode}
+                          publicBaseUrl={publicQrBaseUrl}
+                          className="shrink-0"
+                        />
+                        <span className="text-[10px] leading-tight text-emerald-800 break-all text-center">
+                          {buildPassportVerifyUrl(
+                            activePassport.batchCode,
+                            publicQrBaseUrl,
+                            activePassport.batchCode
+                          )}
+                        </span>
+                      </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-1.5 text-xs text-[#2E7D32] font-semibold">
                           <ShieldCheck className="w-4 h-4 shrink-0" />

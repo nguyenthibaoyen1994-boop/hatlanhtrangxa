@@ -20,9 +20,16 @@ export function isPrivatePreviewHost(hostname?: string): boolean {
 }
 
 export function getConfiguredQrBaseUrl(overrideUrl?: string): string {
+  const extractOrigin = (raw: string): string => {
+    try {
+      return new URL(raw).origin;
+    } catch {
+      return raw.replace(/\/+$/, '');
+    }
+  };
   const candidate = String(overrideUrl || '').trim();
   if (/^https?:\/\//i.test(candidate)) {
-    return candidate.split('?')[0].split('#')[0];
+    return extractOrigin(candidate);
   }
   if (typeof window !== 'undefined') {
     try {
@@ -30,7 +37,7 @@ export function getConfiguredQrBaseUrl(overrideUrl?: string): string {
         window.localStorage.getItem(QR_PUBLIC_URL_STORAGE_KEY) || ''
       ).trim();
       if (/^https?:\/\//i.test(saved)) {
-        return saved.split('?')[0].split('#')[0];
+        return extractOrigin(saved);
       }
     } catch {
       // Ignore storage access errors
@@ -39,26 +46,25 @@ export function getConfiguredQrBaseUrl(overrideUrl?: string): string {
       window.location.protocol === 'http:' ||
       window.location.protocol === 'https:'
     ) {
-      return `${window.location.origin}${window.location.pathname}`;
+      return window.location.origin;
     }
   }
-  return 'https://hatlanhtrangxa.vn/';
+  return 'https://hatlanhtrangxa.vn';
 }
 
 export function buildPassportVerifyUrl(
   code: string,
-  overrideBaseUrl?: string
+  overrideBaseUrl?: string,
+  lot?: string
 ): string {
   const trimmed = String(code || '').trim();
   if (/^https?:\/\//i.test(trimmed)) {
     return trimmed;
   }
-  const baseUrl = getConfiguredQrBaseUrl(overrideBaseUrl);
-  const params = new URLSearchParams({
-    qr: trimmed || 'TX-MV-021226',
-    batch: trimmed || 'TX-MV-021226',
-  });
-  return `${baseUrl}?${params.toString()}`;
+  const origin = getConfiguredQrBaseUrl(overrideBaseUrl);
+  const safeCode = trimmed || 'TX-MV-021226';
+  const safeLot = String(lot || '').trim() || safeCode;
+  return `${origin}/truy-xuat?code=${encodeURIComponent(safeCode)}&lot=${encodeURIComponent(safeLot)}`;
 }
 
 export function formatDirectProductQrText(info: {
@@ -73,39 +79,12 @@ export function formatDirectProductQrText(info: {
   ingredients?: string;
   hotline?: string;
 }): string {
-  const lines = [
-    'HAT LANH TRANG XA - GIEO GIA TRI VANG',
-    `San pham: ${info.name}`,
-    `Ma lo: ${info.batchCode}${info.code && info.code !== info.batchCode ? ` (${info.code})` : ''}`,
-  ];
-  if (info.price && info.price > 0) {
-    lines.push(
-      `Gia: ${info.price.toLocaleString('vi-VN')}d${info.weight ? ` / ${info.weight}` : ''}`
-    );
-  } else if (info.weight) {
-    lines.push(`Quy cach: ${info.weight}`);
-  }
-  if (info.mfgDate || info.expiryDate) {
-    lines.push(
-      `NSX: ${info.mfgDate || 'Moi rang'} | HSD: ${info.expiryDate || '6 thang'}`
-    );
-  }
-  if (info.ingredients) {
-    const shortIng =
-      info.ingredients.length > 90
-        ? `${info.ingredients.slice(0, 87)}...`
-        : info.ingredients;
-    lines.push(`Thanh phan: ${shortIng}`);
-  }
-  lines.push(
-    `SX: Truong THCS Trang Xa - Phan hieu Dong Bo, Thai Nguyen`
-  );
-  lines.push(`SDT: ${info.hotline || '0817822301'}`);
-  return lines.join('\n');
+  return buildPassportVerifyUrl(info.code || info.batchCode, undefined, info.batchCode);
 }
 
 interface QrVisualProps {
   code: string;
+  lot?: string;
   size?: number;
   className?: string;
   mode?: QrEncodeMode;
@@ -115,20 +94,16 @@ interface QrVisualProps {
 
 /**
  * Renders a real, ISO-standard scannable QR code (via qrcode.react)
- * supporting both public https:// verification links and direct offline product text.
+ * pointing directly to /truy-xuat?code=...&lot=... (never phone numbers).
  */
 export function QrVisual({
   code,
+  lot,
   size = 116,
   className = '',
-  mode = 'link',
-  directText,
   publicBaseUrl,
 }: QrVisualProps) {
-  const qrValue =
-    mode === 'direct' && directText
-      ? directText
-      : buildPassportVerifyUrl(code, publicBaseUrl);
+  const qrValue = buildPassportVerifyUrl(code, publicBaseUrl, lot);
 
   return (
     <div
@@ -140,8 +115,8 @@ export function QrVisual({
         value={qrValue}
         size={size}
         bgColor="#ffffff"
-        fgColor="#065f46"
-        level={mode === 'direct' ? 'L' : 'M'}
+        fgColor="#0f5132"
+        level="M"
         marginSize={2}
       />
     </div>

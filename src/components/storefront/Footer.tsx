@@ -159,44 +159,45 @@ export function Footer({
               </div>
 
               {/* Địa chỉ */}
-              <p className="text-[#E5E9E6] font-medium">
+              <p className="text-white font-semibold">
                 Trường THCS Tràng Xá – Phân hiệu Đông Bo
               </p>
-              <p className="text-[#9AA89F] pt-0.5">Xã Tràng Xá, tỉnh Thái Nguyên</p>
+              <p className="text-white font-semibold pt-0.5">
+                Xã Tràng Xá, tỉnh Thái Nguyên
+              </p>
             </div>
           </div>
         </div>
 
         {/* Đường kẻ phân cách & Dòng bản quyền dưới cùng */}
         <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 text-xs text-[#9AA89F] text-center sm:text-left">
-          <p>© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
+          <p className="text-stone-300">© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
           <VisitorCounter />
           <p className="tracking-wide text-[#B4C2B9]">
             Local × Modern × Natural × Technology × Storytelling
           </p>
-          {(onRequestAdminAccess || onExitMobile) && (
-            <div className="flex md:hidden items-center justify-center gap-2 pt-1">
-              {onRequestAdminAccess && (
-                <button
-                  type="button"
-                  onClick={onRequestAdminAccess}
-                  className={`inline-flex items-center justify-center gap-1.5 font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm border transition-colors cursor-pointer whitespace-nowrap ${
-                    isAuthenticated
-                      ? 'bg-[#14532D] hover:bg-[#052E16] text-[#FEF08A] border-[#86EFAC]/75'
-                      : 'bg-white hover:bg-[#ECFDF5] text-[#14532D] border-[#22C55E]/60'
-                  }`}
-                  title={isAuthenticated ? 'Mở trang Quản trị Admin' : 'Đăng nhập Quản trị viên (Admin)'}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Admin</span>
-                </button>
-              )}
-              {onExitMobile && (
+          {onRequestAdminAccess && (
+            <div className="mt-1 sm:mt-0 inline-flex items-center gap-1.5 p-1 rounded-full bg-black/25 border border-white/10">
+              <button
+                type="button"
+                onClick={onRequestAdminAccess}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                  isAuthenticated
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30'
+                    : 'bg-white text-emerald-900 hover:bg-stone-100'
+                }`}
+                title={isAuthenticated ? 'Mở trang Quản trị Admin' : 'Đăng nhập Quản trị viên (Admin)'}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAuthenticated ? 'Đang là Admin' : 'Admin'}</span>
+              </button>
+
+              {isAuthenticated && onExitMobile && (
                 <button
                   type="button"
                   onClick={onExitMobile}
-                  className="inline-flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-sm border border-rose-300/70 transition-colors cursor-pointer whitespace-nowrap"
-                  title={isAuthenticated ? 'Thoát chế độ Quản trị (Admin)' : 'Thoát về trang chủ'}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer whitespace-nowrap"
+                  title="Thoát chế độ Quản trị (Admin)"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
                   <span>Thoát</span>

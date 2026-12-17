@@ -36,6 +36,7 @@ import {
   MobileJourneySubTabId,
   StorefrontView,
 } from './components/storefront/StorefrontView';
+import ProductTracePage from './components/ProductTracePage';
 import { CONTACT_PHONE } from './data/seedData';
 import {
   appStatusToRealtimeStatus,
@@ -121,12 +122,26 @@ function readInitialModeFromUrl(): { wantsAdmin: boolean; batchCode: string } {
   const params = new URLSearchParams(window.location.search);
   return {
     wantsAdmin: params.get('admin') === '1' || params.get('edit') === '1',
-    batchCode: params.get('batch') || '',
+    batchCode: params.get('lot') || params.get('batch') || params.get('code') || params.get('qr') || '',
   };
 }
 
 export default function App() {
   const initialUrl = useMemo(() => readInitialModeFromUrl(), []);
+
+  const [isTracePageRoute, setIsTracePageRoute] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return /\/truy-xuat\/?$/i.test(window.location.pathname);
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePop = () => {
+      setIsTracePageRoute(/\/truy-xuat\/?$/i.test(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePop);
+    return () => window.removeEventListener('popstate', handlePop);
+  }, []);
 
   // Admin auth & view state
   const [session, setSession] = useState<AdminSession>(() => authService.getSession());
@@ -1557,6 +1572,22 @@ export default function App() {
           />
         </div>
       </div>
+    );
+  }
+
+  // Case 2.5: Dedicated /truy-xuat?code=...&lot=... Product Traceability Page
+  if (isTracePageRoute) {
+    return (
+      <ProductTracePage
+        products={products}
+        batches={batches}
+        onBackToStore={() => {
+          if (typeof window !== 'undefined') {
+            window.history.pushState({}, '', '/');
+          }
+          setIsTracePageRoute(false);
+        }}
+      />
     );
   }
 

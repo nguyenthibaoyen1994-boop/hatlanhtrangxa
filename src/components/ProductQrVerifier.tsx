@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { QRCodeCanvas } from "qrcode.react";
 import { ProductTraceInfo } from "../data/qrProducts";
 import {
-  formatDirectProductQrText,
   getConfiguredQrBaseUrl,
   QrEncodeMode,
 } from "./common/QrVisual";
@@ -15,15 +14,39 @@ interface ProductQrVerifierProps {
 }
 
 export const buildProductVerifyUrl = (
-  product: ProductTraceInfo,
+  product: Pick<ProductTraceInfo, "code" | "batchCode"> & { lot?: string },
   customBaseUrl?: string
 ): string => {
-  const baseUrl = getConfiguredQrBaseUrl(customBaseUrl);
-  const params = new URLSearchParams({
-    qr: product.code,
-    batch: product.batchCode,
-  });
-  return `${baseUrl}?${params.toString()}`;
+  const origin = getConfiguredQrBaseUrl(customBaseUrl);
+  const code = product.code || product.batchCode || "";
+  const lot = product.lot || product.batchCode || code;
+  return `${origin}/truy-xuat?code=${encodeURIComponent(code)}&lot=${encodeURIComponent(lot)}`;
+};
+
+export const ProductQrCard: React.FC<{
+  product: { code: string; lot?: string; batchCode?: string };
+  publicBaseUrl?: string;
+}> = ({ product, publicBaseUrl }) => {
+  const qrUrl = buildProductVerifyUrl(
+    { code: product.code, batchCode: product.lot || product.batchCode || product.code },
+    publicBaseUrl
+  );
+
+  return (
+    <div className="flex flex-col items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+      {/* Truyền đúng qrUrl (KHÔNG truyền số điện thoại) */}
+      <QRCodeCanvas
+        value={qrUrl}
+        size={168}
+        bgColor="#ffffff"
+        fgColor="#0f5132"
+        level="M"
+      />
+      <span className="text-xs text-emerald-800 break-all text-center">
+        {qrUrl}
+      </span>
+    </div>
+  );
 };
 
 export const ProductQrBadgeCard: React.FC<{
@@ -31,12 +54,9 @@ export const ProductQrBadgeCard: React.FC<{
   onOpenDetails: () => void;
   qrMode?: QrEncodeMode;
   publicBaseUrl?: string;
-}> = ({ product, onOpenDetails, qrMode = "link", publicBaseUrl }) => {
+}> = ({ product, onOpenDetails, publicBaseUrl }) => {
   const qrCanvasRef = useRef<HTMLDivElement>(null);
-  const qrValue =
-    qrMode === "direct"
-      ? formatDirectProductQrText(product)
-      : buildProductVerifyUrl(product, publicBaseUrl);
+  const qrUrl = buildProductVerifyUrl(product, publicBaseUrl);
 
   const handleDownloadQrPng = () => {
     const canvas = qrCanvasRef.current?.querySelector("canvas");
@@ -51,18 +71,20 @@ export const ProductQrBadgeCard: React.FC<{
   return (
     <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
-        <div
-          ref={qrCanvasRef}
-          className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-2.5"
-        >
-          <QRCodeCanvas
-            value={qrValue}
-            size={136}
-            bgColor="#ffffff"
-            fgColor="#065f46"
-            level={qrMode === "direct" ? "L" : "M"}
-            marginSize={2}
-          />
+        <div className="flex flex-col items-center gap-1.5 w-full sm:w-[164px] shrink-0 rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
+          <div ref={qrCanvasRef} className="bg-white rounded-lg p-1 shadow-2xs">
+            <QRCodeCanvas
+              value={qrUrl}
+              size={136}
+              bgColor="#ffffff"
+              fgColor="#0f5132"
+              level="M"
+              marginSize={2}
+            />
+          </div>
+          <span className="text-[10px] leading-tight text-emerald-800 break-all text-center">
+            {qrUrl}
+          </span>
         </div>
 
         <div className="flex-1 text-left space-y-1.5">
@@ -118,10 +140,19 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
     if (typeof window !== "undefined") {
       try {
         const url = new URL(window.location.href);
-        if (url.searchParams.has("qr") || url.searchParams.has("batch")) {
+        if (
+          url.searchParams.has("code") ||
+          url.searchParams.has("lot") ||
+          url.searchParams.has("qr") ||
+          url.searchParams.has("batch") ||
+          url.pathname === "/truy-xuat"
+        ) {
+          url.searchParams.delete("code");
+          url.searchParams.delete("lot");
           url.searchParams.delete("qr");
           url.searchParams.delete("batch");
-          window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+          const cleanPath = url.pathname === "/truy-xuat" ? "/" : url.pathname;
+          window.history.replaceState({}, "", cleanPath + url.search + url.hash);
         }
       } catch {
         // Ignore URL cleanup errors
@@ -261,15 +292,23 @@ export const useQrScanAutoOpen = (
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const scannedCode = (params.get("qr") || params.get("batch") || "").trim();
-    const scannedBatch = (params.get("batch") || "").trim();
+    const scannedCode = (
+      params.get("code") ||
+      params.get("qr") ||
+      params.get("lot") ||
+      params.get("batch") ||
+      ""
+    ).trim();
+    const scannedBatch = (params.get("lot") || params.get("batch") || "").trim();
     if (!scannedCode) return;
 
     const target = scannedCode.toLowerCase();
+    const batchTarget = scannedBatch.toLowerCase();
     const matched = products.find(
       (item) =>
         item.code.toLowerCase() === target ||
         item.batchCode.toLowerCase() === target ||
+        (batchTarget && item.batchCode.toLowerCase() === batchTarget) ||
         item.id.toLowerCase() === target
     );
     if (matched) {
