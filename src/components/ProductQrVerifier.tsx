@@ -2,6 +2,11 @@ import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { QRCodeCanvas } from "qrcode.react";
 import { ProductTraceInfo } from "../data/qrProducts";
+import {
+  formatDirectProductQrText,
+  getConfiguredQrBaseUrl,
+  QrEncodeMode,
+} from "./common/QrVisual";
 
 interface ProductQrVerifierProps {
   product: ProductTraceInfo;
@@ -9,11 +14,11 @@ interface ProductQrVerifierProps {
   onCloseModal: () => void;
 }
 
-export const buildProductVerifyUrl = (product: ProductTraceInfo): string => {
-  const baseUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}${window.location.pathname}`
-      : "https://hatlanhtrangxa.vn/";
+export const buildProductVerifyUrl = (
+  product: ProductTraceInfo,
+  customBaseUrl?: string
+): string => {
+  const baseUrl = getConfiguredQrBaseUrl(customBaseUrl);
   const params = new URLSearchParams({
     qr: product.code,
     batch: product.batchCode,
@@ -24,9 +29,14 @@ export const buildProductVerifyUrl = (product: ProductTraceInfo): string => {
 export const ProductQrBadgeCard: React.FC<{
   product: ProductTraceInfo;
   onOpenDetails: () => void;
-}> = ({ product, onOpenDetails }) => {
+  qrMode?: QrEncodeMode;
+  publicBaseUrl?: string;
+}> = ({ product, onOpenDetails, qrMode = "link", publicBaseUrl }) => {
   const qrCanvasRef = useRef<HTMLDivElement>(null);
-  const verifyUrl = buildProductVerifyUrl(product);
+  const qrValue =
+    qrMode === "direct"
+      ? formatDirectProductQrText(product)
+      : buildProductVerifyUrl(product, publicBaseUrl);
 
   const handleDownloadQrPng = () => {
     const canvas = qrCanvasRef.current?.querySelector("canvas");
@@ -46,17 +56,22 @@ export const ProductQrBadgeCard: React.FC<{
           className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-2.5"
         >
           <QRCodeCanvas
-            value={verifyUrl}
-            size={132}
+            value={qrValue}
+            size={136}
             bgColor="#ffffff"
             fgColor="#065f46"
-            level="M"
+            level={qrMode === "direct" ? "L" : "M"}
+            marginSize={2}
           />
         </div>
 
         <div className="flex-1 text-left space-y-1.5">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-            <span>QR Truy xuất nguồn gốc</span>
+            <span>
+              {qrMode === "direct"
+                ? "QR Đọc trực tiếp (Không cần đăng nhập)"
+                : "QR Truy xuất nguồn gốc"}
+            </span>
           </div>
           <h4 className="text-base font-bold text-slate-900">{product.name}</h4>
           <p className="text-xs text-slate-600">
@@ -71,7 +86,9 @@ export const ProductQrBadgeCard: React.FC<{
             • HSD: <strong className="text-slate-800">{product.expiryDate}</strong>
           </p>
           <p className="text-[11px] leading-snug text-slate-500">
-            Quét mã QR để xem đầy đủ nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất.
+            {qrMode === "direct"
+              ? "Quét bằng Zalo / Camera Android để hiện ngay thông tin sản phẩm mà không cần tài khoản hay đăng nhập."
+              : "Quét mã QR để mở thẳng bảng xác thực nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất."}
           </p>
 
           <div className="flex flex-wrap gap-2 pt-1.5">
@@ -103,13 +120,29 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
 }) => {
   if (!isOpenModal) return null;
 
+  const handleClose = () => {
+    if (typeof window !== "undefined") {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("qr") || url.searchParams.has("batch")) {
+          url.searchParams.delete("qr");
+          url.searchParams.delete("batch");
+          window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+        }
+      } catch {
+        // Ignore URL cleanup errors
+      }
+    }
+    onCloseModal();
+  };
+
   const modalNode = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="qr-trace-title"
-      onClick={onCloseModal}
+      onClick={handleClose}
     >
       <div
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl border border-emerald-100"
@@ -118,7 +151,7 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-              HẠT LÀNH TRÀNG XÁ • XÁC THỰC SẢN PHẨM
+              HẠT LÀNH TRÀNG XÁ • XÁC THỰC SẢN PHẨM CHÍNH HÃNG
             </span>
             <h3
               id="qr-trace-title"
@@ -129,7 +162,7 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
           </div>
           <button
             type="button"
-            onClick={onCloseModal}
+            onClick={handleClose}
             className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
             aria-label="Đóng"
           >
@@ -150,8 +183,9 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
             <div>
               <span className="block text-[11px] text-slate-500">Giá niêm yết</span>
               <span className="font-bold text-emerald-700">
-                {product.price.toLocaleString("vi-VN")}đ
-                {product.weight ? ` / ${product.weight}` : ""}
+                {product.price > 0
+                  ? `${product.price.toLocaleString("vi-VN")}đ${product.weight ? ` / ${product.weight}` : ""}`
+                  : product.weight || "Liên hệ"}
               </span>
             </div>
             <div>
@@ -194,17 +228,23 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
 
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">
             Cần hỗ trợ hoặc đối chiếu thông tin lô hàng, vui lòng liên hệ trực tiếp:{" "}
-            <strong>{product.hotline}</strong> (Dự án Hạt Lành Tràng Xá – Gieo Giá Trị Vàng).
+            <a
+              href={`tel:${product.hotline}`}
+              className="font-bold text-emerald-900 underline"
+            >
+              {product.hotline}
+            </a>{" "}
+            (Dự án Hạt Lành Tràng Xá – Gieo Giá Trị Vàng).
           </div>
         </div>
 
         <div className="mt-4 flex justify-end">
           <button
             type="button"
-            onClick={onCloseModal}
+            onClick={handleClose}
             className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 cursor-pointer"
           >
-            Đã kiểm tra xong
+            Xem toàn bộ gian hàng
           </button>
         </div>
       </div>
@@ -217,7 +257,7 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
 };
 
 /**
- * Hook tự động mở modal truy xuất nguồn gốc khi khách quét QR có tham số ?qr=MÃ_SP
+ * Hook tự động mở modal truy xuất nguồn gốc khi khách quét QR có tham số ?qr=MÃ_SP hoặc ?batch=MÃ_LÔ
  */
 export const useQrScanAutoOpen = (
   products: ProductTraceInfo[],
@@ -227,12 +267,16 @@ export const useQrScanAutoOpen = (
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const scannedCode = params.get("qr");
-    const scannedBatch = params.get("batch");
+    const scannedCode = (params.get("qr") || params.get("batch") || "").trim();
+    const scannedBatch = (params.get("batch") || "").trim();
     if (!scannedCode) return;
 
+    const target = scannedCode.toLowerCase();
     const matched = products.find(
-      (item) => item.code.toLowerCase() === scannedCode.toLowerCase()
+      (item) =>
+        item.code.toLowerCase() === target ||
+        item.batchCode.toLowerCase() === target ||
+        item.id.toLowerCase() === target
     );
     if (matched) {
       setSelectedProduct(

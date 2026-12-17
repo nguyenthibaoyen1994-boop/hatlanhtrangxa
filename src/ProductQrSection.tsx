@@ -1,17 +1,33 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { SAMPLE_TRACE_PRODUCTS, ProductTraceInfo } from "./data/qrProducts";
 import {
   ProductQrBadgeCard,
   ProductQrTraceModal,
   useQrScanAutoOpen,
 } from "./components/ProductQrVerifier";
+import { QrEncodeMode } from "./components/common/QrVisual";
 
-export default function ProductQrSection() {
+interface ProductQrSectionProps {
+  extraProducts?: ProductTraceInfo[];
+  qrMode?: QrEncodeMode;
+  publicBaseUrl?: string;
+}
+
+export default function ProductQrSection({
+  extraProducts = [],
+  qrMode = "link",
+  publicBaseUrl,
+}: ProductQrSectionProps) {
   const [products] = useState<ProductTraceInfo[]>(SAMPLE_TRACE_PRODUCTS);
   const [activeProduct, setActiveProduct] = useState<ProductTraceInfo | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
-  useQrScanAutoOpen(products, setActiveProduct, setModalOpen);
+  const searchableProducts = useMemo(
+    () => [...products, ...extraProducts],
+    [products, extraProducts]
+  );
+
+  useQrScanAutoOpen(searchableProducts, setActiveProduct, setModalOpen);
 
   return (
     <section className="space-y-4">
@@ -20,6 +36,8 @@ export default function ProductQrSection() {
           <ProductQrBadgeCard
             key={item.id}
             product={item}
+            qrMode={qrMode}
+            publicBaseUrl={publicBaseUrl}
             onOpenDetails={() => {
               setActiveProduct(item);
               setModalOpen(true);

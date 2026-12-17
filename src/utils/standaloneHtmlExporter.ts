@@ -1380,14 +1380,77 @@ const SAMPLE_TRACE_PRODUCTS = [
   },
 ];
 
-function buildProductVerifyUrl(product) {
-  const baseUrl =
-    typeof window !== 'undefined'
-      ? window.location.origin + window.location.pathname
-      : 'https://hatlanhtrangxa.vn/';
+const QR_PUBLIC_URL_STORAGE_KEY_STANDALONE = 'hltx_qr_public_base_url_v1';
+
+function isPrivatePreviewHostStandalone() {
+  if (typeof window === 'undefined') return false;
+  const host = String(window.location.hostname || '').trim().toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.indexOf('ais-dev-') === 0 ||
+    host.indexOf('ais-pre-') === 0
+  );
+}
+
+function getConfiguredQrBaseUrlStandalone(overrideUrl) {
+  const candidate = String(overrideUrl || '').trim();
+  if (/^https?:\\/\\//i.test(candidate)) {
+    return candidate.split('?')[0].split('#')[0];
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = String(localStorage.getItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE) || '').trim();
+      if (/^https?:\\/\\//i.test(saved)) {
+        return saved.split('?')[0].split('#')[0];
+      }
+    } catch (e) {}
+    if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+      return window.location.origin + window.location.pathname;
+    }
+  }
+  return 'https://hatlanhtrangxa.vn/';
+}
+
+function formatDirectProductQrTextStandalone(info) {
+  const lines = [
+    'HAT LANH TRANG XA - GIEO GIA TRI VANG',
+    'San pham: ' + (info.name || 'Hat Lanh Trang Xa'),
+    'Ma lo: ' + (info.batchCode || '') + (info.code && info.code !== info.batchCode ? ' (' + info.code + ')' : ''),
+  ];
+  if (info.price && Number(info.price) > 0) {
+    lines.push('Gia: ' + Number(info.price).toLocaleString('vi-VN') + 'd' + (info.weight ? ' / ' + info.weight : ''));
+  } else if (info.weight) {
+    lines.push('Quy cach: ' + info.weight);
+  }
+  if (info.mfgDate || info.expiryDate) {
+    lines.push('NSX: ' + (info.mfgDate || 'Moi rang') + ' | HSD: ' + (info.expiryDate || '6 thang'));
+  }
+  if (info.ingredients) {
+    const shortIng = info.ingredients.length > 90 ? info.ingredients.slice(0, 87) + '...' : info.ingredients;
+    lines.push('Thanh phan: ' + shortIng);
+  }
+  lines.push('SX: Truong THCS Trang Xa - Phan hieu Dong Bo, Thai Nguyen');
+  lines.push('SDT: ' + (info.hotline || '0817822301'));
+  return lines.join('\\n');
+}
+
+function buildProductVerifyUrl(product, overrideUrl) {
+  const baseUrl = getConfiguredQrBaseUrlStandalone(overrideUrl);
   const params = new URLSearchParams({
     qr: product.code,
     batch: product.batchCode,
+  });
+  return baseUrl + '?' + params.toString();
+}
+
+function buildBatchVerifyUrl(code, overrideUrl) {
+  const trimmed = String(code || '').trim();
+  if (/^https?:\\/\\//i.test(trimmed)) return trimmed;
+  const baseUrl = getConfiguredQrBaseUrlStandalone(overrideUrl);
+  const params = new URLSearchParams({
+    qr: trimmed || 'TX-MV-021226',
+    batch: trimmed || 'TX-MV-021226',
   });
   return baseUrl + '?' + params.toString();
 }
@@ -3139,21 +3202,83 @@ function App() {
   });
   const [selectedTraceProduct, setSelectedTraceProduct] = useState(SAMPLE_TRACE_PRODUCTS[0]);
   const [qrTraceModalOpen, setQrTraceModalOpen] = useState(false);
+  const [publicQrBaseUrl, setPublicQrBaseUrl] = useState(() => {
+    try { return localStorage.getItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE) || ''; } catch (e) { return ''; }
+  });
+  const isPreviewEnvStandalone = isPrivatePreviewHostStandalone();
+  const [qrMode, setQrMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE) || '';
+      if (/^https?:\\/\\//i.test(saved)) return 'link';
+    } catch (e) {}
+    return isPrivatePreviewHostStandalone() ? 'direct' : 'link';
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const params = new URLSearchParams(window.location.search);
-      const scannedCode = params.get('qr');
-      const scannedBatch = params.get('batch');
+      const scannedCode = String(params.get('qr') || params.get('batch') || '').trim();
+      const scannedBatch = String(params.get('batch') || '').trim();
       if (!scannedCode) return;
-      const matched = SAMPLE_TRACE_PRODUCTS.find(
-        (item) => item.code.toLowerCase() === scannedCode.toLowerCase()
+      const target = scannedCode.toLowerCase();
+      setBatchCode(scannedBatch || scannedCode);
+
+      const sampleMatch = SAMPLE_TRACE_PRODUCTS.find(
+        (item) =>
+          item.code.toLowerCase() === target ||
+          item.batchCode.toLowerCase() === target ||
+          item.id.toLowerCase() === target
       );
-      if (matched) {
+      if (sampleMatch) {
         setSelectedTraceProduct(
-          scannedBatch ? Object.assign({}, matched, { batchCode: scannedBatch }) : matched
+          scannedBatch ? Object.assign({}, sampleMatch, { batchCode: scannedBatch }) : sampleMatch
         );
+        setQrTraceModalOpen(true);
+        return;
+      }
+
+      const prodMatch = (products || []).find(
+        (p) =>
+          String(p.latestBatchCode || '').toLowerCase() === target ||
+          String(p.sku || '').toLowerCase() === target ||
+          String(p.id || '').toLowerCase() === target
+      );
+      const batchList = (BAKED && Array.isArray(BAKED.batches)) ? BAKED.batches : [];
+      const batchMatch = batchList.find(
+        (b) =>
+          String(b.batchCode || '').toLowerCase() === target ||
+          (prodMatch && b.productId === prodMatch.id)
+      );
+      if (prodMatch || batchMatch) {
+        const resolvedName = (prodMatch && prodMatch.name) || (batchMatch && batchMatch.productName) || 'Sản phẩm Hạt Lành Tràng Xá';
+        const resolvedBatch = scannedBatch || (batchMatch && batchMatch.batchCode) || (prodMatch && prodMatch.latestBatchCode) || scannedCode;
+        setSelectedTraceProduct({
+          id: (prodMatch && prodMatch.id) || (batchMatch && batchMatch.id) || resolvedBatch,
+          code: (prodMatch && prodMatch.sku) || resolvedBatch,
+          name: resolvedName,
+          batchCode: resolvedBatch,
+          mfgDate: formatDateVN((batchMatch && batchMatch.roastedDate) || (prodMatch && prodMatch.latestRoastDate)),
+          expiryDate:
+            batchMatch && batchMatch.expiryDate
+              ? formatDateVN(batchMatch.expiryDate)
+              : '6 tháng kể từ ngày rang',
+          price: (prodMatch && Number(prodMatch.price)) || 0,
+          weight: (prodMatch && prodMatch.packaging) || '',
+          origin:
+            (batchMatch && batchMatch.farmerHousehold) ||
+            (prodMatch && prodMatch.farmerHousehold) ||
+            'Hộ sản xuất & vùng hạt sạch Tràng Xá, tỉnh Thái Nguyên.',
+          productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
+          ingredients:
+            (prodMatch && prodMatch.ingredients) ||
+            'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
+          usage:
+            (prodMatch && prodMatch.description) ||
+            'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
+          storage: 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
+          hotline: hotline || (BAKED && BAKED.contactPhone) || '0817822301',
+        });
         setQrTraceModalOpen(true);
       }
     } catch (e) {}
@@ -7427,9 +7552,24 @@ function App() {
             <div className="bg-[#FFFDF7] rounded-xl border border-[#2B5938]/15 p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-[#2B5938]/15">
                 <img
-                  src={getQrImgUrl('HATLANHTRANGXA:' + activePassport.batchCode, 120)}
+                  src={getQrImgUrl(
+                    qrMode === 'direct'
+                      ? formatDirectProductQrTextStandalone({
+                          name: activePassport.productName,
+                          batchCode: activePassport.batchCode,
+                          weight: activePassport.packaging,
+                          mfgDate: formatDateVN(activePassport.roastedDate),
+                          expiryDate: activePassport.expiryDate
+                            ? formatDateVN(activePassport.expiryDate)
+                            : '6 thang ke tu ngay rang',
+                          ingredients: activePassport.ingredients,
+                          hotline: phoneDisplay,
+                        })
+                      : buildBatchVerifyUrl(activePassport.batchCode, publicQrBaseUrl),
+                    240
+                  )}
                   alt={'QR ' + activePassport.batchCode}
-                  className="w-24 h-24 rounded-xl border border-emerald-200 bg-white p-1 shrink-0"
+                  className="w-32 h-32 rounded-xl border border-emerald-200 bg-white p-1.5 shrink-0 shadow-2xs"
                 />
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 text-xs text-[#2E7D32] font-semibold">
@@ -7477,20 +7617,63 @@ function App() {
 
           {/* TEM QR XÁC THỰC & IN NHÃN SẢN PHẨM */}
           <div className="space-y-3 pt-3 border-t border-[#2B5938]/15">
-            <div className="space-y-1">
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
-                <Icon name="QrCode" className="w-4 h-4" />
-                <span>Tem QR Xác Thực &amp; In Nhãn Sản Phẩm</span>
-              </p>
-              <p className="text-xs sm:text-sm text-[#526355]">
-                Quét mã QR bằng điện thoại để mở ngay hồ sơ truy xuất nguồn gốc, hoặc nhấn{' '}
-                <strong className="text-[#14532D]">Tải QR in tem</strong> để tải ảnh PNG dán trực tiếp lên bao bì.
-              </p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
+                  <Icon name="QrCode" className="w-4 h-4" />
+                  <span>Tem QR Xác Thực &amp; In Nhãn Sản Phẩm</span>
+                </p>
+                <p className="text-xs sm:text-sm text-[#526355]">
+                  {qrMode === 'direct'
+                    ? 'Đang bật chế độ QR đọc trực tiếp: quét bằng Zalo hoặc Camera điện thoại sẽ hiện thẳng thông tin sản phẩm mà không cần tài khoản hay đăng nhập.'
+                    : 'Đang bật chế độ QR mở link web công khai: quét bằng iPhone/Android sẽ mở thẳng bảng xác thực sản phẩm trên trang web mà không cần đăng nhập.'}
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#F0FDF4] border border-emerald-200 self-start shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setQrMode('direct')}
+                  className={'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ' + (qrMode === 'direct' ? 'bg-[#16A34A] text-white shadow-2xs' : 'text-[#14532D] hover:bg-[#DCFCE7]')}
+                >
+                  ⚡ Đọc ngay (không cần TK)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQrMode('link')}
+                  className={'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ' + (qrMode === 'link' ? 'bg-[#16A34A] text-white shadow-2xs' : 'text-[#14532D] hover:bg-[#DCFCE7]')}
+                >
+                  🌐 Mở link web
+                </button>
+              </div>
             </div>
+            {isPreviewEnvStandalone && qrMode === 'link' && !/^https?:\\/\\//i.test(publicQrBaseUrl) && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-amber-950">
+                <span className="flex-1">
+                  <strong>Lưu ý:</strong> Bạn đang xem bản thử nội bộ (Google yêu cầu đăng nhập khi mở từ máy khác). Dán link web công khai (GitHub Pages / trang đã xuất bản) vào đây để khách quét mở thẳng không cần tài khoản:
+                </span>
+                <input
+                  type="url"
+                  value={publicQrBaseUrl}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPublicQrBaseUrl(val);
+                    try {
+                      if (val.trim()) localStorage.setItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE, val.trim());
+                      else localStorage.removeItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE);
+                    } catch (err) {}
+                  }}
+                  placeholder="https://...github.io/..."
+                  className="w-52 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs text-[#14532D] focus:outline-none focus:border-emerald-600 shrink-0"
+                />
+              </div>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {SAMPLE_TRACE_PRODUCTS.map((tp) => {
-                const verifyUrl = buildProductVerifyUrl(tp);
-                const qrUrl = getQrImgUrl(verifyUrl, 240);
+                const qrData =
+                  qrMode === 'direct'
+                    ? formatDirectProductQrTextStandalone(tp)
+                    : buildProductVerifyUrl(tp, publicQrBaseUrl);
+                const qrUrl = getQrImgUrl(qrData, 260);
                 return (
                   <div key={tp.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
                     <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
@@ -7498,12 +7681,12 @@ function App() {
                         <img
                           src={qrUrl}
                           alt={'Mã QR ' + tp.name}
-                          className="w-[132px] h-[132px] rounded-lg bg-white block"
+                          className="w-[136px] h-[136px] rounded-lg bg-white block"
                         />
                       </div>
                       <div className="flex-1 text-left space-y-1.5">
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                          <span>QR Truy xuất nguồn gốc</span>
+                          <span>{qrMode === 'direct' ? 'QR Đọc trực tiếp (Không cần TK)' : 'QR Truy xuất nguồn gốc'}</span>
                         </div>
                         <h4 className="text-base font-bold text-slate-900">{tp.name}</h4>
                         <p className="text-xs text-slate-600">
