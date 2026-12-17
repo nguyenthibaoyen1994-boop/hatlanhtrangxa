@@ -1412,17 +1412,149 @@ export default function App() {
   );
 
   const pageBackgroundLayer = (
-    /* Lớp ảnh nền ẩn toàn trang - Đặt ngay đầu thẻ bao ngoài cùng trong App.tsx */
+    /* Lớp ảnh nền phong cảnh sống động nhẹ nhàng toàn trang */
     <div
       aria-hidden="true"
       className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
     >
+      {/* Nền đồi bậc thang & nông sản Tràng Xá chuyển động nhịp thở êm dịu */}
       <div
-        className="w-full h-full bg-cover bg-center bg-no-repeat opacity-50 scale-105 transition-opacity duration-500"
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-50 hl-bg-drift"
         style={{
           backgroundImage: `url('${PAGE_BACKGROUND_IMAGE}')`,
         }}
       />
+
+      {/* Lớp chuyển động nhẹ vùng người dân thu hoạch trên ruộng bậc thang bên phải */}
+      <div
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-45 hl-bg-farmers-sway"
+        style={{
+          backgroundImage: `url('${PAGE_BACKGROUND_IMAGE}')`,
+          WebkitMaskImage:
+            'radial-gradient(ellipse 28% 24% at 75% 49%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+          maskImage:
+            'radial-gradient(ellipse 28% 24% at 75% 49%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+        }}
+      />
+
+      {/* Lớp sóng gió nhẹ vùng người dân & ruộng bậc thang bên trái */}
+      <div
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-45 hl-bg-terrace-breeze"
+        style={{
+          backgroundImage: `url('${PAGE_BACKGROUND_IMAGE}')`,
+          WebkitMaskImage:
+            'radial-gradient(ellipse 32% 24% at 28% 48%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+          maskImage:
+            'radial-gradient(ellipse 32% 24% at 28% 48%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+        }}
+      />
+
+      {/* Lớp lá cây & bông lúa tiền cảnh đung đưa nhẹ theo gió */}
+      <div
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-40 hl-bg-foliage-sway"
+        style={{
+          backgroundImage: `url('${PAGE_BACKGROUND_IMAGE}')`,
+          WebkitMaskImage:
+            'radial-gradient(ellipse 46% 24% at 80% 82%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 58%, transparent 100%)',
+          maskImage:
+            'radial-gradient(ellipse 46% 24% at 80% 82%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 58%, transparent 100%)',
+        }}
+      />
+
+      {/* Ánh nắng sớm dịu nhẹ từ góc trên trái */}
+      <div
+        className="absolute -top-24 -left-24 w-[65vw] h-[55vh] rounded-full hl-bg-sunray"
+        style={{
+          background:
+            'radial-gradient(circle at 25% 25%, rgba(254, 249, 195, 0.55) 0%, rgba(253, 230, 138, 0.22) 40%, transparent 72%)',
+        }}
+      />
+
+      {/* Mây sương núi cao trôi chậm ngang bầu trời Tràng Xá */}
+      <div
+        className="absolute top-[4%] -left-[12%] w-[62vw] h-[22vh] rounded-full blur-2xl hl-bg-cloud-1"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(255,255,255,0.52) 0%, rgba(236,253,245,0.2) 55%, transparent 78%)',
+        }}
+      />
+      <div
+        className="absolute top-[11%] right-[-10%] w-[58vw] h-[20vh] rounded-full blur-2xl hl-bg-cloud-2"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(255,253,247,0.46) 0%, rgba(220,252,231,0.18) 55%, transparent 78%)',
+        }}
+      />
+
+      {/* Vài cánh chim nhỏ chao lượn nhẹ trên bầu trời sương sớm */}
+      <svg
+        className="absolute top-[13%] left-0 w-7 h-4 text-[#1E3A24]/45 hl-bg-bird-1"
+        viewBox="0 0 36 16"
+        fill="none"
+      >
+        <path
+          className="hl-bg-wing"
+          d="M2 11 C7 3, 13 3, 18 9 C23 3, 29 3, 34 11"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+      <svg
+        className="absolute top-[17%] left-0 w-5 h-3 text-[#1E3A24]/35 hl-bg-bird-2"
+        viewBox="0 0 36 16"
+        fill="none"
+      >
+        <path
+          className="hl-bg-wing"
+          d="M2 11 C7 3, 13 3, 18 9 C23 3, 29 3, 34 11"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          style={{ animationDelay: '0.35s' }}
+        />
+      </svg>
+      <svg
+        className="absolute top-[9%] left-0 w-6 h-3.5 text-[#1E3A24]/30 hl-bg-bird-3"
+        viewBox="0 0 36 16"
+        fill="none"
+      >
+        <path
+          className="hl-bg-wing"
+          d="M2 11 C7 3, 13 3, 18 9 C23 3, 29 3, 34 11"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          style={{ animationDelay: '0.65s' }}
+        />
+      </svg>
+
+      {/* Vài hạt nắng & chiếc lá nhỏ bay nhẹ trong gió núi */}
+      {[
+        { left: '14%', top: '42%', size: 7, color: 'rgba(250, 204, 21, 0.55)', delay: '0s', dur: '13s', leaf: false },
+        { left: '29%', top: '58%', size: 9, color: 'rgba(34, 197, 94, 0.42)', delay: '2.5s', dur: '15s', leaf: true },
+        { left: '54%', top: '46%', size: 6, color: 'rgba(253, 224, 71, 0.52)', delay: '5s', dur: '14s', leaf: false },
+        { left: '72%', top: '52%', size: 9, color: 'rgba(22, 163, 74, 0.42)', delay: '1.5s', dur: '16s', leaf: true },
+        { left: '84%', top: '40%', size: 7, color: 'rgba(250, 204, 21, 0.48)', delay: '6.5s', dur: '12.5s', leaf: false },
+        { left: '42%', top: '70%', size: 8, color: 'rgba(74, 222, 128, 0.4)', delay: '4s', dur: '15.5s', leaf: true },
+      ].map((mote, idx) => (
+        <span
+          key={idx}
+          className="absolute hl-bg-mote"
+          style={{
+            left: mote.left,
+            top: mote.top,
+            width: `${mote.size}px`,
+            height: mote.leaf ? `${Math.round(mote.size * 0.62)}px` : `${mote.size}px`,
+            borderRadius: mote.leaf ? '70% 10% 70% 10%' : '9999px',
+            backgroundColor: mote.color,
+            boxShadow: mote.leaf ? 'none' : '0 0 8px rgba(254, 240, 138, 0.65)',
+            animationDelay: mote.delay,
+            animationDuration: mote.dur,
+          }}
+        />
+      ))}
+
       {/* Lớp phủ dịu mắt tông xanh lá mạ - kem giúp nổi bật chữ và thẻ sản phẩm */}
       <div className="absolute inset-0 bg-gradient-to-b from-lime-50/30 via-white/25 to-emerald-50/35" />
     </div>

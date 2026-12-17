@@ -6107,19 +6107,107 @@ function App() {
 
   return (
     <div id="dau-trang" className="relative min-h-screen text-[#14532D] font-sans overflow-x-clip">
-      {/* Lớp ảnh nền ẩn toàn trang */}
+      {/* Lớp ảnh nền phong cảnh sống động nhẹ nhàng toàn trang */}
       <div
         aria-hidden="true"
         className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
       >
         <div
-          className="w-full h-full bg-cover bg-center bg-no-repeat opacity-50 scale-105 transition-opacity duration-500"
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-50 hl-bg-drift"
           style={
             BAKED.pageBackgroundImage
               ? { backgroundImage: 'url("' + BAKED.pageBackgroundImage + '")' }
               : undefined
           }
         />
+        {BAKED.pageBackgroundImage && (
+          <>
+            <div
+              className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-45 hl-bg-farmers-sway"
+              style={{
+                backgroundImage: 'url("' + BAKED.pageBackgroundImage + '")',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 28% 24% at 75% 49%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+                maskImage:
+                  'radial-gradient(ellipse 28% 24% at 75% 49%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-45 hl-bg-terrace-breeze"
+              style={{
+                backgroundImage: 'url("' + BAKED.pageBackgroundImage + '")',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 32% 24% at 28% 48%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+                maskImage:
+                  'radial-gradient(ellipse 32% 24% at 28% 48%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-40 hl-bg-foliage-sway"
+              style={{
+                backgroundImage: 'url("' + BAKED.pageBackgroundImage + '")',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 46% 24% at 80% 82%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 58%, transparent 100%)',
+                maskImage:
+                  'radial-gradient(ellipse 46% 24% at 80% 82%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 58%, transparent 100%)',
+              }}
+            />
+          </>
+        )}
+        <div
+          className="absolute -top-24 -left-24 w-[65vw] h-[55vh] rounded-full hl-bg-sunray"
+          style={{
+            background:
+              'radial-gradient(circle at 25% 25%, rgba(254, 249, 195, 0.55) 0%, rgba(253, 230, 138, 0.22) 40%, transparent 72%)',
+          }}
+        />
+        <div
+          className="absolute top-[4%] -left-[12%] w-[62vw] h-[22vh] rounded-full blur-2xl hl-bg-cloud-1"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(255,255,255,0.52) 0%, rgba(236,253,245,0.2) 55%, transparent 78%)',
+          }}
+        />
+        <div
+          className="absolute top-[11%] right-[-10%] w-[58vw] h-[20vh] rounded-full blur-2xl hl-bg-cloud-2"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(255,253,247,0.46) 0%, rgba(220,252,231,0.18) 55%, transparent 78%)',
+          }}
+        />
+        <svg className="absolute top-[13%] left-0 w-7 h-4 text-[#1E3A24]/45 hl-bg-bird-1" viewBox="0 0 36 16" fill="none">
+          <path className="hl-bg-wing" d="M2 11 C7 3, 13 3, 18 9 C23 3, 29 3, 34 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+        <svg className="absolute top-[17%] left-0 w-5 h-3 text-[#1E3A24]/35 hl-bg-bird-2" viewBox="0 0 36 16" fill="none">
+          <path className="hl-bg-wing" d="M2 11 C7 3, 13 3, 18 9 C23 3, 29 3, 34 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ animationDelay: '0.35s' }} />
+        </svg>
+        <svg className="absolute top-[9%] left-0 w-6 h-3.5 text-[#1E3A24]/30 hl-bg-bird-3" viewBox="0 0 36 16" fill="none">
+          <path className="hl-bg-wing" d="M2 11 C7 3, 13 3, 18 9 C23 3, 29 3, 34 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ animationDelay: '0.65s' }} />
+        </svg>
+        {[
+          { left: '14%', top: '42%', size: 7, color: 'rgba(250, 204, 21, 0.55)', delay: '0s', dur: '13s', leaf: false },
+          { left: '29%', top: '58%', size: 9, color: 'rgba(34, 197, 94, 0.42)', delay: '2.5s', dur: '15s', leaf: true },
+          { left: '54%', top: '46%', size: 6, color: 'rgba(253, 224, 71, 0.52)', delay: '5s', dur: '14s', leaf: false },
+          { left: '72%', top: '52%', size: 9, color: 'rgba(22, 163, 74, 0.42)', delay: '1.5s', dur: '16s', leaf: true },
+          { left: '84%', top: '40%', size: 7, color: 'rgba(250, 204, 21, 0.48)', delay: '6.5s', dur: '12.5s', leaf: false },
+          { left: '42%', top: '70%', size: 8, color: 'rgba(74, 222, 128, 0.4)', delay: '4s', dur: '15.5s', leaf: true },
+        ].map((mote, idx) => (
+          <span
+            key={idx}
+            className="absolute hl-bg-mote"
+            style={{
+              left: mote.left,
+              top: mote.top,
+              width: mote.size + 'px',
+              height: (mote.leaf ? Math.round(mote.size * 0.62) : mote.size) + 'px',
+              borderRadius: mote.leaf ? '70% 10% 70% 10%' : '9999px',
+              backgroundColor: mote.color,
+              boxShadow: mote.leaf ? 'none' : '0 0 8px rgba(254, 240, 138, 0.65)',
+              animationDelay: mote.delay,
+              animationDuration: mote.dur,
+            }}
+          />
+        ))}
         <div className="absolute inset-0 bg-gradient-to-b from-lime-50/30 via-white/25 to-emerald-50/35" />
       </div>
 
@@ -10634,6 +10722,70 @@ export async function exportStandaloneHtml({
     .hl-seed-float-2 { animation: hl-seed-float-2 6.8s ease-in-out infinite; }
     .hl-seed-bob { animation: hl-seed-bob 6.2s ease-in-out infinite; }
     .hl-seed-sway { animation: hl-seed-sway 7.4s ease-in-out infinite; }
+    @keyframes hl-bg-drift {
+      0%, 100% { transform: scale(1.06) translate3d(0%, 0%, 0); }
+      33% { transform: scale(1.095) translate3d(-1.3%, -0.8%, 0); }
+      66% { transform: scale(1.08) translate3d(1.1%, -0.4%, 0); }
+    }
+    @keyframes hl-bg-farmers-sway {
+      0%, 100% { transform: translate3d(0px, 0px, 0) skewX(0deg); }
+      40% { transform: translate3d(4.5px, -3.5px, 0) skewX(0.95deg); }
+      75% { transform: translate3d(-2.5px, 1.5px, 0) skewX(-0.55deg); }
+    }
+    @keyframes hl-bg-terrace-breeze {
+      0%, 100% { transform: translate3d(0px, 0px, 0) skewX(0deg); }
+      50% { transform: translate3d(-5px, 1.8px, 0) skewX(-1.1deg); }
+    }
+    @keyframes hl-bg-foliage-sway {
+      0%, 100% { transform: translate3d(0px, 0px, 0) rotate(0deg); }
+      50% { transform: translate3d(4px, -2px, 0) rotate(0.45deg); }
+    }
+    @keyframes hl-bg-cloud-drift {
+      0% { transform: translate3d(-18%, 0, 0); opacity: 0.22; }
+      50% { opacity: 0.44; }
+      100% { transform: translate3d(22%, 0, 0); opacity: 0.22; }
+    }
+    @keyframes hl-bg-sunray-pulse {
+      0%, 100% { opacity: 0.24; transform: scale(1) rotate(-12deg); }
+      50% { opacity: 0.48; transform: scale(1.06) rotate(-9deg); }
+    }
+    @keyframes hl-bg-bird-glide {
+      0% { transform: translate3d(-12vw, 18px, 0) scale(0.85); opacity: 0; }
+      10% { opacity: 0.55; }
+      50% { transform: translate3d(48vw, -16px, 0) scale(1); opacity: 0.65; }
+      90% { opacity: 0.45; }
+      100% { transform: translate3d(112vw, 10px, 0) scale(0.82); opacity: 0; }
+    }
+    @keyframes hl-bg-wing-flap {
+      0%, 100% { transform: scaleY(1); }
+      50% { transform: scaleY(0.55); }
+    }
+    @keyframes hl-bg-mote-float {
+      0% { transform: translate3d(0px, 14px, 0) rotate(0deg) scale(0.85); opacity: 0; }
+      20% { opacity: 0.58; }
+      55% { transform: translate3d(24px, -26px, 0) rotate(18deg) scale(1.08); opacity: 0.65; }
+      85% { opacity: 0.4; }
+      100% { transform: translate3d(44px, -58px, 0) rotate(-14deg) scale(0.85); opacity: 0; }
+    }
+    .hl-bg-drift { animation: hl-bg-drift 28s ease-in-out infinite; will-change: transform; }
+    .hl-bg-farmers-sway { animation: hl-bg-farmers-sway 6.2s ease-in-out infinite; will-change: transform; }
+    .hl-bg-terrace-breeze { animation: hl-bg-terrace-breeze 7.6s ease-in-out infinite; will-change: transform; }
+    .hl-bg-foliage-sway { animation: hl-bg-foliage-sway 5.4s ease-in-out infinite; will-change: transform; }
+    .hl-bg-cloud-1 { animation: hl-bg-cloud-drift 38s ease-in-out infinite alternate; will-change: transform, opacity; }
+    .hl-bg-cloud-2 { animation: hl-bg-cloud-drift 48s ease-in-out infinite alternate-reverse; will-change: transform, opacity; }
+    .hl-bg-sunray { animation: hl-bg-sunray-pulse 11s ease-in-out infinite; will-change: transform, opacity; }
+    .hl-bg-bird-1 { animation: hl-bg-bird-glide 26s linear infinite; will-change: transform, opacity; }
+    .hl-bg-bird-2 { animation: hl-bg-bird-glide 32s linear 8s infinite; will-change: transform, opacity; }
+    .hl-bg-bird-3 { animation: hl-bg-bird-glide 29s linear 16s infinite; will-change: transform, opacity; }
+    .hl-bg-wing { transform-origin: center; animation: hl-bg-wing-flap 1.15s ease-in-out infinite; }
+    .hl-bg-mote { animation: hl-bg-mote-float 13s ease-in-out infinite; will-change: transform, opacity; }
+    @media (prefers-reduced-motion: reduce) {
+      .hl-bg-drift, .hl-bg-farmers-sway, .hl-bg-terrace-breeze, .hl-bg-foliage-sway,
+      .hl-bg-cloud-1, .hl-bg-cloud-2, .hl-bg-sunray, .hl-bg-bird-1, .hl-bg-bird-2,
+      .hl-bg-bird-3, .hl-bg-wing, .hl-bg-mote {
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body class="bg-[#ECFDF5] text-[#14532D] antialiased">
