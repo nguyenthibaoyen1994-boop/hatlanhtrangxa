@@ -8,33 +8,38 @@ import {
 import { QrEncodeMode } from "./components/common/QrVisual";
 
 interface ProductQrSectionProps {
+  products?: ProductTraceInfo[];
   extraProducts?: ProductTraceInfo[];
   qrMode?: QrEncodeMode;
   publicBaseUrl?: string;
 }
 
 export default function ProductQrSection({
+  products,
   extraProducts = [],
   qrMode = "link",
   publicBaseUrl,
 }: ProductQrSectionProps) {
-  const [products] = useState<ProductTraceInfo[]>(SAMPLE_TRACE_PRODUCTS);
+  const displayProducts = useMemo(
+    () => (products && products.length > 0 ? products : SAMPLE_TRACE_PRODUCTS),
+    [products]
+  );
   const [activeProduct, setActiveProduct] = useState<ProductTraceInfo | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
   const searchableProducts = useMemo(
-    () => [...products, ...extraProducts],
-    [products, extraProducts]
+    () => [...displayProducts, ...extraProducts, ...SAMPLE_TRACE_PRODUCTS],
+    [displayProducts, extraProducts]
   );
 
   useQrScanAutoOpen(searchableProducts, setActiveProduct, setModalOpen);
 
   return (
     <section className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {products.map((item) => (
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
+        {displayProducts.map((item) => (
           <ProductQrBadgeCard
-            key={item.id}
+            key={`${item.id}-${item.batchCode}`}
             product={item}
             qrMode={qrMode}
             publicBaseUrl={publicBaseUrl}

@@ -1325,57 +1325,75 @@ const DEFAULT_PRODUCTION_ADDRESS_TRACE =
 
 const SAMPLE_TRACE_PRODUCTS = [
   {
-    id: 'muoi-vung-500g',
-    code: 'HLTX-MV500',
-    name: 'Muối Vừng Truyền Thống Tràng Xá (500g)',
-    batchCode: 'LO-202612-DB01',
-    mfgDate: '12/12/2026',
-    expiryDate: '12/06/2027',
-    price: 55000,
-    weight: '500g',
-    origin: 'Vừng và lạc tuyển chọn từ vùng nguyên liệu địa phương xã Tràng Xá, tỉnh Thái Nguyên.',
+    id: 'sp-1',
+    code: 'HL-MV500',
+    name: 'Muối vừng truyền thống Tràng Xá',
+    batchCode: 'TX-MV-021226',
+    mfgDate: '08/12/2026',
+    expiryDate: '08/04/2027',
+    price: 95000,
+    weight: 'Hũ 500g',
+    origin: 'Hộ trồng lạc & vừng sạch xóm Đông Bo – Tràng Xá, tỉnh Thái Nguyên.',
     productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
     ingredients:
-      'Vừng đen/trắng rang chín tuyển chọn (72%), lạc nhân rang bùi (18%), muối hạt sạch tinh chế (8%), gia vị tự nhiên vừa ăn (2%). Không chất bảo quản tổng hợp.',
+      'Lạc đỏ Tràng Xá tuyển chọn, vừng vàng & vừng đen rang thơm thủ công, muối hạt tinh khiết rang giòn – giữ trọn vị bùi béo tự nhiên, không chất bảo quản.',
     usage:
-      'Dùng trực tiếp ăn kèm cơm nóng, xôi, bánh chưng, rau luộc hoặc trộn salad. Có thể giã thêm tùy khẩu vị gia đình.',
+      'Dùng trực tiếp với cơm nóng, xôi, cháo hoặc trộn rau củ. Đậy kín nắp sau khi dùng, bảo quản nơi khô ráo thoáng mát.',
     storage: 'Đậy kín nắp sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
     hotline: '0817822301',
   },
   {
-    id: 'bot-ngu-coc-500g',
-    code: 'HLTX-NC500',
-    name: 'Bột Ngũ Cốc Dinh Dưỡng Hạt Lành (500g)',
-    batchCode: 'LO-202612-DB02',
-    mfgDate: '14/12/2026',
-    expiryDate: '14/06/2027',
-    price: 85000,
-    weight: '500g',
-    origin: 'Các loại hạt đậu, vừng và hạt dinh dưỡng chọn lọc, chế biến tại Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên.',
+    id: 'sp-2',
+    code: 'HL-KL500',
+    name: 'Kẹo Lạc Giòn Tan Truyền Thống',
+    batchCode: 'TX-KL-011226',
+    mfgDate: '07/12/2026',
+    expiryDate: '07/03/2027',
+    price: 60000,
+    weight: 'Hũ nhựa nắp đỏ 500g',
+    origin: 'Vùng lạc đồi Tràng Xá & cơ sở nấu mạch nha thủ công tại xã Tràng Xá, tỉnh Thái Nguyên.',
     productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
     ingredients:
-      'Đỗ xanh, đỗ đen xanh lòng, hạt sen, mè đen, yến mạch/hạt dinh dưỡng rang chín xay mịn. Không phẩm màu nhân tạo.',
+      'Lạc nhân đỏ chọn lọc rang chín tới, vừng trắng thơm, mạch nha nếp cái, đường mía thô.',
     usage:
-      'Pha 3–4 muỗng bột (khoảng 25–30g) với 200ml nước ấm (60°C–80°C), khuấy đều cho tan. Có thể thêm sữa đặc, đường phèn hoặc mật ong tùy thích; uống nóng hoặc thêm đá.',
-    storage: 'Kéo kín miệng túi/hộp sau khi dùng, để nơi khô thoáng; nên sử dụng trong vòng 30 ngày sau khi mở gói.',
+      'Ngon nhất khi thưởng thức cùng trà xanh Thái Nguyên ấm nóng. Đậy kín nắp hũ sau mỗi lần mở để giữ trọn độ giòn.',
+    storage: 'Bảo quản nơi khô ráo, thoáng mát, tránh nơi ẩm ướt hoặc nắng chiếu trực tiếp để giữ độ giòn.',
     hotline: '0817822301',
   },
   {
-    id: 'keo-lac-truyen-thong',
-    code: 'HLTX-KL01',
-    name: 'Kẹo Lạc Giòn Tan Truyền Thống',
-    batchCode: 'LO-202612-DB03',
-    mfgDate: '15/12/2026',
-    expiryDate: '15/03/2027',
-    price: 35000,
-    weight: '250g',
-    origin: 'Lạc nhân và vừng thơm tuyển chọn, thực hiện theo quy trình dự án khởi nghiệp học sinh tại xã Tràng Xá, tỉnh Thái Nguyên.',
+    id: 'sp-3',
+    code: 'HL-NC500',
+    name: 'Bột ngũ cốc dinh dưỡng Tràng Xá',
+    batchCode: 'TX-NC-301126',
+    mfgDate: '06/12/2026',
+    expiryDate: '06/06/2027',
+    price: 135000,
+    weight: 'Hũ 500g',
+    origin: 'Liên kết hộ canh tác đậu & ngũ cốc sạch Tràng Xá, tỉnh Thái Nguyên.',
     productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
     ingredients:
-      'Lạc nhân rang giòn (48%), đường mía, mạch nha, vừng rang thơm, một chút muối tinh cân vị và gừng/vani tự nhiên.',
+      'Lạc đỏ Tràng Xá, hạt sen, đậu xanh, đậu đen, vừng vàng & vừng đen tuyển chọn – rang chín thủ công và nghiền mịn nguyên chất, thơm bùi tự nhiên, không đường, không chất bảo quản.',
     usage:
-      'Dùng ăn vặt trực tiếp, thưởng thức cùng trà xanh Thái Nguyên để tăng hương vị bùi ngọt, giòn tan.',
-    storage: 'Bảo quản nơi khô ráo, thoáng mát, tránh nơi ẩm ướt hoặc nắng chiếu trực tiếp để giữ độ giòn.',
+      'Pha 3 thìa bột (30g) với 200ml nước ấm 70–80°C, khuấy đều. Có thể thêm sữa tươi hoặc mật ong tùy khẩu vị.',
+    storage: 'Đậy kín nắp sau khi dùng, để nơi khô thoáng; nên sử dụng trong vòng 30 ngày sau khi mở.',
+    hotline: '0817822301',
+  },
+  {
+    id: 'sp-4',
+    code: 'HL-CB1000',
+    name: 'Combo Quà Quê Hạt Lành (Muối vừng 500g + Kẹo lạc 500g)',
+    batchCode: 'TX-CB-021226',
+    mfgDate: '04/12/2026',
+    expiryDate: '04/03/2027',
+    price: 170000,
+    weight: 'Hộp quà 1000g (2 x 500g)',
+    origin: 'Tuyển chọn từ các mẻ rang đặc trưng xã Tràng Xá, tỉnh Thái Nguyên.',
+    productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
+    ingredients:
+      '1 Hũ Muối vừng truyền thống Tràng Xá 500g + 1 Hũ Kẹo Lạc Truyền Thống 500g kèm túi giấy quà tặng và thiệp nguồn gốc.',
+    usage:
+      'Mỗi sản phẩm trong combo có mã QR truy xuất mẻ rang riêng. Bảo quản nơi khô ráo, tránh nắng trực tiếp.',
+    storage: 'Đậy kín nắp sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
     hotline: '0817822301',
   },
 ];
@@ -3200,7 +3218,48 @@ function App() {
   const [brandLogo, setBrandLogo] = useState(() => {
     try { return localStorage.getItem(LS_KEYS.LOGO) || BAKED.brandLogo || ''; } catch (e) { return BAKED.brandLogo || ''; }
   });
-  const [selectedTraceProduct, setSelectedTraceProduct] = useState(SAMPLE_TRACE_PRODUCTS[0]);
+  const liveTraceProducts = useMemo(() => {
+    const activeProds = (products || []).filter((p) => p && p.isActive !== false);
+    if (activeProds.length === 0) return SAMPLE_TRACE_PRODUCTS;
+    const batchList = (BAKED && Array.isArray(BAKED.batches)) ? BAKED.batches : [];
+    return activeProds.map((p) => {
+      const code = p.latestBatchCode || p.sku || p.id;
+      const matchedBatch = batchList.find(
+        (b) =>
+          String(b.batchCode || '').toUpperCase() === String(code).toUpperCase() ||
+          b.productId === p.id
+      );
+      return {
+        id: p.id,
+        code: p.sku || code,
+        name: p.name,
+        batchCode: (matchedBatch && matchedBatch.batchCode) || code,
+        mfgDate: formatDateVN((matchedBatch && matchedBatch.roastedDate) || p.latestRoastDate),
+        expiryDate:
+          matchedBatch && matchedBatch.expiryDate
+            ? formatDateVN(matchedBatch.expiryDate)
+            : '6 tháng kể từ ngày sản xuất',
+        price: Number(p.price) || 0,
+        weight: p.packaging || (matchedBatch && matchedBatch.packaging) || '',
+        origin:
+          p.farmerHousehold ||
+          (matchedBatch && matchedBatch.originNote) ||
+          'Vùng nguyên liệu nông sản sạch xã Tràng Xá, tỉnh Thái Nguyên.',
+        productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
+        ingredients:
+          p.ingredients ||
+          'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
+        usage:
+          p.usageGuide ||
+          p.description ||
+          'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
+        storage: 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
+        hotline: hotline || (BAKED && BAKED.contactPhone) || '0817822301',
+      };
+    });
+  }, [products, hotline]);
+
+  const [selectedTraceProduct, setSelectedTraceProduct] = useState(() => liveTraceProducts[0] || SAMPLE_TRACE_PRODUCTS[0]);
   const [qrTraceModalOpen, setQrTraceModalOpen] = useState(false);
   const [publicQrBaseUrl, setPublicQrBaseUrl] = useState(() => {
     try { return localStorage.getItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE) || ''; } catch (e) { return ''; }
@@ -3224,6 +3283,20 @@ function App() {
       const target = scannedCode.toLowerCase();
       setBatchCode(scannedBatch || scannedCode);
 
+      const liveMatch = liveTraceProducts.find(
+        (item) =>
+          String(item.code || '').toLowerCase() === target ||
+          String(item.batchCode || '').toLowerCase() === target ||
+          String(item.id || '').toLowerCase() === target
+      );
+      if (liveMatch) {
+        setSelectedTraceProduct(
+          scannedBatch ? Object.assign({}, liveMatch, { batchCode: scannedBatch }) : liveMatch
+        );
+        setQrTraceModalOpen(true);
+        return;
+      }
+
       const sampleMatch = SAMPLE_TRACE_PRODUCTS.find(
         (item) =>
           item.code.toLowerCase() === target ||
@@ -3238,43 +3311,35 @@ function App() {
         return;
       }
 
-      const prodMatch = (products || []).find(
-        (p) =>
-          String(p.latestBatchCode || '').toLowerCase() === target ||
-          String(p.sku || '').toLowerCase() === target ||
-          String(p.id || '').toLowerCase() === target
-      );
       const batchList = (BAKED && Array.isArray(BAKED.batches)) ? BAKED.batches : [];
       const batchMatch = batchList.find(
-        (b) =>
-          String(b.batchCode || '').toLowerCase() === target ||
-          (prodMatch && b.productId === prodMatch.id)
+        (b) => String(b.batchCode || '').toLowerCase() === target
       );
-      if (prodMatch || batchMatch) {
-        const resolvedName = (prodMatch && prodMatch.name) || (batchMatch && batchMatch.productName) || 'Sản phẩm Hạt Lành Tràng Xá';
-        const resolvedBatch = scannedBatch || (batchMatch && batchMatch.batchCode) || (prodMatch && prodMatch.latestBatchCode) || scannedCode;
+      if (batchMatch) {
+        const prodMatch = (products || []).find((p) => p.id === batchMatch.productId);
+        const resolvedName = (prodMatch && prodMatch.name) || batchMatch.productName || 'Sản phẩm Hạt Lành Tràng Xá';
+        const resolvedBatch = scannedBatch || batchMatch.batchCode || scannedCode;
         setSelectedTraceProduct({
-          id: (prodMatch && prodMatch.id) || (batchMatch && batchMatch.id) || resolvedBatch,
+          id: (prodMatch && prodMatch.id) || batchMatch.id || resolvedBatch,
           code: (prodMatch && prodMatch.sku) || resolvedBatch,
           name: resolvedName,
           batchCode: resolvedBatch,
-          mfgDate: formatDateVN((batchMatch && batchMatch.roastedDate) || (prodMatch && prodMatch.latestRoastDate)),
-          expiryDate:
-            batchMatch && batchMatch.expiryDate
-              ? formatDateVN(batchMatch.expiryDate)
-              : '6 tháng kể từ ngày rang',
+          mfgDate: formatDateVN(batchMatch.roastedDate || (prodMatch && prodMatch.latestRoastDate)),
+          expiryDate: batchMatch.expiryDate
+            ? formatDateVN(batchMatch.expiryDate)
+            : '6 tháng kể từ ngày rang',
           price: (prodMatch && Number(prodMatch.price)) || 0,
-          weight: (prodMatch && prodMatch.packaging) || '',
+          weight: (prodMatch && prodMatch.packaging) || batchMatch.packaging || '',
           origin:
-            (batchMatch && batchMatch.farmerHousehold) ||
             (prodMatch && prodMatch.farmerHousehold) ||
+            batchMatch.originNote ||
             'Hộ sản xuất & vùng hạt sạch Tràng Xá, tỉnh Thái Nguyên.',
           productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
           ingredients:
             (prodMatch && prodMatch.ingredients) ||
             'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
           usage:
-            (prodMatch && prodMatch.description) ||
+            (prodMatch && (prodMatch.usageGuide || prodMatch.description)) ||
             'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
           storage: 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
           hotline: hotline || (BAKED && BAKED.contactPhone) || '0817822301',
@@ -3282,7 +3347,7 @@ function App() {
         setQrTraceModalOpen(true);
       }
     } catch (e) {}
-  }, []);
+  }, [liveTraceProducts]);
   const readInitialFinanceStandalone = () => {
     const bakedFin = (BAKED && BAKED.projectFinance && typeof BAKED.projectFinance === 'object') ? BAKED.projectFinance : null;
     try {
@@ -3515,8 +3580,8 @@ function App() {
   const PROJECT_TABS = [
     { id: 'products', label: 'Sản phẩm', targetId: 'gian-hang' },
     { id: 'hat-map', label: 'Hạt Map', targetId: 'hat-map' },
-    { id: 'hat-story', label: 'Hạt Story', targetId: 'hat-story' },
     { id: 'qr-passport', label: 'Hộ chiếu QR', targetId: 'truy-xuat' },
+    { id: 'hat-story', label: 'Hạt Story', targetId: 'hat-story' },
     { id: 'evidence', label: 'Minh chứng', targetId: 'minh-chung-du-an' },
     { id: 'makers', label: 'Người gieo hạt', targetId: 'nguoi-gieo-hat' },
   ];
@@ -5246,8 +5311,9 @@ function App() {
       const linked = products.find((p) => p.id === matchedBatch.productId);
       return {
         batchCode: matchedBatch.batchCode,
-        productName: matchedBatch.productName,
-        packaging: matchedBatch.packaging,
+        productName: (linked && linked.name) || matchedBatch.productName,
+        packaging: (linked && linked.packaging) || matchedBatch.packaging,
+        price: (linked && Number(linked.price)) || 0,
         roastedDate: matchedBatch.roastedDate,
         expiryDate: matchedBatch.expiryDate,
         quantityProduced: matchedBatch.quantityProduced,
@@ -5263,6 +5329,7 @@ function App() {
         batchCode: matchedProd.latestBatchCode || 'TX-HL-2026',
         productName: matchedProd.name,
         packaging: matchedProd.packaging,
+        price: Number(matchedProd.price) || 0,
         roastedDate: matchedProd.latestRoastDate,
         expiryDate: '',
         quantityProduced: matchedProd.stock,
@@ -6313,8 +6380,8 @@ function App() {
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
               {[
                 ['map', 'Hạt Map', 'hat-map'],
-                ['story', 'Hạt Story', 'hat-story'],
                 ['passport', 'Hộ chiếu QR', 'qr-passport'],
+                ['story', 'Hạt Story', 'hat-story'],
               ].map(([subId, label, tabKey]) => (
                 <button
                   key={subId}
@@ -7557,6 +7624,7 @@ function App() {
                       ? formatDirectProductQrTextStandalone({
                           name: activePassport.productName,
                           batchCode: activePassport.batchCode,
+                          price: activePassport.price,
                           weight: activePassport.packaging,
                           mfgDate: formatDateVN(activePassport.roastedDate),
                           expiryDate: activePassport.expiryDate
@@ -7579,6 +7647,9 @@ function App() {
                   <h3 className="font-display text-xl font-bold text-[#1E3A24]">{activePassport.productName}</h3>
                   <p className="text-xs text-[#526355]">
                     Mã mẻ: <span className="font-mono font-semibold text-[#1E3A24]">{activePassport.batchCode}</span> · {activePassport.packaging}
+                    {activePassport.price > 0 && (
+                      <span> · Giá bán: <strong className="text-[#15803D]">{activePassport.price.toLocaleString('vi-VN')}đ</strong></span>
+                    )}
                   </p>
                 </div>
               </div>
@@ -7617,58 +7688,17 @@ function App() {
 
           {/* TEM QR XÁC THỰC & IN NHÃN SẢN PHẨM */}
           <div className="space-y-3 pt-3 border-t border-[#2B5938]/15">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
-                  <Icon name="QrCode" className="w-4 h-4" />
-                  <span>Tem QR Xác Thực &amp; In Nhãn Sản Phẩm</span>
-                </p>
-                <p className="text-xs sm:text-sm text-[#526355]">
-                  {qrMode === 'direct'
-                    ? 'Đang bật chế độ QR đọc trực tiếp: quét bằng Zalo hoặc Camera điện thoại sẽ hiện thẳng thông tin sản phẩm mà không cần tài khoản hay đăng nhập.'
-                    : 'Đang bật chế độ QR mở link web công khai: quét bằng iPhone/Android sẽ mở thẳng bảng xác thực sản phẩm trên trang web mà không cần đăng nhập.'}
-                </p>
-              </div>
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#F0FDF4] border border-emerald-200 self-start shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setQrMode('direct')}
-                  className={'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ' + (qrMode === 'direct' ? 'bg-[#16A34A] text-white shadow-2xs' : 'text-[#14532D] hover:bg-[#DCFCE7]')}
-                >
-                  ⚡ Đọc ngay (không cần TK)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQrMode('link')}
-                  className={'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ' + (qrMode === 'link' ? 'bg-[#16A34A] text-white shadow-2xs' : 'text-[#14532D] hover:bg-[#DCFCE7]')}
-                >
-                  🌐 Mở link web
-                </button>
-              </div>
+            <div className="space-y-1">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
+                <Icon name="QrCode" className="w-4 h-4" />
+                <span>Tem QR Xác Thực &amp; In Nhãn Sản Phẩm</span>
+              </p>
+              <p className="text-xs sm:text-sm text-[#526355]">
+                Quét mã QR bằng điện thoại để xem ngay thông tin sản phẩm, giá bán, ngày sản xuất, hạn sử dụng, thành phần và nguồn gốc xuất xứ — hoặc tải ảnh PNG sắc nét để in dán bao bì.
+              </p>
             </div>
-            {isPreviewEnvStandalone && qrMode === 'link' && !/^https?:\\/\\//i.test(publicQrBaseUrl) && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-amber-950">
-                <span className="flex-1">
-                  <strong>Lưu ý:</strong> Bạn đang xem bản thử nội bộ (Google yêu cầu đăng nhập khi mở từ máy khác). Dán link web công khai (GitHub Pages / trang đã xuất bản) vào đây để khách quét mở thẳng không cần tài khoản:
-                </span>
-                <input
-                  type="url"
-                  value={publicQrBaseUrl}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setPublicQrBaseUrl(val);
-                    try {
-                      if (val.trim()) localStorage.setItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE, val.trim());
-                      else localStorage.removeItem(QR_PUBLIC_URL_STORAGE_KEY_STANDALONE);
-                    } catch (err) {}
-                  }}
-                  placeholder="https://...github.io/..."
-                  className="w-52 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs text-[#14532D] focus:outline-none focus:border-emerald-600 shrink-0"
-                />
-              </div>
-            )}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {SAMPLE_TRACE_PRODUCTS.map((tp) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {liveTraceProducts.map((tp) => {
                 const qrData =
                   qrMode === 'direct'
                     ? formatDirectProductQrTextStandalone(tp)
@@ -7686,7 +7716,7 @@ function App() {
                       </div>
                       <div className="flex-1 text-left space-y-1.5">
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                          <span>{qrMode === 'direct' ? 'QR Đọc trực tiếp (Không cần TK)' : 'QR Truy xuất nguồn gốc'}</span>
+                          <span>QR Truy xuất nguồn gốc</span>
                         </div>
                         <h4 className="text-base font-bold text-slate-900">{tp.name}</h4>
                         <p className="text-xs text-slate-600">

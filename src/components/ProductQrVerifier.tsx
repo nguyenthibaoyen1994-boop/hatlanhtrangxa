@@ -67,11 +67,7 @@ export const ProductQrBadgeCard: React.FC<{
 
         <div className="flex-1 text-left space-y-1.5">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-            <span>
-              {qrMode === "direct"
-                ? "QR Đọc trực tiếp (Không cần đăng nhập)"
-                : "QR Truy xuất nguồn gốc"}
-            </span>
+            <span>QR Truy xuất nguồn gốc</span>
           </div>
           <h4 className="text-base font-bold text-slate-900">{product.name}</h4>
           <p className="text-xs text-slate-600">
@@ -86,9 +82,7 @@ export const ProductQrBadgeCard: React.FC<{
             • HSD: <strong className="text-slate-800">{product.expiryDate}</strong>
           </p>
           <p className="text-[11px] leading-snug text-slate-500">
-            {qrMode === "direct"
-              ? "Quét bằng Zalo / Camera Android để hiện ngay thông tin sản phẩm mà không cần tài khoản hay đăng nhập."
-              : "Quét mã QR để mở thẳng bảng xác thực nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất."}
+            Quét mã QR để xem đầy đủ nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất.
           </p>
 
           <div className="flex flex-wrap gap-2 pt-1.5">

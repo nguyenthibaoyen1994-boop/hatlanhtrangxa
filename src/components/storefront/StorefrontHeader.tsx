@@ -36,8 +36,8 @@ export type ProjectQuickTabId =
 const TABS: { id: ProjectQuickTabId; label: string; nav: StorefrontNav }[] = [
   { id: 'products', label: 'Sản phẩm', nav: 'products' },
   { id: 'hat-map', label: 'Hạt Map', nav: 'map' },
-  { id: 'hat-story', label: 'Hạt Story', nav: 'story' },
   { id: 'qr-passport', label: 'Hộ chiếu QR', nav: 'passport' },
+  { id: 'hat-story', label: 'Hạt Story', nav: 'story' },
   { id: 'evidence', label: 'Minh chứng', nav: 'evidence' },
   { id: 'makers', label: 'Người gieo hạt', nav: 'makers' },
 ];
