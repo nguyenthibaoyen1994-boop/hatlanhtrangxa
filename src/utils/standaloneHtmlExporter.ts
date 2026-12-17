@@ -1317,7 +1317,79 @@ function sanitizeExternalUrl(url) {
 }
 
 function getQrImgUrl(data, size = 160) {
-  return 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&margin=6&data=' + encodeURIComponent(data);
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&margin=6&color=065f46&data=' + encodeURIComponent(data);
+}
+
+const DEFAULT_PRODUCTION_ADDRESS_TRACE =
+  'Trường THCS Tràng Xá – Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên';
+
+const SAMPLE_TRACE_PRODUCTS = [
+  {
+    id: 'muoi-vung-500g',
+    code: 'HLTX-MV500',
+    name: 'Muối Vừng Truyền Thống Tràng Xá (500g)',
+    batchCode: 'LO-202612-DB01',
+    mfgDate: '12/12/2026',
+    expiryDate: '12/06/2027',
+    price: 55000,
+    weight: '500g',
+    origin: 'Vừng và lạc tuyển chọn từ vùng nguyên liệu địa phương xã Tràng Xá, tỉnh Thái Nguyên.',
+    productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
+    ingredients:
+      'Vừng đen/trắng rang chín tuyển chọn (72%), lạc nhân rang bùi (18%), muối hạt sạch tinh chế (8%), gia vị tự nhiên vừa ăn (2%). Không chất bảo quản tổng hợp.',
+    usage:
+      'Dùng trực tiếp ăn kèm cơm nóng, xôi, bánh chưng, rau luộc hoặc trộn salad. Có thể giã thêm tùy khẩu vị gia đình.',
+    storage: 'Đậy kín nắp sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
+    hotline: '0817822301',
+  },
+  {
+    id: 'bot-ngu-coc-500g',
+    code: 'HLTX-NC500',
+    name: 'Bột Ngũ Cốc Dinh Dưỡng Hạt Lành (500g)',
+    batchCode: 'LO-202612-DB02',
+    mfgDate: '14/12/2026',
+    expiryDate: '14/06/2027',
+    price: 85000,
+    weight: '500g',
+    origin: 'Các loại hạt đậu, vừng và hạt dinh dưỡng chọn lọc, chế biến tại Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên.',
+    productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
+    ingredients:
+      'Đỗ xanh, đỗ đen xanh lòng, hạt sen, mè đen, yến mạch/hạt dinh dưỡng rang chín xay mịn. Không phẩm màu nhân tạo.',
+    usage:
+      'Pha 3–4 muỗng bột (khoảng 25–30g) với 200ml nước ấm (60°C–80°C), khuấy đều cho tan. Có thể thêm sữa đặc, đường phèn hoặc mật ong tùy thích; uống nóng hoặc thêm đá.',
+    storage: 'Kéo kín miệng túi/hộp sau khi dùng, để nơi khô thoáng; nên sử dụng trong vòng 30 ngày sau khi mở gói.',
+    hotline: '0817822301',
+  },
+  {
+    id: 'keo-lac-truyen-thong',
+    code: 'HLTX-KL01',
+    name: 'Kẹo Lạc Giòn Tan Truyền Thống',
+    batchCode: 'LO-202612-DB03',
+    mfgDate: '15/12/2026',
+    expiryDate: '15/03/2027',
+    price: 35000,
+    weight: '250g',
+    origin: 'Lạc nhân và vừng thơm tuyển chọn, thực hiện theo quy trình dự án khởi nghiệp học sinh tại xã Tràng Xá, tỉnh Thái Nguyên.',
+    productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
+    ingredients:
+      'Lạc nhân rang giòn (48%), đường mía, mạch nha, vừng rang thơm, một chút muối tinh cân vị và gừng/vani tự nhiên.',
+    usage:
+      'Dùng ăn vặt trực tiếp, thưởng thức cùng trà xanh Thái Nguyên để tăng hương vị bùi ngọt, giòn tan.',
+    storage: 'Bảo quản nơi khô ráo, thoáng mát, tránh nơi ẩm ướt hoặc nắng chiếu trực tiếp để giữ độ giòn.',
+    hotline: '0817822301',
+  },
+];
+
+function buildProductVerifyUrl(product) {
+  const baseUrl =
+    typeof window !== 'undefined'
+      ? window.location.origin + window.location.pathname
+      : 'https://hatlanhtrangxa.vn/';
+  const params = new URLSearchParams({
+    qr: product.code,
+    batch: product.batchCode,
+  });
+  return baseUrl + '?' + params.toString();
 }
 
 function getEmbedVideoInfo(url) {
@@ -3065,6 +3137,27 @@ function App() {
   const [brandLogo, setBrandLogo] = useState(() => {
     try { return localStorage.getItem(LS_KEYS.LOGO) || BAKED.brandLogo || ''; } catch (e) { return BAKED.brandLogo || ''; }
   });
+  const [selectedTraceProduct, setSelectedTraceProduct] = useState(SAMPLE_TRACE_PRODUCTS[0]);
+  const [qrTraceModalOpen, setQrTraceModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const scannedCode = params.get('qr');
+      const scannedBatch = params.get('batch');
+      if (!scannedCode) return;
+      const matched = SAMPLE_TRACE_PRODUCTS.find(
+        (item) => item.code.toLowerCase() === scannedCode.toLowerCase()
+      );
+      if (matched) {
+        setSelectedTraceProduct(
+          scannedBatch ? Object.assign({}, matched, { batchCode: scannedBatch }) : matched
+        );
+        setQrTraceModalOpen(true);
+      }
+    } catch (e) {}
+  }, []);
   const readInitialFinanceStandalone = () => {
     const bakedFin = (BAKED && BAKED.projectFinance && typeof BAKED.projectFinance === 'object') ? BAKED.projectFinance : null;
     try {
@@ -7381,6 +7474,93 @@ function App() {
               </div>
             </div>
           )}
+
+          {/* TEM QR XÁC THỰC & IN NHÃN SẢN PHẨM */}
+          <div className="space-y-3 pt-3 border-t border-[#2B5938]/15">
+            <div className="space-y-1">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
+                <Icon name="QrCode" className="w-4 h-4" />
+                <span>Tem QR Xác Thực &amp; In Nhãn Sản Phẩm</span>
+              </p>
+              <p className="text-xs sm:text-sm text-[#526355]">
+                Quét mã QR bằng điện thoại để mở ngay hồ sơ truy xuất nguồn gốc, hoặc nhấn{' '}
+                <strong className="text-[#14532D]">Tải QR in tem</strong> để tải ảnh PNG dán trực tiếp lên bao bì.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {SAMPLE_TRACE_PRODUCTS.map((tp) => {
+                const verifyUrl = buildProductVerifyUrl(tp);
+                const qrUrl = getQrImgUrl(verifyUrl, 240);
+                return (
+                  <div key={tp.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+                    <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
+                      <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-2.5 shrink-0">
+                        <img
+                          src={qrUrl}
+                          alt={'Mã QR ' + tp.name}
+                          className="w-[132px] h-[132px] rounded-lg bg-white block"
+                        />
+                      </div>
+                      <div className="flex-1 text-left space-y-1.5">
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                          <span>QR Truy xuất nguồn gốc</span>
+                        </div>
+                        <h4 className="text-base font-bold text-slate-900">{tp.name}</h4>
+                        <p className="text-xs text-slate-600">
+                          Mã SP: <strong className="text-slate-800">{tp.code}</strong> • Lô:{' '}
+                          <strong className="text-slate-800">{tp.batchCode}</strong>
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          Giá bán:{' '}
+                          <strong className="text-emerald-700">{tp.price.toLocaleString('vi-VN')}đ</strong>{' '}
+                          • HSD: <strong className="text-slate-800">{tp.expiryDate}</strong>
+                        </p>
+                        <p className="text-[11px] leading-snug text-slate-500">
+                          Quét mã QR để xem đầy đủ nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất.
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTraceProduct(tp);
+                              setQrTraceModalOpen(true);
+                            }}
+                            className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 transition cursor-pointer"
+                          >
+                            Xem thông tin QR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const fileName = 'QR-' + tp.code + '-' + tp.batchCode + '.png';
+                              try {
+                                const res = await fetch(qrUrl);
+                                const blob = await res.blob();
+                                const url = URL.createObjectURL(blob);
+                                const link = document.createElement('a');
+                                link.href = url;
+                                link.download = fileName;
+                                link.click();
+                                setTimeout(() => URL.revokeObjectURL(url), 1500);
+                              } catch (err) {
+                                const link = document.createElement('a');
+                                link.href = qrUrl;
+                                link.download = fileName;
+                                link.click();
+                              }
+                            }}
+                            className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition cursor-pointer"
+                          >
+                            Tải QR in tem
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </section>
 
         {/* SECTION 11: HẠT MAP (GOOGLE MAPS + SƠ ĐỒ MINH HỌA + HỒ SƠ VÙNG + ADMIN CRUD) */}
@@ -8803,6 +8983,112 @@ function App() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL XÁC THỰC & TRUY XUẤT NGUỒN GỐC QR SẢN PHẨM */}
+      {qrTraceModalOpen && selectedTraceProduct && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qr-trace-title"
+          onClick={() => setQrTraceModalOpen(false)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl border border-emerald-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                  HẠT LÀNH TRÀNG XÁ • XÁC THỰC SẢN PHẨM
+                </span>
+                <h3 id="qr-trace-title" className="mt-1 text-lg font-bold text-emerald-950">
+                  {selectedTraceProduct.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrTraceModalOpen(false)}
+                className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
+                aria-label="Đóng"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-sm text-slate-700">
+              <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-emerald-50/70 p-3 border border-emerald-100">
+                <div>
+                  <span className="block text-[11px] text-slate-500">Mã sản phẩm</span>
+                  <span className="font-bold text-slate-900">{selectedTraceProduct.code}</span>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-slate-500">Lô sản xuất</span>
+                  <span className="font-bold text-slate-900">{selectedTraceProduct.batchCode}</span>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-slate-500">Giá niêm yết</span>
+                  <span className="font-bold text-emerald-700">
+                    {selectedTraceProduct.price.toLocaleString('vi-VN')}đ
+                    {selectedTraceProduct.weight ? ' / ' + selectedTraceProduct.weight : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-slate-500">Hạn sử dụng</span>
+                  <span className="font-bold text-rose-700">
+                    {selectedTraceProduct.expiryDate}{' '}
+                    <span className="font-normal text-slate-600">(NSX: {selectedTraceProduct.mfgDate})</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+                <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                  Địa chỉ sản xuất &amp; Nguồn gốc
+                </div>
+                <p className="font-semibold text-slate-900">{selectedTraceProduct.productionAddress}</p>
+                <p className="text-xs text-slate-600 leading-relaxed">{selectedTraceProduct.origin}</p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+                <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                  Thành phần đầy đủ
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">{selectedTraceProduct.ingredients}</p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3 space-y-1">
+                <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                  Cách dùng &amp; Bảo quản
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  <strong>Cách dùng:</strong> {selectedTraceProduct.usage}
+                </p>
+                {selectedTraceProduct.storage && (
+                  <p className="text-xs text-slate-600 leading-relaxed mt-1">
+                    <strong>Bảo quản:</strong> {selectedTraceProduct.storage}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">
+                Cần hỗ trợ hoặc đối chiếu thông tin lô hàng, vui lòng liên hệ trực tiếp:{' '}
+                <strong>{selectedTraceProduct.hotline}</strong> (Dự án Hạt Lành Tràng Xá – Gieo Giá Trị Vàng).
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setQrTraceModalOpen(false)}
+                className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+              >
+                Đã kiểm tra xong
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -41,6 +41,7 @@ import {
 } from '../../hooks/useRealtimeOrders';
 import { QrVisual } from '../common/QrVisual';
 import { SafeImage } from '../common/SafeImage';
+import ProductQrSection from '../../ProductQrSection';
 import { ContentExpandModal } from './ContentExpandModal';
 import { Footer } from './Footer';
 import { HatVideoSection } from './HatVideoSection';
@@ -1076,6 +1077,21 @@ export function StorefrontView({
                   </p>
                 </div>
               )}
+            </div>
+
+            {/* Tem QR Truy Xuất Nguồn Gốc Sản Phẩm (Quét QR & Tải QR In Tem) */}
+            <div className="space-y-3 pt-2 border-t border-[#2B5938]/12">
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
+                  <QrCode className="w-4 h-4" />
+                  <span>Tem QR Xác Thực &amp; In Nhãn Sản Phẩm</span>
+                </p>
+                <p className="text-xs sm:text-sm text-[#526355]">
+                  Quét mã QR bằng điện thoại để mở ngay hồ sơ truy xuất nguồn gốc, hoặc nhấn{' '}
+                  <strong className="text-[#14532D]">Tải QR in tem</strong> để tải ảnh PNG dán trực tiếp lên bao bì.
+                </p>
+              </div>
+              <ProductQrSection />
             </div>
           </section>
 
