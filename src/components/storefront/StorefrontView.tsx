@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Compass,
   Home,
-  Package,
+  MapPin,
   QrCode,
   ScanLine,
   Search,
@@ -10,6 +9,7 @@ import {
   ShoppingBag,
   Sprout,
   Star,
+  Users,
 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
@@ -490,10 +490,10 @@ export function StorefrontView({
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
+                  ['members', 'Người gieo hạt'],
                   ['evidence', 'Minh chứng'],
                   ['steps', 'Hành trình 8 bước'],
                   ['videos', 'Video vườn mắc ca'],
-                  ['members', 'Người gieo hạt'],
                 ] as const
               ).map(([subId, label]) => (
                 <button
@@ -1316,7 +1316,7 @@ export function StorefrontView({
       </div>
 
       {/* FOOTER */}
-      <div className={vis(mobileTab === 'account', true)}>
+      <div className={vis(mobileTab === 'home' || mobileTab === 'account' || mobileTab === 'journey', true)}>
         <Footer
           onNavigate={handleFooterNavigate}
           isAuthenticated={isAuthenticated}
@@ -1338,47 +1338,81 @@ export function StorefrontView({
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
-          {(
-            [
-              { id: 'home', label: 'Trang chủ', IconComp: Home },
-              { id: 'products', label: 'Sản phẩm', IconComp: ShoppingBag },
-              { id: 'explore', label: 'Khám phá', IconComp: Compass },
-              { id: 'journey', label: 'Hành trình', IconComp: Sprout },
-              { id: 'account', label: 'Đơn & LH', IconComp: Package },
-            ] as const
-          ).map(({ id, label, IconComp }) => {
-            const active = mobileTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => handleSwitchMobileTab(id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 my-1 mx-0.5 rounded-xl cursor-pointer transition-all ${
-                  active
-                    ? 'bg-[#BBF7D0]/85 text-[#14532D] border border-[#4ADE80]/70 shadow-2xs'
-                    : 'text-[#166534]/75 hover:bg-[#DCFCE7]/60'
-                }`}
-              >
-                {active && (
-                  <span className="absolute -top-1 inset-x-3 h-[2.5px] rounded-b-full bg-[#16A34A]" />
+          {[
+            {
+              key: 'home',
+              label: 'Trang chủ',
+              IconComp: Home,
+              active: mobileTab === 'home',
+              onClick: () => handleSwitchMobileTab('home'),
+            },
+            {
+              key: 'hat',
+              label: 'Hạt',
+              IconComp: Sprout,
+              active: mobileTab === 'products',
+              onClick: () => handleSwitchMobileTab('products'),
+            },
+            {
+              key: 'map',
+              label: 'Map',
+              IconComp: MapPin,
+              active: mobileTab === 'explore' && mobileExploreSubTab === 'map',
+              onClick: () => {
+                onChangeMobileExploreSubTab?.('map');
+                handleSwitchMobileTab('explore');
+              },
+            },
+            {
+              key: 'qr',
+              label: 'Quét QR',
+              IconComp: QrCode,
+              active: mobileTab === 'explore' && mobileExploreSubTab === 'passport',
+              onClick: () => {
+                onChangeMobileExploreSubTab?.('passport');
+                handleSwitchMobileTab('explore');
+              },
+            },
+            {
+              key: 'group',
+              label: 'Nhóm',
+              IconComp: Users,
+              active: mobileTab === 'journey' || mobileTab === 'account',
+              onClick: () => {
+                onChangeMobileJourneySubTab?.('members');
+                handleSwitchMobileTab('journey');
+              },
+            },
+          ].map(({ key, label, IconComp, active, onClick }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={onClick}
+              className={`relative flex flex-col items-center justify-center gap-0.5 my-1 mx-0.5 rounded-xl cursor-pointer transition-all ${
+                active
+                  ? 'bg-[#BBF7D0]/85 text-[#14532D] border border-[#4ADE80]/70 shadow-2xs'
+                  : 'text-[#166534]/75 hover:bg-[#DCFCE7]/60'
+              }`}
+            >
+              {active && (
+                <span className="absolute -top-1 inset-x-3 h-[2.5px] rounded-b-full bg-[#16A34A]" />
+              )}
+              <span className="relative">
+                <IconComp className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
+                {key === 'hat' && cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-black flex items-center justify-center leading-none">
+                    {cartCount}
+                  </span>
                 )}
-                <span className="relative">
-                  <IconComp className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
-                  {id === 'products' && cartCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-black flex items-center justify-center leading-none">
-                      {cartCount}
-                    </span>
-                  )}
-                  {id === 'account' && isAuthenticated && pendingOrderCount > 0 && (
-                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
-                  )}
-                </span>
-                <span className={`text-[11px] leading-tight ${active ? 'font-extrabold text-[#14532D]' : 'font-semibold'}`}>
-                  {label}
-                </span>
-              </button>
-            );
-          })}
+                {key === 'group' && isAuthenticated && pendingOrderCount > 0 && (
+                  <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
+                )}
+              </span>
+              <span className={`text-[11px] leading-tight whitespace-nowrap ${active ? 'font-extrabold text-[#14532D]' : 'font-semibold'}`}>
+                {label}
+              </span>
+            </button>
+          ))}
         </div>
       </nav>
 

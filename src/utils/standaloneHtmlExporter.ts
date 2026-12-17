@@ -6497,10 +6497,10 @@ function App() {
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {[
+                ['members', 'Người gieo hạt'],
                 ['evidence', 'Minh chứng'],
                 ['steps', 'Hành trình 8 bước'],
                 ['videos', 'Video vườn mắc ca'],
-                ['members', 'Người gieo hạt'],
               ].map(([subId, label]) => (
                 <button
                   key={subId}
@@ -8434,7 +8434,7 @@ function App() {
       </main>
 
       {/* SECTION 17: FOOTER 3 CỘT CHÍNH THỨC */}
-      <footer className={(mobileTab === 'account' ? 'block ' : 'hidden ') + 'md:block w-full bg-[#182B1E] text-[#F5F2EB] pt-10 sm:pt-14 pb-24 md:pb-8 px-5 sm:px-10 font-sans'}>
+      <footer className={((mobileTab === 'home' || mobileTab === 'account' || mobileTab === 'journey') ? 'block ' : 'hidden ') + 'md:block w-full bg-[#182B1E] text-[#F5F2EB] pt-10 sm:pt-14 pb-24 md:pb-8 px-5 sm:px-10 font-sans'}>
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 pb-10 sm:pb-12">
             <div className="md:col-span-5 space-y-3">
@@ -8582,47 +8582,81 @@ function App() {
       >
         <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
           {[
-            ['home', 'Trang chủ'],
-            ['products', 'Sản phẩm'],
-            ['explore', 'Khám phá'],
-            ['journey', 'Hành trình'],
-            ['account', 'Đơn & LH'],
-          ].map(([tabId, label]) => {
-            const isAct = mobileTab === tabId;
-            return (
-              <button
-                key={tabId}
-                type="button"
-                onClick={() => switchMobileTab(tabId)}
-                className={
-                  'relative flex flex-col items-center justify-center gap-0.5 my-1 mx-0.5 rounded-xl cursor-pointer transition-all ' +
-                  (isAct
-                    ? 'bg-[#BBF7D0]/85 text-[#14532D] border border-[#4ADE80]/70 shadow-2xs'
-                    : 'text-[#166534]/75 hover:bg-[#DCFCE7]/60')
-                }
-              >
-                {isAct && <span className="absolute -top-1 inset-x-3 h-[2.5px] rounded-b-full bg-[#16A34A]" />}
-                <span className="relative">
-                  {tabId === 'home' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" /></svg>}
-                  {tabId === 'products' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12l-1 13H7L6 7zM9 7V5a3 3 0 0 1 6 0v2" /></svg>}
-                  {tabId === 'explore' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" strokeLinejoin="round" d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z" /></svg>}
-                  {tabId === 'journey' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 21V9m0 0c0-4 3-6 7-6 0 4-2 7-7 7m0-1c0-3.5-2.5-5.5-6-5.5 0 3.5 2 6 6 6" /></svg>}
-                  {tabId === 'account' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M21 8l-9-5-9 5v8l9 5 9-5V8zm-9 4l9-4m-9 4v9m0-9L3 8" /></svg>}
-                  {tabId === 'products' && cartCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-black flex items-center justify-center leading-none">
-                      {cartCount}
-                    </span>
-                  )}
-                  {tabId === 'account' && isAdmin && pendingOrdersCount > 0 && (
-                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
-                  )}
-                </span>
-                <span className={'text-[11px] leading-tight ' + (isAct ? 'font-extrabold text-[#14532D]' : 'font-semibold')}>
-                  {label}
-                </span>
-              </button>
-            );
-          })}
+            {
+              key: 'home',
+              label: 'Trang chủ',
+              isAct: mobileTab === 'home',
+              onClick: () => switchMobileTab('home'),
+            },
+            {
+              key: 'hat',
+              label: 'Hạt',
+              isAct: mobileTab === 'products',
+              onClick: () => switchMobileTab('products'),
+            },
+            {
+              key: 'map',
+              label: 'Map',
+              isAct: mobileTab === 'explore' && mobileExploreSubTab === 'map',
+              onClick: () => {
+                setMobileExploreSubTab('map');
+                switchMobileTab('explore');
+                setActiveTab('hat-map');
+              },
+            },
+            {
+              key: 'qr',
+              label: 'Quét QR',
+              isAct: mobileTab === 'explore' && mobileExploreSubTab === 'passport',
+              onClick: () => {
+                setMobileExploreSubTab('passport');
+                switchMobileTab('explore');
+                setActiveTab('qr-passport');
+              },
+            },
+            {
+              key: 'group',
+              label: 'Nhóm',
+              isAct: mobileTab === 'journey' || mobileTab === 'account',
+              onClick: () => {
+                setMobileJourneySubTab('members');
+                switchMobileTab('journey');
+                setActiveTab('makers');
+              },
+            },
+          ].map(({ key, label, isAct, onClick }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={onClick}
+              className={
+                'relative flex flex-col items-center justify-center gap-0.5 my-1 mx-0.5 rounded-xl cursor-pointer transition-all ' +
+                (isAct
+                  ? 'bg-[#BBF7D0]/85 text-[#14532D] border border-[#4ADE80]/70 shadow-2xs'
+                  : 'text-[#166534]/75 hover:bg-[#DCFCE7]/60')
+              }
+            >
+              {isAct && <span className="absolute -top-1 inset-x-3 h-[2.5px] rounded-b-full bg-[#16A34A]" />}
+              <span className="relative">
+                {key === 'home' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" /></svg>}
+                {key === 'hat' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 21V9m0 0c0-4 3-6 7-6 0 4-2 7-7 7m0-1c0-3.5-2.5-5.5-6-5.5 0 3.5 2 6 6 6" /></svg>}
+                {key === 'map' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 21s-6-5.686-6-11a6 6 0 1 1 12 0c0 5.314-6 11-6 11z" /><circle cx="12" cy="10" r="2.2" /></svg>}
+                {key === 'qr' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path strokeLinecap="round" strokeLinejoin="round" d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h2m5-7h-2" /></svg>}
+                {key === 'group' && <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isAct ? 2.4 : 2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="3.5" /><path strokeLinecap="round" strokeLinejoin="round" d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a3.5 3.5 0 0 1 0 6.75" /></svg>}
+                {key === 'hat' && cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-black flex items-center justify-center leading-none">
+                    {cartCount}
+                  </span>
+                )}
+                {key === 'group' && isAdmin && pendingOrdersCount > 0 && (
+                  <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500" />
+                )}
+              </span>
+              <span className={'text-[11px] leading-tight whitespace-nowrap ' + (isAct ? 'font-extrabold text-[#14532D]' : 'font-semibold')}>
+                {label}
+              </span>
+            </button>
+          ))}
         </div>
       </nav>
 
