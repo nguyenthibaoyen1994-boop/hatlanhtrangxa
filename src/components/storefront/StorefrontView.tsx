@@ -288,7 +288,12 @@ export function StorefrontView({
   const filteredProducts = useMemo(() => {
     const q = normalizeViText(mobileSearchQuery);
     return visibleProducts.filter((p) => {
-      if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+      let catOk = categoryFilter === 'all' || p.category === categoryFilter;
+      if (!catOk && categoryFilter === 'sua-hat') {
+        const nm = normalizeViText(`${p.name} ${p.description || ''}`);
+        catOk = nm.includes('sua hat') || nm.includes('sua');
+      }
+      if (!catOk) return false;
       if (!q) return true;
       const hay = normalizeViText(
         `${p.name} ${p.packaging} ${p.ingredients} ${p.description || ''}`
@@ -647,7 +652,7 @@ export function StorefrontView({
                 role="tablist"
                 aria-label="Lọc theo danh mục sản phẩm"
               >
-                {(['all', 'muoi-vung', 'keo-lac', 'bot-ngu-coc', 'combo'] as const).map((cat) => {
+                {(['all', 'muoi-vung', 'keo-lac', 'bot-ngu-coc', 'sua-hat', 'combo'] as const).map((cat) => {
                   const active = categoryFilter === cat;
                   return (
                     <button

@@ -595,6 +595,7 @@ export function ProductsTab({
                     <option value="muoi-vung">Muối vừng</option>
                     <option value="keo-lac">Kẹo lạc</option>
                     <option value="bot-ngu-coc">Ngũ cốc</option>
+                    <option value="sua-hat">Sữa hạt</option>
                     <option value="combo">Combo quà</option>
                   </select>
                 </div>

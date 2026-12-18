@@ -227,6 +227,8 @@ export function generateBatchCode(category?: string, dateStr?: string): string {
       ? 'KL'
       : category === 'bot-ngu-coc'
       ? 'NC'
+      : category === 'sua-hat'
+      ? 'SH'
       : 'CB';
   const d = dateStr ? new Date(dateStr + 'T00:00:00') : new Date();
   const dd = String(d.getDate()).padStart(2, '0');
@@ -402,12 +404,33 @@ export const productService = {
       }
       return updated;
     });
-    const protectedRows = applyLockedAdminCatalog(migratedRows);
-    writeTable(STORAGE_KEYS.products, protectedRows);
+    const DISMISSED_PRODUCTS_KEY = 'hltx_dismissed_products_v1';
+    let dismissedIds: string[] = [];
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(DISMISSED_PRODUCTS_KEY) : null;
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) dismissedIds = parsed;
+    } catch {
+      dismissedIds = [];
+    }
+    let finalRows = applyLockedAdminCatalog(migratedRows);
+    const hasSuaHat = finalRows.some(
+      (p) =>
+        p.id === 'sp-5' ||
+        p.category === 'sua-hat' ||
+        /sữa\s*hạt|sua\s*hat/i.test(p.name || '')
+    );
+    if (!hasSuaHat && !dismissedIds.includes('sp-5')) {
+      const defaultSuaHat = createSeedProducts().find((p) => p.id === 'sp-5');
+      if (defaultSuaHat) {
+        finalRows = [...finalRows, defaultSuaHat];
+      }
+    }
+    writeTable(STORAGE_KEYS.products, finalRows);
     if (needsKeoLacOneTimeUpgrade) {
       safeSetLocalStorage(KEO_LAC_PRICE_MIGRATION_KEY, '1');
     }
-    return protectedRows;
+    return finalRows;
   },
 
   async create(payload: Omit<Product, 'id'>): Promise<Product[]> {
@@ -474,6 +497,18 @@ export const productService = {
     const current = applyLockedAdminCatalog(
       readTable<Product>(STORAGE_KEYS.products, createSeedProducts)
     );
+    if (id === 'sp-5' && typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('hltx_dismissed_products_v1');
+        const parsed = raw ? JSON.parse(raw) : [];
+        const dismissed = Array.isArray(parsed) ? parsed : [];
+        if (!dismissed.includes(id)) {
+          safeSetLocalStorage('hltx_dismissed_products_v1', JSON.stringify([...dismissed, id]));
+        }
+      } catch {
+        // ignore
+      }
+    }
     const next = current.filter((p) => p.id !== id);
     const lockedMap = readLockedCatalog();
     if (lockedMap[id]) {
@@ -486,8 +521,29 @@ export const productService = {
 
   syncFromCloud(remoteProducts: Product[]): Product[] {
     if (!Array.isArray(remoteProducts)) return [];
-    writeTable(STORAGE_KEYS.products, remoteProducts);
-    return remoteProducts;
+    let dismissedIds: string[] = [];
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('hltx_dismissed_products_v1') : null;
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) dismissedIds = parsed;
+    } catch {
+      dismissedIds = [];
+    }
+    const hasSuaHat = remoteProducts.some(
+      (p) =>
+        p.id === 'sp-5' ||
+        p.category === 'sua-hat' ||
+        /sữa\s*hạt|sua\s*hat/i.test(p.name || '')
+    );
+    let merged = remoteProducts;
+    if (!hasSuaHat && !dismissedIds.includes('sp-5')) {
+      const defaultSuaHat = createSeedProducts().find((p) => p.id === 'sp-5');
+      if (defaultSuaHat) {
+        merged = [...remoteProducts, defaultSuaHat];
+      }
+    }
+    writeTable(STORAGE_KEYS.products, merged);
+    return merged;
   },
 };
 

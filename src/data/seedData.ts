@@ -72,6 +72,7 @@ export const BRAND_IMAGES = {
     '/assets/aistudio/1796442059115_1507933094795599069_1507933094795599069_84b6017d08380b2d202aded869c1be32_1db2acfd.jpg',
   keoLac: KEO_LAC_IMAGE_DATA_URL,
   botNguCoc: BOT_NGU_COC_IMAGE_DATA_URL,
+  suaHat: '/src/assets/images/sua_hat_mac_ca_1797556742015.jpg',
   combo: '/src/assets/images/product_combo_qua_tang_1796195399905.jpg',
   roasting: '/src/assets/images/story_roasting_craft_1796195401490.jpg',
 };
@@ -80,6 +81,7 @@ export const PRODUCT_IMAGE_OPTIONS = [
   { label: 'Muối vừng truyền thống Tràng Xá', url: BRAND_IMAGES.muoiVung },
   { label: 'Kẹo lạc truyền thống', url: BRAND_IMAGES.keoLac },
   { label: 'Bột ngũ cốc dinh dưỡng Tràng Xá', url: BRAND_IMAGES.botNguCoc },
+  { label: 'Sữa hạt mắc ca & hạt quê Tràng Xá', url: BRAND_IMAGES.suaHat },
   { label: 'Combo quà quê Hạt Lành', url: BRAND_IMAGES.combo },
 ];
 
@@ -324,6 +326,33 @@ export function createSeedProducts(): Product[] {
         { materialId: 'nl-7', amountPerUnit: 2 },
       ],
     },
+    {
+      id: 'sp-5',
+      sku: 'HL-SH330',
+      name: 'Sữa Hạt Mắc Ca & Hạt Quê Tràng Xá',
+      category: 'sua-hat',
+      packaging: 'Chai thủy tinh 330ml',
+      ingredients:
+        'Nhân hạt mắc ca sạch xóm Là Bo – Tràng Xá, lạc đỏ, hạt sen, đậu quê tuyển chọn, nước tinh khiết và đường phèn tự nhiên — không chất bảo quản.',
+      description:
+        'Xay nấu thủ công tươi mới mỗi ngày từ nhân mắc ca đồi Tràng Xá béo ngậy hòa quyện lạc đỏ, hạt sen và đậu quê. Vị sánh mịn, thơm bùi tự nhiên, ít ngọt thanh mát, giàu Omega và dưỡng chất cho bữa sáng năng lượng.',
+      usageGuide:
+        'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Bảo quản ngăn mát 2–5°C và dùng ngon nhất trong 3–4 ngày.',
+      price: 45000,
+      costPrice: 22000,
+      stock: 24,
+      inStock: true,
+      isActive: true,
+      imageUrl: BRAND_IMAGES.suaHat,
+      latestBatchCode: 'TX-SH-051226',
+      latestRoastDate: d0,
+      farmerHousehold: 'Vườn mắc ca xóm Là Bo & hộ trồng hạt sạch xã Tràng Xá',
+      recipe: [
+        { materialId: 'nl-1', amountPerUnit: 0.08 },
+        { materialId: 'nl-4', amountPerUnit: 0.06 },
+        { materialId: 'nl-7', amountPerUnit: 1 },
+      ],
+    },
   ];
 }
 
@@ -419,6 +448,27 @@ export function createSeedBatches(): ProductionBatch[] {
       totalMaterialCost: 734340,
       unitCost: 61195,
       createdAt: daysAgoIso(4, 2),
+    },
+    {
+      id: 'batch-5',
+      batchCode: 'TX-SH-051226',
+      productId: 'sp-5',
+      productName: 'Sữa Hạt Mắc Ca & Hạt Quê Tràng Xá',
+      packaging: 'Chai thủy tinh 330ml',
+      quantityProduced: 24,
+      roastedDate: d0,
+      expiryDate: addMonthsDate(d0, 1),
+      originNote:
+        `${SCHOOL_ORIGIN} · Nhân mắc ca sạch xóm Là Bo kết hợp lạc đỏ, hạt sen và đậu quê nấu thủ công trong ngày.`,
+      roasterName: 'Bếp sữa hạt thủ công Hạt Lành — Xã Tràng Xá',
+      materialsUsed: [
+        { materialId: 'nl-1', materialName: 'Lạc nhân đỏ & nhân mắc ca xóm Là Bo', unit: 'kg', quantityUsed: 2.0, unitCost: 95000, lineCost: 190000 },
+        { materialId: 'nl-4', materialName: 'Đậu quê & hạt sen tuyển chọn', unit: 'kg', quantityUsed: 1.5, unitCost: 48000, lineCost: 72000 },
+        { materialId: 'nl-7', materialName: 'Chai thủy tinh 330ml + nắp kraft + Tem QR', unit: 'bộ', quantityUsed: 24, unitCost: 6500, lineCost: 156000 },
+      ],
+      totalMaterialCost: 418000,
+      unitCost: 17417,
+      createdAt: daysAgoIso(0, 2),
     },
   ];
 }

@@ -21,9 +21,9 @@ export const MACADAMIA_SEED_STORY: SeedStory = {
   legendOrigin:
     'Được mệnh danh là "nữ hoàng của các loại hạt", cây mắc ca vươn tán xanh bền bỉ trên những triền đồi thoáng gió, chắt chiu nắng sương nhiều năm mới kết nên từng chùm quả tròn căng. Dưới lớp vỏ nâu cứng cáp như chiếc áo giáp tự nhiên là phần nhân trắng kem béo ngậy, biểu tượng cho thành quả ngọt lành dành cho sự kiên trì.',
   meaning:
-    'Tại các vườn mắc ca sạch ở xóm Là Bo, xã Tràng Xá, tỉnh Thái Nguyên, quả mắc ca được thu hái khi chín già tự nhiên, phơi sấy cẩn thận rồi nứt vỏ vừa tầm. Nhân hạt giòn tan, thơm dịu vị bơ sữa tự nhiên, giàu Omega và dưỡng chất tốt cho trí não, tim mạch và bữa phụ lành mạnh mỗi ngày.',
-  linkedCategory: 'bot-ngu-coc',
-  linkedCategoryLabel: 'Ngũ cốc',
+    'Tại các vườn mắc ca sạch ở xóm Là Bo, xã Tràng Xá, tỉnh Thái Nguyên, quả mắc ca được thu hái khi chín già tự nhiên, phơi sấy cẩn thận rồi nứt vỏ vừa tầm. Nhân hạt giòn tan, thơm dịu vị bơ sữa tự nhiên — dùng ăn trực tiếp hay xay nấu sữa hạt mắc ca đều béo ngậy, giàu Omega và dưỡng chất tốt cho trí não, tim mạch mỗi ngày.',
+  linkedCategory: 'sua-hat',
+  linkedCategoryLabel: 'Sữa hạt',
 };
 
 export const SEED_STORIES: SeedStory[] = [
@@ -106,7 +106,22 @@ function ensureDefaultSeedStories(list: SeedStory[]): SeedStory[] {
   if (dismissed.includes(MACADAMIA_SEED_STORY.id)) {
     return base;
   }
-  const hasMacadamia = base.some((s) => {
+  const migrated = base.map((s) => {
+    if (
+      s.id === MACADAMIA_SEED_STORY.id &&
+      s.linkedCategory === 'bot-ngu-coc' &&
+      s.linkedCategoryLabel === 'Ngũ cốc'
+    ) {
+      return {
+        ...s,
+        meaning: MACADAMIA_SEED_STORY.meaning,
+        linkedCategory: MACADAMIA_SEED_STORY.linkedCategory,
+        linkedCategoryLabel: MACADAMIA_SEED_STORY.linkedCategoryLabel,
+      };
+    }
+    return s;
+  });
+  const hasMacadamia = migrated.some((s) => {
     const text = `${s.id || ''} ${s.seedName || ''} ${s.title || ''}`.toLowerCase();
     return (
       s.id === MACADAMIA_SEED_STORY.id ||
@@ -116,7 +131,7 @@ function ensureDefaultSeedStories(list: SeedStory[]): SeedStory[] {
       text.includes('macadamia')
     );
   });
-  return hasMacadamia ? base : [...base, MACADAMIA_SEED_STORY];
+  return hasMacadamia ? migrated : [...migrated, MACADAMIA_SEED_STORY];
 }
 
 const CATEGORY_LABEL_MAP: Record<ProductCategory, string> = {
@@ -633,6 +648,7 @@ export function SeedStoriesSection({
                   <option value="muoi-vung">Muối vừng</option>
                   <option value="keo-lac">Kẹo lạc</option>
                   <option value="bot-ngu-coc">Ngũ cốc</option>
+                  <option value="sua-hat">Sữa hạt</option>
                   <option value="combo">Combo</option>
                 </select>
               </div>

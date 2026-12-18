@@ -1064,9 +1064,9 @@ const SEED_STORIES = [
     legendOrigin:
       'Được mệnh danh là "nữ hoàng của các loại hạt", cây mắc ca vươn tán xanh bền bỉ trên những triền đồi thoáng gió, chắt chiu nắng sương nhiều năm mới kết nên từng chùm quả tròn căng. Dưới lớp vỏ nâu cứng cáp như chiếc áo giáp tự nhiên là phần nhân trắng kem béo ngậy, biểu tượng cho thành quả ngọt lành dành cho sự kiên trì.',
     meaning:
-      'Tại các vườn mắc ca sạch ở xóm Là Bo, xã Tràng Xá, tỉnh Thái Nguyên, quả mắc ca được thu hái khi chín già tự nhiên, phơi sấy cẩn thận rồi nứt vỏ vừa tầm. Nhân hạt giòn tan, thơm dịu vị bơ sữa tự nhiên, giàu Omega và dưỡng chất tốt cho trí não, tim mạch và bữa phụ lành mạnh mỗi ngày.',
-    linkedCategory: 'bot-ngu-coc',
-    linkedCategoryLabel: 'Ngũ cốc',
+      'Tại các vườn mắc ca sạch ở xóm Là Bo, xã Tràng Xá, tỉnh Thái Nguyên, quả mắc ca được thu hái khi chín già tự nhiên, phơi sấy cẩn thận rồi nứt vỏ vừa tầm. Nhân hạt giòn tan, thơm dịu vị bơ sữa tự nhiên — dùng ăn trực tiếp hay xay nấu sữa hạt mắc ca đều béo ngậy, giàu Omega và dưỡng chất tốt cho trí não, tim mạch mỗi ngày.',
+    linkedCategory: 'sua-hat',
+    linkedCategoryLabel: 'Sữa hạt',
   },
 ];
 
@@ -1087,7 +1087,23 @@ function ensureDefaultSeedStoriesStandalone(list) {
   const base = Array.isArray(list) && list.length > 0 ? list : SEED_STORIES;
   const dismissed = getDismissedDefaultStoriesStandalone();
   if (dismissed.includes(MACADAMIA_DEFAULT_STORY.id)) return base;
-  const hasMacadamia = base.some((s) => {
+  const migrated = base.map((s) => {
+    if (
+      s &&
+      s.id === MACADAMIA_DEFAULT_STORY.id &&
+      s.linkedCategory === 'bot-ngu-coc' &&
+      s.linkedCategoryLabel === 'Ngũ cốc'
+    ) {
+      return {
+        ...s,
+        meaning: MACADAMIA_DEFAULT_STORY.meaning,
+        linkedCategory: MACADAMIA_DEFAULT_STORY.linkedCategory,
+        linkedCategoryLabel: MACADAMIA_DEFAULT_STORY.linkedCategoryLabel,
+      };
+    }
+    return s;
+  });
+  const hasMacadamia = migrated.some((s) => {
     const txt = String((s && s.id) || '') + ' ' + String((s && s.seedName) || '') + ' ' + String((s && s.title) || '');
     const low = txt.toLowerCase();
     return (
@@ -1098,7 +1114,7 @@ function ensureDefaultSeedStoriesStandalone(list) {
       low.includes('macadamia')
     );
   });
-  return hasMacadamia ? base : [...base, MACADAMIA_DEFAULT_STORY];
+  return hasMacadamia ? migrated : [...migrated, MACADAMIA_DEFAULT_STORY];
 }
 
 const PROCESS_STEPS = [
@@ -3301,7 +3317,32 @@ function App() {
   const [loginPass, setLoginPass] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  const [products, setProducts] = useState(() => readLocalOrBaked(LS_KEYS.PRODUCTS, BAKED.products || []));
+  const getDismissedDefaultProductsStandalone = () => {
+    try {
+      const raw = localStorage.getItem('hltx_dismissed_products_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  };
+
+  const ensureDefaultSuaHatProductStandalone = (list) => {
+    const base = Array.isArray(list) ? list : [];
+    const dismissed = getDismissedDefaultProductsStandalone();
+    if (dismissed.includes('sp-5')) return base;
+    const hasSuaHat = base.some((p) => {
+      if (!p) return false;
+      const nm = normalizeVietnameseSeedKey(p.name || '');
+      return p.id === 'sp-5' || p.category === 'sua-hat' || nm.includes('sua hat');
+    });
+    if (hasSuaHat) return base;
+    const bakedList = Array.isArray(BAKED.products) ? BAKED.products : [];
+    const bakedSuaHat = bakedList.find((x) => x && (x.id === 'sp-5' || x.category === 'sua-hat'));
+    return bakedSuaHat ? [...base, bakedSuaHat] : base;
+  };
+
+  const [products, setProducts] = useState(() => ensureDefaultSuaHatProductStandalone(readLocalOrBaked(LS_KEYS.PRODUCTS, BAKED.products || [])));
   const [seedStories, setSeedStories] = useState(() => ensureDefaultSeedStoriesStandalone(readLocalOrBaked(LS_KEYS.STORIES, (Array.isArray(BAKED.seedStories) && BAKED.seedStories.length > 0 ? BAKED.seedStories : SEED_STORIES))));
   const [startupJourney, setStartupJourney] = useState(() => readLocalOrBaked(LS_KEYS.JOURNEY, (Array.isArray(BAKED.startupJourney) && BAKED.startupJourney.length > 0 ? BAKED.startupJourney : JOURNEY_STEPS)));
   const [hotline, setHotline] = useState(() => {
@@ -3741,12 +3782,16 @@ function App() {
     const bakedList = Array.isArray(BAKED.products) ? BAKED.products : [];
     const bakedKeoLac = bakedList.find((x) => x.id === 'sp-2' || x.category === 'keo-lac');
     const bakedNguCoc = bakedList.find((x) => x.id === 'sp-3' || x.category === 'bot-ngu-coc');
+    const bakedSuaHat = bakedList.find((x) => x.id === 'sp-5' || x.category === 'sua-hat');
     return list.map((p) => {
       if (p && p.imageUrl === '__HLTX_EMBEDDED_KEO_LAC__' && bakedKeoLac && bakedKeoLac.imageUrl) {
         return { ...p, imageUrl: bakedKeoLac.imageUrl };
       }
       if (p && p.imageUrl === '__HLTX_EMBEDDED_BOT_NGU_COC__' && bakedNguCoc && bakedNguCoc.imageUrl) {
         return { ...p, imageUrl: bakedNguCoc.imageUrl };
+      }
+      if (p && p.imageUrl === '__HLTX_EMBEDDED_SUA_HAT__' && bakedSuaHat && bakedSuaHat.imageUrl) {
+        return { ...p, imageUrl: bakedSuaHat.imageUrl };
       }
       return p;
     });
@@ -3755,7 +3800,7 @@ function App() {
   const applySiteContentFromCloud = (content) => {
     if (!content || typeof content !== 'object') return;
     if (Array.isArray(content.products) && content.products.length > 0) {
-      setProducts(hydrateRemoteProducts(content.products));
+      setProducts(ensureDefaultSuaHatProductStandalone(hydrateRemoteProducts(content.products)));
     }
     if (Array.isArray(content.seedStories) && content.seedStories.length > 0) {
       setSeedStories(ensureDefaultSeedStoriesStandalone(content.seedStories));
@@ -5227,7 +5272,7 @@ function App() {
     e.preventDefault();
     if (!editStoryModal || !editStoryModal.seedName.trim() || !editStoryModal.title.trim()) return;
     const { isNew, ...item } = editStoryModal;
-    const catLabelMap = { 'muoi-vung': 'Muối vừng', 'keo-lac': 'Kẹo lạc', 'bot-ngu-coc': 'Ngũ cốc', combo: 'Combo' };
+    const catLabelMap = { 'muoi-vung': 'Muối vừng', 'keo-lac': 'Kẹo lạc', 'bot-ngu-coc': 'Ngũ cốc', 'sua-hat': 'Sữa hạt', combo: 'Combo' };
     const record = {
       ...item,
       id: item.id || ('story-' + Date.now()),
@@ -7001,6 +7046,12 @@ function App() {
                         type="button"
                         onClick={async (e) => {
                           e.stopPropagation();
+                          if (p.id === 'sp-5') {
+                            try {
+                              const d = getDismissedDefaultProductsStandalone();
+                              if (!d.includes('sp-5')) localStorage.setItem('hltx_dismissed_products_v1', JSON.stringify([...d, 'sp-5']));
+                            } catch (err) {}
+                          }
                           const next = products.filter((item) => item.id !== p.id);
                           setProducts(next);
                           if (supabaseClient) {
@@ -9818,6 +9869,7 @@ function App() {
               <option value="muoi-vung">Muối vừng</option>
               <option value="keo-lac">Kẹo lạc</option>
               <option value="bot-ngu-coc">Ngũ cốc</option>
+              <option value="sua-hat">Sữa hạt</option>
               <option value="combo">Combo</option>
             </select>
             <div className="flex gap-2 pt-2">

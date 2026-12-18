@@ -434,7 +434,7 @@ export function MobileStorefrontShell({
       {
         id: 'sua-hat' as const,
         label: 'Sữa hạt',
-        thumb: findThumb('sua-hat', 'sua hat', BRAND_IMAGES.combo),
+        thumb: findThumb('sua-hat', 'sua hat', BRAND_IMAGES.suaHat),
         onPress: () => {
           setCategoryFilter('sua-hat');
           onSearchQueryChange('');
