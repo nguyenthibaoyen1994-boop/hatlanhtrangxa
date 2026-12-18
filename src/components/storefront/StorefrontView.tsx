@@ -688,8 +688,8 @@ export function StorefrontView({
               </div>
             ) : (
               <>
-                {/* Khu vực lướt ngang các sản phẩm Hạt Lành Tràng Xá (Mobile & Tablet) */}
-                <div className="lg:hidden py-2 -mx-3 sm:-mx-6">
+                {/* Khu vực lướt ngang các sản phẩm Hạt Lành Tràng Xá (Mobile < 768px) */}
+                <div className="md:hidden py-2 -mx-3 sm:-mx-6">
                   <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
                     <h3 className="text-base font-bold text-emerald-900">
                       Đặc sản Hạt Lành Tràng Xá
@@ -794,8 +794,13 @@ export function StorefrontView({
                   </div>
                 </div>
 
-                {/* Lưới 4 cột đầy đủ trên Desktop (>= 1024px) */}
-                <div className="hidden lg:grid lg:grid-cols-4 gap-6">
+                {/* Xếp toàn bộ sản phẩm trên 1 hàng ngang trên máy tính (>= 768px) */}
+                <div
+                  className="hidden md:grid gap-4 lg:gap-5 overflow-x-auto pb-2"
+                  style={{
+                    gridTemplateColumns: `repeat(${Math.max(filteredProducts.length, 4)}, minmax(200px, 1fr))`,
+                  }}
+                >
                   {filteredProducts.map((product) => {
                     const isAvailable = product.inStock && product.stock > 0;
 

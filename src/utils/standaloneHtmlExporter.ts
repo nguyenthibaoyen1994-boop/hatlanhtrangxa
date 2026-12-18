@@ -1056,7 +1056,50 @@ const SEED_STORIES = [
     linkedCategory: 'bot-ngu-coc',
     linkedCategoryLabel: 'Ngũ cốc',
   },
+  {
+    id: 'story-mac-ca',
+    seedName: 'Hạt Mắc Ca Đồi Tràng Xá',
+    tag: 'Nữ hoàng các loại hạt',
+    title: 'Hạt mắc ca vỏ cứng ôm trọn nhân bơ ngọt lành',
+    legendOrigin:
+      'Được mệnh danh là "nữ hoàng của các loại hạt", cây mắc ca vươn tán xanh bền bỉ trên những triền đồi thoáng gió, chắt chiu nắng sương nhiều năm mới kết nên từng chùm quả tròn căng. Dưới lớp vỏ nâu cứng cáp như chiếc áo giáp tự nhiên là phần nhân trắng kem béo ngậy, biểu tượng cho thành quả ngọt lành dành cho sự kiên trì.',
+    meaning:
+      'Tại các vườn mắc ca sạch ở xóm Là Bo, xã Tràng Xá, tỉnh Thái Nguyên, quả mắc ca được thu hái khi chín già tự nhiên, phơi sấy cẩn thận rồi nứt vỏ vừa tầm. Nhân hạt giòn tan, thơm dịu vị bơ sữa tự nhiên, giàu Omega và dưỡng chất tốt cho trí não, tim mạch và bữa phụ lành mạnh mỗi ngày.',
+    linkedCategory: 'bot-ngu-coc',
+    linkedCategoryLabel: 'Ngũ cốc',
+  },
 ];
+
+const MACADAMIA_DEFAULT_STORY = SEED_STORIES[SEED_STORIES.length - 1];
+const LS_DISMISSED_STORIES_KEY = 'hltx_dismissed_seed_stories_v1';
+
+function getDismissedDefaultStoriesStandalone() {
+  try {
+    const raw = localStorage.getItem(LS_DISMISSED_STORIES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function ensureDefaultSeedStoriesStandalone(list) {
+  const base = Array.isArray(list) && list.length > 0 ? list : SEED_STORIES;
+  const dismissed = getDismissedDefaultStoriesStandalone();
+  if (dismissed.includes(MACADAMIA_DEFAULT_STORY.id)) return base;
+  const hasMacadamia = base.some((s) => {
+    const txt = String((s && s.id) || '') + ' ' + String((s && s.seedName) || '') + ' ' + String((s && s.title) || '');
+    const low = txt.toLowerCase();
+    return (
+      (s && s.id === MACADAMIA_DEFAULT_STORY.id) ||
+      low.includes('mắc ca') ||
+      low.includes('mac ca') ||
+      low.includes('macca') ||
+      low.includes('macadamia')
+    );
+  });
+  return hasMacadamia ? base : [...base, MACADAMIA_DEFAULT_STORY];
+}
 
 const PROCESS_STEPS = [
   {
@@ -2623,6 +2666,9 @@ function resolveSeedIllustrationTypeStandalone(seedName, tag) {
   if (combined.includes('hat sen') || combined.includes('do tuong') || combined.includes('dau nanh') || combined.includes('sen')) {
     return 'lotus-soy';
   }
+  if (combined.includes('mac ca') || combined.includes('macca') || combined.includes('macadamia')) {
+    return 'macadamia';
+  }
   return 'default';
 }
 
@@ -3124,6 +3170,76 @@ function SeedStoryIllustration({ seedName, tag }) {
           </svg>
         )}
 
+        {type === 'macadamia' && (
+          <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
+            <TrangXaLandscapeBaseStandalone idPrefix="hltx-st-m" variant="hills" />
+            <defs>
+              <radialGradient id="hltx-st-m-husk" cx="35%" cy="30%" r="72%">
+                <stop offset="0%" stopColor="#86EFAC" />
+                <stop offset="52%" stopColor="#22C55E" />
+                <stop offset="100%" stopColor="#14532D" />
+              </radialGradient>
+              <radialGradient id="hltx-st-m-shell" cx="34%" cy="28%" r="72%">
+                <stop offset="0%" stopColor="#C47D44" />
+                <stop offset="48%" stopColor="#7C3F19" />
+                <stop offset="100%" stopColor="#3B1A08" />
+              </radialGradient>
+              <radialGradient id="hltx-st-m-kernel" cx="34%" cy="30%" r="70%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="58%" stopColor="#FEF3C7" />
+                <stop offset="100%" stopColor="#D6B16A" />
+              </radialGradient>
+              <linearGradient id="hltx-st-m-leaf" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#4ADE80" />
+                <stop offset="58%" stopColor="#16A34A" />
+                <stop offset="100%" stopColor="#14532D" />
+              </linearGradient>
+            </defs>
+            <FarmerFigureStandalone x={126} y={112} scale={0.78} shirtColor="#2F6F55" action="basket" />
+            <FarmerFigureStandalone x={212} y={108} scale={0.73} shirtColor="#8A5A36" action="tend" flip />
+            <path d="M-6 142 C46 122 96 112 148 124" stroke="#5C3A21" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            <g>
+              <path d="M22 132 C8 106 16 78 38 72 C48 96 42 122 22 132 Z" fill="url(#hltx-st-m-leaf)" stroke="#14532D" strokeWidth="1" />
+              <path d="M22 132 L34 80" stroke="#86EFAC" strokeWidth="1" opacity="0.7" />
+              <path d="M62 124 C56 96 74 74 96 76 C98 100 84 120 62 124 Z" fill="url(#hltx-st-m-leaf)" stroke="#14532D" strokeWidth="1" />
+              <path d="M62 124 L89 82" stroke="#86EFAC" strokeWidth="1" opacity="0.7" />
+              <path d="M104 120 C112 96 134 88 152 98 C142 118 122 126 104 120 Z" fill="#22C55E" stroke="#14532D" strokeWidth="1" />
+              <path d="M46 132 C24 144 12 162 20 176 C44 170 58 152 46 132 Z" fill="#15803D" stroke="#14532D" strokeWidth="1" />
+            </g>
+            <g transform="translate(88, 146)">
+              <circle cx="0" cy="0" r="22" fill="url(#hltx-st-m-husk)" stroke="#14532D" strokeWidth="1.5" />
+              <path d="M-4 -20 C8 -8 10 8 -2 20 C12 16 20 8 20 -2 C20 -12 10 -20 -4 -20 Z" fill="#14532D" opacity="0.28" />
+              <ellipse cx="4" cy="1" rx="13" ry="15" fill="url(#hltx-st-m-shell)" stroke="#3B1A08" strokeWidth="1.2" />
+              <ellipse cx="0" cy="-5" rx="4.2" ry="2.2" transform="rotate(-24 0 -5)" fill="#FDE68A" opacity="0.45" />
+            </g>
+            <path d="M136 196 Q268 148 400 166 L400 200 L120 200 Z" fill="#2F6A3B" />
+            <ellipse cx="268" cy="186" rx="108" ry="11" fill="#14532D" opacity="0.34" />
+            <g>
+              <circle cx="192" cy="172" r="21" fill="url(#hltx-st-m-shell)" stroke="#3B1A08" strokeWidth="1.5" />
+              <path d="M174 167 Q192 178 211 169" stroke="#291105" strokeWidth="1.6" fill="none" opacity="0.72" />
+              <ellipse cx="185" cy="162" rx="6.2" ry="3.2" transform="rotate(-26 185 162)" fill="#FDE68A" opacity="0.42" />
+              <circle cx="204" cy="180" r="3" fill="#4A210B" opacity="0.7" />
+            </g>
+            <g>
+              <path d="M236 154 C244 136 274 134 286 152 C292 166 284 184 264 188 C244 190 230 174 236 154 Z" fill="url(#hltx-st-m-shell)" stroke="#3B1A08" strokeWidth="1.6" />
+              <ellipse cx="264" cy="164" rx="19" ry="18" fill="#A16236" />
+              <circle cx="266" cy="165" r="16.5" fill="url(#hltx-st-m-kernel)" stroke="#B8914B" strokeWidth="1.2" />
+              <path d="M254 162 Q266 170 278 160" stroke="#D6B16A" strokeWidth="1.1" fill="none" opacity="0.75" />
+              <ellipse cx="260" cy="157" rx="5.2" ry="2.8" transform="rotate(-22 260 157)" fill="#FFFFFF" opacity="0.88" />
+              <path d="M234 176 C244 190 268 194 284 184 C272 196 246 196 234 176 Z" fill="#59280E" stroke="#3B1A08" strokeWidth="1.2" />
+            </g>
+            <g>
+              <circle cx="326" cy="164" r="19" fill="url(#hltx-st-m-shell)" stroke="#3B1A08" strokeWidth="1.5" />
+              <path d="M309 162 Q326 171 344 161" stroke="#291105" strokeWidth="1.6" fill="none" opacity="0.72" />
+              <ellipse cx="320" cy="155" rx="5.5" ry="2.8" transform="rotate(-24 320 155)" fill="#FDE68A" opacity="0.4" />
+              <circle cx="308" cy="183" r="12.5" fill="url(#hltx-st-m-kernel)" stroke="#B8914B" strokeWidth="1.1" />
+              <ellipse cx="304" cy="178" rx="4" ry="2.2" transform="rotate(-24 304 178)" fill="#FFFFFF" opacity="0.88" />
+              <circle cx="356" cy="181" r="11" fill="url(#hltx-st-m-kernel)" stroke="#B8914B" strokeWidth="1.1" />
+              <ellipse cx="352" cy="177" rx="3.4" ry="1.8" transform="rotate(-22 352 177)" fill="#FFFFFF" opacity="0.86" />
+            </g>
+          </svg>
+        )}
+
         {type === 'default' && (
           <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
             <TrangXaLandscapeBaseStandalone idPrefix="hltx-st-d" variant="hills" />
@@ -3186,7 +3302,7 @@ function App() {
   const [loginError, setLoginError] = useState('');
 
   const [products, setProducts] = useState(() => readLocalOrBaked(LS_KEYS.PRODUCTS, BAKED.products || []));
-  const [seedStories, setSeedStories] = useState(() => readLocalOrBaked(LS_KEYS.STORIES, (Array.isArray(BAKED.seedStories) && BAKED.seedStories.length > 0 ? BAKED.seedStories : SEED_STORIES)));
+  const [seedStories, setSeedStories] = useState(() => ensureDefaultSeedStoriesStandalone(readLocalOrBaked(LS_KEYS.STORIES, (Array.isArray(BAKED.seedStories) && BAKED.seedStories.length > 0 ? BAKED.seedStories : SEED_STORIES))));
   const [startupJourney, setStartupJourney] = useState(() => readLocalOrBaked(LS_KEYS.JOURNEY, (Array.isArray(BAKED.startupJourney) && BAKED.startupJourney.length > 0 ? BAKED.startupJourney : JOURNEY_STEPS)));
   const [hotline, setHotline] = useState(() => {
     try { return localStorage.getItem(LS_KEYS.HOTLINE) || BAKED.contactPhone || '0817822301'; } catch (e) { return BAKED.contactPhone || '0817822301'; }
@@ -3642,7 +3758,7 @@ function App() {
       setProducts(hydrateRemoteProducts(content.products));
     }
     if (Array.isArray(content.seedStories) && content.seedStories.length > 0) {
-      setSeedStories(content.seedStories);
+      setSeedStories(ensureDefaultSeedStoriesStandalone(content.seedStories));
     }
     if (Array.isArray(content.seedSowerMembers) && content.seedSowerMembers.length > 0) {
       setMembers(content.seedSowerMembers);
@@ -6757,8 +6873,8 @@ function App() {
           {/* KHỐI QUẢN TRỊ VỐN, THỐNG KÊ BÁN RA - VỐN - LÃI & SỬA NHANH GIÁ SẢN PHẨM (ADMIN / ?edit=1) */}
           {isAdmin && renderAdminFinanceDashboard('hltx-standalone')}
 
-          {/* Khu vực lướt ngang các sản phẩm Hạt Lành Tràng Xá (Mobile & Tablet) */}
-          <div className="lg:hidden py-2 -mx-3 sm:-mx-6">
+          {/* Khu vực lướt ngang các sản phẩm Hạt Lành Tràng Xá (Mobile < 768px) */}
+          <div className="md:hidden py-2 -mx-3 sm:-mx-6">
             <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
               <h3 className="text-base font-bold text-emerald-900">
                 Đặc sản Hạt Lành Tràng Xá
@@ -6864,8 +6980,13 @@ function App() {
             )}
           </div>
 
-          {/* Lưới 4 cột đầy đủ trên Desktop (>= 1024px) */}
-          <div className="hidden lg:grid lg:grid-cols-4 gap-6">
+          {/* Xếp toàn bộ sản phẩm trên 1 hàng ngang trên máy tính (>= 768px) */}
+          <div
+            className="hidden md:grid gap-4 lg:gap-5 overflow-x-auto pb-2"
+            style={{
+              gridTemplateColumns: 'repeat(' + Math.max(visibleProducts.length, 4) + ', minmax(200px, 1fr))',
+            }}
+          >
             {visibleProducts.map((p) => (
               <article key={p.id} className="bg-white/90 backdrop-blur-sm rounded-2xl border border-emerald-300/80 overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-md hover:border-[#16A34A] transition-all">
                 <div>
@@ -7701,7 +7822,7 @@ function App() {
                     {isAdmin && (
                       <div className="flex items-center gap-1.5">
                         <button type="button" onClick={() => setEditStoryModal({ ...story, isNew: false })} className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-[11px] font-bold cursor-pointer">Sửa</button>
-                        <button type="button" onClick={async () => { const next = seedStories.filter((x) => x.id !== story.id); setSeedStories(next); if (selectedSeedStory === story.seedName) setSelectedSeedStory('Tất cả'); await persistSiteContentToCloud({ seedStories: next }, true); }} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer">Xóa</button>
+                        <button type="button" onClick={async () => { if (story.id === MACADAMIA_DEFAULT_STORY.id) { try { const d = getDismissedDefaultStoriesStandalone(); if (!d.includes(story.id)) localStorage.setItem(LS_DISMISSED_STORIES_KEY, JSON.stringify([...d, story.id])); } catch (e) {} } const next = seedStories.filter((x) => x.id !== story.id); setSeedStories(next); if (selectedSeedStory === story.seedName) setSelectedSeedStory('Tất cả'); await persistSiteContentToCloud({ seedStories: next }, true); }} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer">Xóa</button>
                       </div>
                     )}
                   </div>
@@ -7731,7 +7852,7 @@ function App() {
                     {isAdmin && (
                       <>
                         <button type="button" onClick={() => setEditStoryModal({ ...story, isNew: false })} className="px-2 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-800 text-[11px] font-bold cursor-pointer">Sửa</button>
-                        <button type="button" onClick={async () => { const next = seedStories.filter((x) => x.id !== story.id); setSeedStories(next); if (selectedSeedStory === story.seedName) setSelectedSeedStory('Tất cả'); await persistSiteContentToCloud({ seedStories: next }, true); }} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer">Xóa</button>
+                        <button type="button" onClick={async () => { if (story.id === MACADAMIA_DEFAULT_STORY.id) { try { const d = getDismissedDefaultStoriesStandalone(); if (!d.includes(story.id)) localStorage.setItem(LS_DISMISSED_STORIES_KEY, JSON.stringify([...d, story.id])); } catch (e) {} } const next = seedStories.filter((x) => x.id !== story.id); setSeedStories(next); if (selectedSeedStory === story.seedName) setSelectedSeedStory('Tất cả'); await persistSiteContentToCloud({ seedStories: next }, true); }} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer">Xóa</button>
                       </>
                     )}
                     <button

@@ -11,6 +11,20 @@ import { ProductCategory, SeedStory } from '../../types';
 import { SeedStoryIllustration } from './SeedStoryIllustration';
 
 const STORAGE_KEY_STORIES = 'hltx_seed_stories_v1';
+const STORAGE_KEY_DISMISSED_STORIES = 'hltx_dismissed_seed_stories_v1';
+
+export const MACADAMIA_SEED_STORY: SeedStory = {
+  id: 'story-mac-ca',
+  seedName: 'Hạt Mắc Ca Đồi Tràng Xá',
+  tag: 'Nữ hoàng các loại hạt',
+  title: 'Hạt mắc ca vỏ cứng ôm trọn nhân bơ ngọt lành',
+  legendOrigin:
+    'Được mệnh danh là "nữ hoàng của các loại hạt", cây mắc ca vươn tán xanh bền bỉ trên những triền đồi thoáng gió, chắt chiu nắng sương nhiều năm mới kết nên từng chùm quả tròn căng. Dưới lớp vỏ nâu cứng cáp như chiếc áo giáp tự nhiên là phần nhân trắng kem béo ngậy, biểu tượng cho thành quả ngọt lành dành cho sự kiên trì.',
+  meaning:
+    'Tại các vườn mắc ca sạch ở xóm Là Bo, xã Tràng Xá, tỉnh Thái Nguyên, quả mắc ca được thu hái khi chín già tự nhiên, phơi sấy cẩn thận rồi nứt vỏ vừa tầm. Nhân hạt giòn tan, thơm dịu vị bơ sữa tự nhiên, giàu Omega và dưỡng chất tốt cho trí não, tim mạch và bữa phụ lành mạnh mỗi ngày.',
+  linkedCategory: 'bot-ngu-coc',
+  linkedCategoryLabel: 'Ngũ cốc',
+};
 
 export const SEED_STORIES: SeedStory[] = [
   {
@@ -73,7 +87,37 @@ export const SEED_STORIES: SeedStory[] = [
     linkedCategory: 'bot-ngu-coc',
     linkedCategoryLabel: 'Ngũ cốc',
   },
+  MACADAMIA_SEED_STORY,
 ];
+
+function getDismissedDefaultStoryIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_DISMISSED_STORIES);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function ensureDefaultSeedStories(list: SeedStory[]): SeedStory[] {
+  const base = Array.isArray(list) && list.length > 0 ? list : SEED_STORIES;
+  const dismissed = getDismissedDefaultStoryIds();
+  if (dismissed.includes(MACADAMIA_SEED_STORY.id)) {
+    return base;
+  }
+  const hasMacadamia = base.some((s) => {
+    const text = `${s.id || ''} ${s.seedName || ''} ${s.title || ''}`.toLowerCase();
+    return (
+      s.id === MACADAMIA_SEED_STORY.id ||
+      text.includes('mắc ca') ||
+      text.includes('mac ca') ||
+      text.includes('macca') ||
+      text.includes('macadamia')
+    );
+  });
+  return hasMacadamia ? base : [...base, MACADAMIA_SEED_STORY];
+}
 
 const CATEGORY_LABEL_MAP: Record<ProductCategory, string> = {
   'muoi-vung': 'Muối vừng',
@@ -108,12 +152,12 @@ export function SeedStoriesSection({
 }: SeedStoriesSectionProps) {
   const [stories, setStories] = useState<SeedStory[]>(() => {
     const cached = getCachedSiteContent().seedStories;
-    if (Array.isArray(cached) && cached.length > 0) return cached;
+    if (Array.isArray(cached) && cached.length > 0) return ensureDefaultSeedStories(cached);
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY_STORIES);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return ensureDefaultSeedStories(parsed);
       }
     } catch {
       // ignore storage errors
@@ -140,7 +184,7 @@ export function SeedStoriesSection({
     const onSiteContentUpdated = (event: Event) => {
       const detail = (event as CustomEvent<SiteContentData>).detail;
       if (detail && Array.isArray(detail.seedStories) && detail.seedStories.length > 0) {
-        setStories(detail.seedStories);
+        setStories(ensureDefaultSeedStories(detail.seedStories));
       }
     };
     window.addEventListener(SITE_CONTENT_UPDATED_EVENT, onSiteContentUpdated);
@@ -237,6 +281,19 @@ export function SeedStoriesSection({
 
   const handleConfirmDelete = async () => {
     if (!isAuthenticated || !pendingDelete) return;
+    if (pendingDelete.id === MACADAMIA_SEED_STORY.id) {
+      try {
+        const dismissed = getDismissedDefaultStoryIds();
+        if (!dismissed.includes(pendingDelete.id)) {
+          window.localStorage.setItem(
+            STORAGE_KEY_DISMISSED_STORIES,
+            JSON.stringify([...dismissed, pendingDelete.id])
+          );
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
     const next = stories.filter((s) => s.id !== pendingDelete.id);
     if (selectedSeed === pendingDelete.seedName) {
       setSelectedSeed('Tất cả');

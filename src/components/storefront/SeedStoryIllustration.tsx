@@ -6,6 +6,7 @@ export type SeedIllustrationType =
   | 'black-bean'
   | 'rice'
   | 'lotus-soy'
+  | 'macadamia'
   | 'default';
 
 export const SEED_STORY_GIF_MAP: Partial<
@@ -81,6 +82,13 @@ export function resolveSeedIllustrationType(
     combined.includes('sen')
   ) {
     return 'lotus-soy';
+  }
+  if (
+    combined.includes('mac ca') ||
+    combined.includes('macca') ||
+    combined.includes('macadamia')
+  ) {
+    return 'macadamia';
   }
   return 'default';
 }
@@ -770,7 +778,118 @@ export const SeedStoryIllustration: React.FC<SeedStoryIllustrationProps> = ({
           </svg>
         )}
 
-        {/* 6. MẶC ĐỊNH CHO CÂU CHUYỆN MỚI DO ADMIN THÊM */}
+        {/* 6. HẠT MẮC CA ĐỒI TRÀNG XÁ */}
+        {type === 'macadamia' && (
+          <svg
+            viewBox="0 0 400 200"
+            preserveAspectRatio="xMidYMid slice"
+            className="w-full h-full block"
+          >
+            <TrangXaLandscapeBase idPrefix="hltx-m" variant="hills" />
+            <defs>
+              <radialGradient id="hltx-m-husk" cx="35%" cy="30%" r="72%">
+                <stop offset="0%" stopColor="#86EFAC" />
+                <stop offset="52%" stopColor="#22C55E" />
+                <stop offset="100%" stopColor="#14532D" />
+              </radialGradient>
+              <radialGradient id="hltx-m-shell" cx="34%" cy="28%" r="72%">
+                <stop offset="0%" stopColor="#C47D44" />
+                <stop offset="48%" stopColor="#7C3F19" />
+                <stop offset="100%" stopColor="#3B1A08" />
+              </radialGradient>
+              <radialGradient id="hltx-m-kernel" cx="34%" cy="30%" r="70%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="58%" stopColor="#FEF3C7" />
+                <stop offset="100%" stopColor="#D6B16A" />
+              </radialGradient>
+              <linearGradient id="hltx-m-leaf" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#4ADE80" />
+                <stop offset="58%" stopColor="#16A34A" />
+                <stop offset="100%" stopColor="#14532D" />
+              </linearGradient>
+            </defs>
+
+            {/* Trung cảnh: nông dân thu hái mắc ca trên triền đồi xóm Là Bo */}
+            <FarmerFigure x={126} y={112} scale={0.78} shirtColor="#2F6F55" action="basket" />
+            <FarmerFigure x={212} y={108} scale={0.73} shirtColor="#8A5A36" action="tend" flip />
+
+            {/* Tán lá & cành mắc ca vươn từ góc trái */}
+            <path
+              d="M-6 142 C46 122 96 112 148 124"
+              stroke="#5C3A21"
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <g>
+              <path d="M22 132 C8 106 16 78 38 72 C48 96 42 122 22 132 Z" fill="url(#hltx-m-leaf)" stroke="#14532D" strokeWidth="1" />
+              <path d="M22 132 L34 80" stroke="#86EFAC" strokeWidth="1" opacity="0.7" />
+              <path d="M62 124 C56 96 74 74 96 76 C98 100 84 120 62 124 Z" fill="url(#hltx-m-leaf)" stroke="#14532D" strokeWidth="1" />
+              <path d="M62 124 L89 82" stroke="#86EFAC" strokeWidth="1" opacity="0.7" />
+              <path d="M104 120 C112 96 134 88 152 98 C142 118 122 126 104 120 Z" fill="#22C55E" stroke="#14532D" strokeWidth="1" />
+              <path d="M46 132 C24 144 12 162 20 176 C44 170 58 152 46 132 Z" fill="#15803D" stroke="#14532D" strokeWidth="1" />
+            </g>
+
+            {/* Quả mắc ca còn lớp vỏ xanh nứt nhẹ lộ hạt nâu bóng */}
+            <g transform="translate(88, 146)">
+              <circle cx="0" cy="0" r="22" fill="url(#hltx-m-husk)" stroke="#14532D" strokeWidth="1.5" />
+              <path d="M-4 -20 C8 -8 10 8 -2 20 C12 16 20 8 20 -2 C20 -12 10 -20 -4 -20 Z" fill="#14532D" opacity="0.28" />
+              <ellipse cx="4" cy="1" rx="13" ry="15" fill="url(#hltx-m-shell)" stroke="#3B1A08" strokeWidth="1.2" />
+              <ellipse cx="0" cy="-5" rx="4.2" ry="2.2" transform="rotate(-24 0 -5)" fill="#FDE68A" opacity="0.45" />
+            </g>
+
+            {/* Gò đất ấm tiền cảnh nâng đỡ chùm hạt mắc ca */}
+            <path d="M136 196 Q268 148 400 166 L400 200 L120 200 Z" fill="#2F6A3B" />
+            <ellipse cx="268" cy="186" rx="108" ry="11" fill="#14532D" opacity="0.34" />
+
+            {/* Hạt mắc ca nguyên vỏ nâu bóng (trái cụm) */}
+            <g>
+              <circle cx="192" cy="172" r="21" fill="url(#hltx-m-shell)" stroke="#3B1A08" strokeWidth="1.5" />
+              <path d="M174 167 Q192 178 211 169" stroke="#291105" strokeWidth="1.6" fill="none" opacity="0.72" />
+              <ellipse cx="185" cy="162" rx="6.2" ry="3.2" transform="rotate(-26 185 162)" fill="#FDE68A" opacity="0.42" />
+              <circle cx="204" cy="180" r="3" fill="#4A210B" opacity="0.7" />
+            </g>
+
+            {/* Hạt mắc ca nứt đôi lộ trọn nhân trắng kem béo ngậy (trung tâm nổi bật) */}
+            <g>
+              {/* Nửa vỏ nâu sau */}
+              <path
+                d="M236 154 C244 136 274 134 286 152 C292 166 284 184 264 188 C244 190 230 174 236 154 Z"
+                fill="url(#hltx-m-shell)"
+                stroke="#3B1A08"
+                strokeWidth="1.6"
+              />
+              {/* Lòng vỏ sáng ấm */}
+              <ellipse cx="264" cy="164" rx="19" ry="18" fill="#A16236" />
+              {/* Nhân mắc ca trắng ngà tròn đầy */}
+              <circle cx="266" cy="165" r="16.5" fill="url(#hltx-m-kernel)" stroke="#B8914B" strokeWidth="1.2" />
+              <path d="M254 162 Q266 170 278 160" stroke="#D6B16A" strokeWidth="1.1" fill="none" opacity="0.75" />
+              <ellipse cx="260" cy="157" rx="5.2" ry="2.8" transform="rotate(-22 260 157)" fill="#FFFFFF" opacity="0.88" />
+              {/* Mảnh vỏ nứt bên dưới */}
+              <path
+                d="M234 176 C244 190 268 194 284 184 C272 196 246 196 234 176 Z"
+                fill="#59280E"
+                stroke="#3B1A08"
+                strokeWidth="1.2"
+              />
+            </g>
+
+            {/* Hạt mắc ca thứ hai phía sau phải + nhân rời tròn trịa */}
+            <g>
+              <circle cx="326" cy="164" r="19" fill="url(#hltx-m-shell)" stroke="#3B1A08" strokeWidth="1.5" />
+              <path d="M309 162 Q326 171 344 161" stroke="#291105" strokeWidth="1.6" fill="none" opacity="0.72" />
+              <ellipse cx="320" cy="155" rx="5.5" ry="2.8" transform="rotate(-24 320 155)" fill="#FDE68A" opacity="0.4" />
+
+              {/* Nhân mắc ca tách vỏ lăn phía trước */}
+              <circle cx="308" cy="183" r="12.5" fill="url(#hltx-m-kernel)" stroke="#B8914B" strokeWidth="1.1" />
+              <ellipse cx="304" cy="178" rx="4" ry="2.2" transform="rotate(-24 304 178)" fill="#FFFFFF" opacity="0.88" />
+              <circle cx="356" cy="181" r="11" fill="url(#hltx-m-kernel)" stroke="#B8914B" strokeWidth="1.1" />
+              <ellipse cx="352" cy="177" rx="3.4" ry="1.8" transform="rotate(-22 352 177)" fill="#FFFFFF" opacity="0.86" />
+            </g>
+          </svg>
+        )}
+
+        {/* 7. MẶC ĐỊNH CHO CÂU CHUYỆN MỚI DO ADMIN THÊM */}
         {type === 'default' && (
           <svg
             viewBox="0 0 400 200"
