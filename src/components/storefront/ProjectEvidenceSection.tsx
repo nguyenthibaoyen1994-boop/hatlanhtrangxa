@@ -233,10 +233,7 @@ export function AdminEvidenceGallery({
         <>
           {/* Khu vực Minh chứng thực tế - Lướt ngang (Mobile & Tablet) */}
           <div className="lg:hidden py-1 -mx-5 sm:-mx-8">
-            <div className="flex items-center justify-between px-4 sm:px-8 mb-2">
-              <h3 className="text-base font-bold text-emerald-900">
-                Minh chứng thực tế
-              </h3>
+            <div className="flex items-center justify-end px-4 sm:px-8 mb-2">
               <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
                 Vuốt sang ngang ({photos.length}) →
               </span>

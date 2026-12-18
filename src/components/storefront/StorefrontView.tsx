@@ -459,7 +459,7 @@ export function StorefrontView({
         <div className={`${mobileTab === 'explore' ? 'block' : 'hidden'} md:hidden`}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
-              Khám phá tương tác · Chọn mục xem nhanh
+              Khám phá tương tác
             </p>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
               {(
@@ -490,15 +490,15 @@ export function StorefrontView({
         <div className={`${mobileTab === 'journey' ? 'block' : 'hidden'} md:hidden`}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
-              Hành trình &amp; Minh chứng · Chọn mục xem nhanh
+              Hành trình &amp; Minh chứng
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
-                  ['members', 'Người gieo hạt'],
                   ['evidence', 'Minh chứng'],
+                  ['videos', 'Hạt Video'],
                   ['steps', 'Hành trình 8 bước'],
-                  ['videos', 'Video vườn mắc ca'],
+                  ['members', 'Người gieo hạt'],
                 ] as const
               ).map(([subId, label]) => (
                 <button
@@ -1389,7 +1389,7 @@ export function StorefrontView({
               IconComp: Users,
               active: mobileTab === 'journey' || mobileTab === 'account',
               onClick: () => {
-                onChangeMobileJourneySubTab?.('members');
+                onChangeMobileJourneySubTab?.('evidence');
                 handleSwitchMobileTab('journey');
               },
             },

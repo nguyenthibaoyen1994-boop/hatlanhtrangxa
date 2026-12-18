@@ -6712,7 +6712,7 @@ function App() {
         <div className={(mobileTab === 'explore' ? 'block ' : 'hidden ') + 'md:hidden'}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
-              Khám phá tương tác · Chọn mục xem nhanh
+              Khám phá tương tác
             </p>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
               {[
@@ -6742,14 +6742,14 @@ function App() {
         <div className={(mobileTab === 'journey' ? 'block ' : 'hidden ') + 'md:hidden'}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
-              Hành trình &amp; Minh chứng · Chọn mục xem nhanh
+              Hành trình &amp; Minh chứng
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {[
-                ['members', 'Người gieo hạt'],
                 ['evidence', 'Minh chứng'],
+                ['videos', 'Hạt Video'],
                 ['steps', 'Hành trình 8 bước'],
-                ['videos', 'Video vườn mắc ca'],
+                ['members', 'Người gieo hạt'],
               ].map(([subId, label]) => (
                 <button
                   key={subId}
@@ -7552,10 +7552,7 @@ function App() {
             <>
               {/* Khu vực Minh chứng thực tế - Lướt ngang (Mobile & Tablet) */}
               <div className="lg:hidden py-1 -mx-5 sm:-mx-8">
-                <div className="flex items-center justify-between px-4 sm:px-8 mb-2">
-                  <h3 className="text-base font-bold text-emerald-900">
-                    Minh chứng thực tế
-                  </h3>
+                <div className="flex items-center justify-end px-4 sm:px-8 mb-2">
                   <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
                     Vuốt sang ngang ({evidences.length}) →
                   </span>
@@ -8128,7 +8125,6 @@ function App() {
                 <Icon name="Compass" className="w-4 h-4" />
                 <span>Hạt Map · Vùng nguyên liệu Tràng Xá</span>
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24]">{activeZone.address || schoolOriginDisplay}</h2>
               <p className="text-sm text-[#526355] max-w-2xl">
                 Chọn từng điểm vùng trên bản đồ thực tế hoặc sơ đồ minh họa để xem vị trí canh tác, mùa vụ và chỉ đường tới vùng nguyên liệu Hạt Lành.
               </p>
@@ -8879,9 +8875,9 @@ function App() {
               label: 'Nhóm',
               isAct: mobileTab === 'journey' || mobileTab === 'account',
               onClick: () => {
-                setMobileJourneySubTab('members');
+                setMobileJourneySubTab('evidence');
                 switchMobileTab('journey');
-                setActiveTab('makers');
+                setActiveTab('evidence');
               },
             },
           ].map(({ key, label, isAct, onClick }) => (

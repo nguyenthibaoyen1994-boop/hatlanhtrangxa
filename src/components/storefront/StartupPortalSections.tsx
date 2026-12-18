@@ -454,9 +454,6 @@ export function HatMapSection({ onSelectNav, isAdmin = false, showToast }: Porta
               <Compass className="w-4 h-4" />
               <span>Hạt Map · Vùng nguyên liệu Tràng Xá</span>
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E3A24]">
-              {activeZone.address || SCHOOL_ORIGIN}
-            </h2>
             <p className="text-sm text-[#526355] max-w-2xl">
               Chọn từng điểm vùng trên bản đồ thực tế hoặc sơ đồ minh họa để xem vị trí canh tác, mùa vụ và chỉ đường tới vùng nguyên liệu Hạt Lành.
             </p>
