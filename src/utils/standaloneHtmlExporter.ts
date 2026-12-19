@@ -7563,13 +7563,13 @@ function App() {
         </section>
 
         {/* SECTION 6: MINH CHỨNG DỰ ÁN (ẢNH THỰC TẾ) */}
-        <section id="minh-chung-du-an" className={(mobileTab === 'journey' && mobileJourneySubTab === 'evidence' ? 'block ' : 'hidden ') + 'md:block bg-white/90 backdrop-blur-sm rounded-3xl p-5 sm:p-8 border-2 border-emerald-400/60 shadow-sm space-y-6 scroll-mt-32'}>
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-emerald-100 pb-4">
+        <section id="minh-chung-du-an" className={(mobileTab === 'journey' && mobileJourneySubTab === 'evidence' ? 'block ' : 'hidden ') + 'md:block bg-white/90 backdrop-blur-sm rounded-3xl p-4 sm:p-8 border-2 border-emerald-400/60 shadow-sm space-y-4 sm:space-y-6 scroll-mt-32'}>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 border-b border-emerald-100 pb-3 sm:pb-4">
             <div>
               <p className="text-[11px] font-black tracking-widest uppercase text-[#16A34A]">
                 MINH CHỨNG DỰ ÁN (<span className="font-mono">{evidences.length}</span> ẢNH)
               </p>
-              <h2 className="font-display text-xl sm:text-2xl font-black text-[#14532D] mt-1 leading-snug">
+              <h2 className="compact-heading font-display text-[15px] sm:text-lg md:text-xl font-black text-[#14532D] mt-1 leading-snug">
                 MỘT LỜI NÓI KHÔNG BẰNG MỘT LẦN TRẢI NGHIỆM TUYỆT VỜI
               </h2>
             </div>
@@ -7594,7 +7594,7 @@ function App() {
           ) : (
             <>
               {/* Khu vực Minh chứng thực tế - Lướt ngang (Mobile & Tablet) */}
-              <div className="lg:hidden py-1 -mx-5 sm:-mx-8">
+              <div className="lg:hidden py-1 -mx-4 sm:-mx-8">
                 <div className="flex items-center justify-end px-4 sm:px-8 mb-2">
                   <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
                     Vuốt sang ngang ({evidences.length}) →
@@ -10868,7 +10868,7 @@ export async function exportStandaloneHtml({
     html, body { max-width: 100%; overflow-x: clip; scroll-behavior: smooth; }
     @media (max-width: 639px) {
       body { font-size: 14px; line-height: 1.55; }
-      main section h2 { font-size: clamp(1.2rem, 5.2vw, 1.4rem) !important; line-height: 1.28 !important; }
+      main section h2:not(.compact-heading) { font-size: clamp(1.2rem, 5.2vw, 1.4rem) !important; line-height: 1.28 !important; }
       main section h3 { line-height: 1.35; }
       input, select, textarea { font-size: 16px; }
     }
