@@ -6718,21 +6718,65 @@ function App() {
               {[
                 ['passport', 'Hộ chiếu QR', 'qr-passport'],
                 ['story', 'Hạt Story', 'hat-story'],
-              ].map(([subId, label, tabKey]) => (
-                <button
-                  key={subId}
-                  type="button"
-                  onClick={() => { setMobileExploreSubTab(subId); setActiveTab(tabKey); }}
-                  className={
-                    'snap-start shrink-0 px-3.5 py-2 rounded-full text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap ' +
-                    (mobileExploreSubTab === subId
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95')
-                  }
-                >
-                  {label}
-                </button>
-              ))}
+              ].map(([subId, label, tabKey]) => {
+                const isActive = mobileExploreSubTab === subId;
+                return (
+                  <button
+                    key={subId}
+                    type="button"
+                    onClick={() => { setMobileExploreSubTab(subId); setActiveTab(tabKey); }}
+                    className={
+                      'snap-start shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap ' +
+                      (isActive
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95')
+                    }
+                  >
+                    {subId === 'passport' ? (
+                      <svg viewBox="0 0 20 20" className="w-[17px] h-[17px] shrink-0" aria-hidden="true">
+                        <rect
+                          x="1"
+                          y="1"
+                          width="18"
+                          height="18"
+                          rx="3.5"
+                          fill="#FFFFFF"
+                          stroke={isActive ? 'none' : '#A7F3D0'}
+                          strokeWidth="1"
+                        />
+                        <rect x="3.5" y="3.5" width="5" height="5" rx="0.8" fill="none" stroke="#065F46" strokeWidth="1.3" />
+                        <rect x="5.2" y="5.2" width="1.6" height="1.6" fill="#065F46" />
+                        <rect x="11.5" y="3.5" width="5" height="5" rx="0.8" fill="none" stroke="#065F46" strokeWidth="1.3" />
+                        <rect x="13.2" y="5.2" width="1.6" height="1.6" fill="#065F46" />
+                        <rect x="3.5" y="11.5" width="5" height="5" rx="0.8" fill="none" stroke="#065F46" strokeWidth="1.3" />
+                        <rect x="5.2" y="13.2" width="1.6" height="1.6" fill="#065F46" />
+                        <rect x="11" y="11" width="1.8" height="1.8" fill="#065F46" />
+                        <rect x="14.5" y="11" width="2.2" height="1.8" fill="#065F46" />
+                        <rect x="12.8" y="13" width="1.8" height="1.8" fill="#065F46" />
+                        <rect x="11" y="15" width="2.2" height="1.8" fill="#065F46" />
+                        <rect x="14.8" y="14.8" width="2" height="2" fill="#065F46" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 20 20" className="w-[18px] h-[18px] shrink-0" aria-hidden="true">
+                        {isActive && <circle cx="10" cy="10" r="9.2" fill="#FFFFFF" fillOpacity="0.92" />}
+                        <circle cx="10" cy="10.2" r="7.4" fill="#8B4513" stroke="#5C2808" strokeWidth="0.9" />
+                        <path d="M4.2 13.8 A7.4 7.4 0 0 0 16.8 7.5 A7.2 7.2 0 0 1 4.2 13.8 Z" fill="#5C2808" opacity="0.55" />
+                        <ellipse cx="7.4" cy="7.1" rx="2.5" ry="1.4" transform="rotate(-32 7.4 7.1)" fill="#D28E54" opacity="0.72" />
+                        <circle cx="6.5" cy="6.4" r="0.75" fill="#FDE68A" opacity="0.7" />
+                        <path
+                          d="M12.2 6.8 C14.4 8.2 15.1 11.4 13.4 14.3 C12.4 13.4 12.1 10.6 12.2 6.8 Z"
+                          fill="#FEF3C7"
+                          stroke="#5C2808"
+                          strokeWidth="0.75"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="10.2" cy="3.5" r="1.05" fill="#5C2808" />
+                      </svg>
+                    )}
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -8695,36 +8739,36 @@ function App() {
         </section>
       </main>
 
-      {/* SECTION 17: FOOTER 3 CỘT CHÍNH THỨC */}
-      <footer className={((mobileTab === 'home' || mobileTab === 'account' || mobileTab === 'journey') ? 'block ' : 'hidden ') + 'md:block w-full bg-[#182B1E] text-[#F5F2EB] pt-10 sm:pt-14 pb-24 md:pb-8 px-5 sm:px-10 font-sans'}>
+      {/* SECTION 17: FOOTER 3 CỘT CHÍNH THỨC (GỌN ~2/5 TRANG TRÊN MOBILE) */}
+      <footer className={((mobileTab === 'home' || mobileTab === 'account' || mobileTab === 'journey') ? 'block ' : 'hidden ') + 'md:block w-full bg-[#182B1E] text-[#F5F2EB] pt-4 md:pt-14 pb-20 md:pb-8 px-4 sm:px-6 md:px-10 font-sans'}>
         <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 pb-10 sm:pb-12">
-            <div className="md:col-span-5 space-y-3">
-              <div className="flex items-center gap-3.5">
+          <div className="grid grid-cols-2 md:grid-cols-12 gap-x-3 gap-y-3 md:gap-10 pb-3.5 md:pb-12">
+            <div className="col-span-2 md:col-span-5 space-y-1.5 md:space-y-3">
+              <div className="flex items-center gap-2.5 md:gap-3.5">
                 {brandLogo && (
-                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white p-[4px] border-2 border-[#D4A853]/85 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
+                  <div className="w-9 h-9 md:w-16 md:h-16 rounded-full bg-white p-[3px] md:p-[4px] border-2 border-[#D4A853]/85 shadow-md shrink-0 overflow-hidden flex items-center justify-center">
                     <img src={brandLogo} alt="Logo Hạt Lành Tràng Xá – Gieo Giá Trị Vàng" className="w-full h-full object-contain block" />
                   </div>
                 )}
-                <div>
-                  <h3 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight">Hạt Lành Tràng Xá</h3>
-                  <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest text-[#D4A853] mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                <div className="min-w-0">
+                  <h3 className="text-sm md:text-2xl font-extrabold text-white tracking-tight leading-tight">Hạt Lành Tràng Xá</h3>
+                  <p className="text-[10px] md:text-xs font-bold uppercase tracking-wider md:tracking-widest text-[#D4A853] mt-0.5 flex flex-wrap items-center gap-x-1">
                     <span className="whitespace-nowrap">Gieo Giá Trị Vàng</span>
                     <span>•</span>
                     <span className="whitespace-nowrap">Khởi nghiệp 2026</span>
                   </p>
                 </div>
               </div>
-              <p className="text-[13px] sm:text-sm text-[#D1D8D3] leading-relaxed pt-1">
+              <p className="text-[11px] md:text-sm text-[#D1D8D3] leading-snug md:leading-relaxed">
                 Dự án khởi nghiệp của học sinh Trường THCS Tràng Xá – Phân hiệu Đông Bo. Nâng tầm giá trị nông sản bản địa (lạc đỏ Tràng Xá, vừng, đỗ xanh, đỗ đen, mắc ca) kết hợp công nghệ số và truy xuất nguồn gốc QR minh bạch.
               </p>
             </div>
-            <div className="md:col-span-3 space-y-3.5">
-              <h4 className="text-base font-bold text-white">Khám phá</h4>
-              <ul className="space-y-2.5 text-sm text-[#E5E9E6]">
-                <li><button type="button" onClick={() => scrollTo('hanh-trinh-khoi-nghiep')} className="hover:text-[#D4A853] cursor-pointer">Hành trình của hạt</button></li>
-                <li><button type="button" onClick={() => scrollTo('hat-map')} className="hover:text-[#D4A853] cursor-pointer">Hạt Map</button></li>
-                <li><button type="button" onClick={() => scrollTo('hat-story')} className="hover:text-[#D4A853] cursor-pointer">Hạt Story</button></li>
+            <div className="col-span-1 md:col-span-3 space-y-1.5 md:space-y-3.5">
+              <h4 className="text-xs md:text-base font-bold text-white">Khám phá</h4>
+              <ul className="space-y-1 md:space-y-2.5 text-[11px] md:text-sm text-[#E5E9E6]">
+                <li><button type="button" onClick={() => scrollTo('hanh-trinh-khoi-nghiep')} className="hover:text-[#D4A853] cursor-pointer text-left">Hành trình của hạt</button></li>
+                <li><button type="button" onClick={() => scrollTo('hat-map')} className="hover:text-[#D4A853] cursor-pointer text-left">Hạt Map</button></li>
+                <li><button type="button" onClick={() => scrollTo('hat-story')} className="hover:text-[#D4A853] cursor-pointer text-left">Hạt Story</button></li>
                 <li>
                   <button
                     type="button"
@@ -8739,38 +8783,38 @@ function App() {
                         setLoginOpen(true);
                       }
                     }}
-                    className="mt-1 px-3.5 py-2 bg-[#162b1e] hover:bg-emerald-900 border border-emerald-500/40 text-white text-sm font-medium rounded-lg transition cursor-pointer"
+                    className="mt-0.5 md:mt-1 px-2 py-1 md:px-3.5 md:py-2 bg-[#162b1e] hover:bg-emerald-900 border border-emerald-500/40 text-white text-[11px] md:text-sm font-medium rounded-lg transition cursor-pointer text-left leading-tight"
                   >
                     Trang dành cho giám khảo
                   </button>
                 </li>
               </ul>
             </div>
-            <div className="md:col-span-4">
-              <h4 className="text-white font-bold text-lg mb-4">Kết nối</h4>
-              <div className="space-y-3 text-emerald-100/90 text-sm">
-                <p>
+            <div className="col-span-1 md:col-span-4">
+              <h4 className="text-white font-bold text-xs md:text-lg mb-1.5 md:mb-4">Kết nối</h4>
+              <div className="space-y-1 md:space-y-3 text-emerald-100/90 text-[11px] md:text-sm">
+                <p className="break-all">
                   <a href="mailto:hatlanhtrangxa@gmail.com" className="hover:text-white transition-colors">
                     hatlanhtrangxa@gmail.com
                   </a>
                 </p>
-                <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex items-center gap-1.5 md:gap-3 flex-wrap">
                   <a
                     href={'tel:' + phoneDisplay}
-                    className="text-white font-bold text-lg tracking-wide hover:text-amber-300 transition-colors"
+                    className="text-white font-bold text-xs md:text-lg tracking-wide hover:text-amber-300 transition-colors"
                   >
                     {phoneDisplay}
                   </a>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 md:gap-2">
                     <a
                       href="https://www.facebook.com/share/1R2xTq4BQM/?mibextid=wwXIfr"
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Facebook Hạt Lành Tràng Xá"
                       aria-label="Facebook Hạt Lành Tràng Xá"
-                      className="w-8 h-8 rounded-full bg-[#1877F2] text-white flex items-center justify-center hover:scale-110 transition-transform shadow-sm"
+                      className="w-6 h-6 md:w-8 md:h-8 rounded-full bg-[#1877F2] text-white flex items-center justify-center hover:scale-110 transition-transform shadow-sm"
                     >
-                      <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                      <svg className="w-3 h-3 md:w-4 md:h-4 fill-current" viewBox="0 0 24 24">
                         <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
                       </svg>
                     </a>
@@ -8780,26 +8824,26 @@ function App() {
                       rel="noopener noreferrer"
                       title={'Chat Zalo: ' + phoneDisplay}
                       aria-label={'Chat Zalo: ' + phoneDisplay}
-                      className="w-8 h-8 rounded-full bg-[#0068FF] text-white flex items-center justify-center hover:scale-110 transition-transform shadow-sm font-bold text-[11px] tracking-tighter"
+                      className="w-6 h-6 md:w-8 md:h-8 rounded-full bg-[#0068FF] text-white flex items-center justify-center hover:scale-110 transition-transform shadow-sm font-bold text-[9px] md:text-[11px] tracking-tighter"
                     >
                       Zalo
                     </a>
                   </div>
                 </div>
-                <p className="text-white font-semibold">Trường THCS Tràng Xá – Phân hiệu Đông Bo</p>
-                <p className="text-white font-semibold pt-0.5">Xã Tràng Xá, tỉnh Thái Nguyên</p>
+                <p className="text-white font-semibold leading-tight">Trường THCS Tràng Xá – Phân hiệu Đông Bo</p>
+                <p className="text-white font-semibold leading-tight">Xã Tràng Xá, tỉnh Thái Nguyên</p>
               </div>
             </div>
           </div>
-          <div className="border-t border-[#2A4031] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 text-xs text-[#9AA89F] text-center sm:text-left">
+          <div className="border-t border-[#2A4031] pt-2.5 md:pt-6 flex flex-wrap items-center justify-between gap-2 md:gap-4 text-[10px] md:text-xs text-[#9AA89F]">
             <p className="text-stone-300">© 2026 Hạt Lành Tràng Xá – Gieo Giá Trị Vàng.</p>
-            <div className="visitor-counter" aria-live="polite">
+            <div className="visitor-counter scale-90 origin-left md:scale-100" aria-live="polite">
               <span className="pulse-dot" aria-hidden="true" />
               <span>Lượt truy cập:</span>
               <strong id="visit-count">{visitCount !== null ? visitCount.toLocaleString('vi-VN') : 'Đang tải...'}</strong>
             </div>
             <p className="tracking-wide text-[#B4C2B9]">Local × Modern × Natural × Technology × Storytelling</p>
-            <div className="mt-1 sm:mt-0 inline-flex items-center gap-1.5 p-1 rounded-full bg-black/25 border border-white/10">
+            <div className="inline-flex items-center gap-1 p-0.5 md:p-1 rounded-full bg-black/25 border border-white/10">
               <button
                 type="button"
                 onClick={() => {
@@ -8810,24 +8854,24 @@ function App() {
                   }
                 }}
                 className={
-                  'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap ' +
+                  'inline-flex items-center gap-1 md:gap-1.5 px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[11px] md:text-xs font-medium transition cursor-pointer whitespace-nowrap ' +
                   (isAdmin
                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30'
                     : 'bg-white text-emerald-900 hover:bg-stone-100')
                 }
                 title={isAdmin ? 'Mở quản lý Admin' : 'Đăng nhập Quản trị viên (Admin)'}
               >
-                <Icon name="ShieldCheck" className="w-3.5 h-3.5 shrink-0" />
+                <Icon name="ShieldCheck" className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" />
                 <span>{isAdmin ? (pendingOrdersCount > 0 ? 'Đang là Admin (' + pendingOrdersCount + ')' : 'Đang là Admin') : 'Admin'}</span>
               </button>
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() => handleLogout()}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[11px] md:text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer whitespace-nowrap"
                   title="Thoát chế độ Quản trị (Admin)"
                 >
-                  <Icon name="LogOut" className="w-3.5 h-3.5 shrink-0" />
+                  <Icon name="LogOut" className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" />
                   <span>Thoát</span>
                 </button>
               )}

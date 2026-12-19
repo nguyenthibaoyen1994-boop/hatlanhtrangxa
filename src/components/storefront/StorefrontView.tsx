@@ -467,20 +467,64 @@ export function StorefrontView({
                   ['passport', 'Hộ chiếu QR'],
                   ['story', 'Hạt Story'],
                 ] as const
-              ).map(([subId, label]) => (
-                <button
-                  key={subId}
-                  type="button"
-                  onClick={() => onChangeMobileExploreSubTab?.(subId)}
-                  className={`snap-start shrink-0 px-3.5 py-2 rounded-full text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                    mobileExploreSubTab === subId
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+              ).map(([subId, label]) => {
+                const isActive = mobileExploreSubTab === subId;
+                return (
+                  <button
+                    key={subId}
+                    type="button"
+                    onClick={() => onChangeMobileExploreSubTab?.(subId)}
+                    className={`snap-start shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-gray-100 text-gray-700 hover:bg-emerald-50 active:scale-95'
+                    }`}
+                  >
+                    {subId === 'passport' ? (
+                      <svg viewBox="0 0 20 20" className="w-[17px] h-[17px] shrink-0" aria-hidden="true">
+                        <rect
+                          x="1"
+                          y="1"
+                          width="18"
+                          height="18"
+                          rx="3.5"
+                          fill="#FFFFFF"
+                          stroke={isActive ? 'none' : '#A7F3D0'}
+                          strokeWidth="1"
+                        />
+                        <rect x="3.5" y="3.5" width="5" height="5" rx="0.8" fill="none" stroke="#065F46" strokeWidth="1.3" />
+                        <rect x="5.2" y="5.2" width="1.6" height="1.6" fill="#065F46" />
+                        <rect x="11.5" y="3.5" width="5" height="5" rx="0.8" fill="none" stroke="#065F46" strokeWidth="1.3" />
+                        <rect x="13.2" y="5.2" width="1.6" height="1.6" fill="#065F46" />
+                        <rect x="3.5" y="11.5" width="5" height="5" rx="0.8" fill="none" stroke="#065F46" strokeWidth="1.3" />
+                        <rect x="5.2" y="13.2" width="1.6" height="1.6" fill="#065F46" />
+                        <rect x="11" y="11" width="1.8" height="1.8" fill="#065F46" />
+                        <rect x="14.5" y="11" width="2.2" height="1.8" fill="#065F46" />
+                        <rect x="12.8" y="13" width="1.8" height="1.8" fill="#065F46" />
+                        <rect x="11" y="15" width="2.2" height="1.8" fill="#065F46" />
+                        <rect x="14.8" y="14.8" width="2" height="2" fill="#065F46" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 20 20" className="w-[18px] h-[18px] shrink-0" aria-hidden="true">
+                        {isActive && <circle cx="10" cy="10" r="9.2" fill="#FFFFFF" fillOpacity="0.92" />}
+                        <circle cx="10" cy="10.2" r="7.4" fill="#8B4513" stroke="#5C2808" strokeWidth="0.9" />
+                        <path d="M4.2 13.8 A7.4 7.4 0 0 0 16.8 7.5 A7.2 7.2 0 0 1 4.2 13.8 Z" fill="#5C2808" opacity="0.55" />
+                        <ellipse cx="7.4" cy="7.1" rx="2.5" ry="1.4" transform="rotate(-32 7.4 7.1)" fill="#D28E54" opacity="0.72" />
+                        <circle cx="6.5" cy="6.4" r="0.75" fill="#FDE68A" opacity="0.7" />
+                        <path
+                          d="M12.2 6.8 C14.4 8.2 15.1 11.4 13.4 14.3 C12.4 13.4 12.1 10.6 12.2 6.8 Z"
+                          fill="#FEF3C7"
+                          stroke="#5C2808"
+                          strokeWidth="0.75"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="10.2" cy="3.5" r="1.05" fill="#5C2808" />
+                      </svg>
+                    )}
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
