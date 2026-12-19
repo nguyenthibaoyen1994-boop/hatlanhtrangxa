@@ -38,6 +38,7 @@
 
   h1, h2, .font-display {
     font-family: var(--font-display);
+    font-variant-numeric: lining-nums;
   }
 
   @media (max-width: 639px) {

@@ -1117,7 +1117,7 @@ export function HatStorySection({ onSelectNav: _onSelectNav }: PortalSectionNavP
       {/* Cam kết 3 KHÔNG */}
       <div className="bg-[#FFFDF7] rounded-2xl p-6 sm:p-8 border border-[#2B5938]/12">
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-6">
-          <h3 className="font-display text-xl font-bold text-[#1E3A24]">
+          <h3 className="font-sans lining-nums text-xl font-extrabold tracking-tight text-[#1E3A24]">
             Cam kết 3 KHÔNG từ xưởng bếp Tràng Xá
           </h3>
           <p className="text-xs text-[#526355]">

@@ -225,18 +225,18 @@ export function StartupJourneySection({
           )}
         </div>
 
-        {/* Khu vực Hạt Story – Hành trình gieo hạt (Trượt ngang trên Mobile) */}
-        <div className="md:hidden py-1 -mx-5 sm:-mx-8">
+        {/* Hành trình khởi nghiệp 8 bước - Thanh trượt ngang trên Mobile & Tablet */}
+        <div className="lg:hidden py-1 -mx-5 sm:-mx-8">
           <div className="flex items-center justify-between px-4 sm:px-6 mb-2">
             <h3 className="text-base font-bold text-emerald-900">
-              Hạt Story – Hành trình gieo hạt
+              Hành trình {steps.length} bước
             </h3>
             <span className="text-xs text-emerald-600 font-medium whitespace-nowrap shrink-0">
-              Vuốt sang ngang →
+              Vuốt sang ngang ({steps.length}) →
             </span>
           </div>
 
-          <div className="flex gap-3 overflow-x-auto no-scrollbar px-4 sm:px-6 pb-3 snap-x snap-mandatory">
+          <div className="flex gap-3 overflow-x-auto px-4 sm:px-6 pb-3.5 snap-x snap-mandatory [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-emerald-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-emerald-500/70">
             {steps.map((item, idx) => (
               <div
                 key={`mobile-${item.step}-${item.title}`}
@@ -287,7 +287,7 @@ export function StartupJourneySection({
         </div>
 
         {/* Danh sách các bước (Desktop) */}
-        <ol className="hidden md:block space-y-4">
+        <ol className="hidden lg:block space-y-4">
           {steps.map((item, idx) => (
             <li key={`${item.step}-${item.title}`} className="flex items-start gap-4">
               {/* Ô số thứ tự bo góc màu vàng đất */}

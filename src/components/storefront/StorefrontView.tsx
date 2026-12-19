@@ -456,7 +456,7 @@ export function StorefrontView({
         </div>
 
         {/* THANH CHUYỂN NHANH TRONG TAB 3: KHÁM PHÁ (CHỈ HIỆN TRÊN MOBILE) */}
-        <div className={`${mobileTab === 'explore' ? 'block' : 'hidden'} md:hidden`}>
+        <div className={`${mobileTab === 'explore' && mobileExploreSubTab !== 'map' ? 'block' : 'hidden'} md:hidden`}>
           <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 border border-emerald-200 shadow-xs space-y-2">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A] px-1">
               Khám phá tương tác
@@ -464,7 +464,6 @@ export function StorefrontView({
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
               {(
                 [
-                  ['map', 'Hạt Map'],
                   ['passport', 'Hộ chiếu QR'],
                   ['story', 'Hạt Story'],
                 ] as const
@@ -1260,11 +1259,11 @@ export function StorefrontView({
           />
         </div>
 
-        {/* SECTION 5: HẠT STORY */}
+        {/* SECTION 5: CAM KẾT 3 KHÔNG (HIỂN THỊ BÊN TAB HẠT TRÊN MOBILE) */}
         <div
           className={vis(
-            mobileTab === 'explore' && mobileExploreSubTab === 'story',
-            activeNav === 'story'
+            mobileTab === 'products',
+            activeNav === 'home' || activeNav === 'products' || activeNav === 'story'
           )}
         >
           <HatStorySection onSelectNav={onSelectNav} />
@@ -1286,8 +1285,7 @@ export function StorefrontView({
         {/* SECTION 7: HÀNH TRÌNH KHỞI NGHIỆP (8 BƯỚC) */}
         <div
           className={vis(
-            (mobileTab === 'journey' && mobileJourneySubTab === 'steps') ||
-              (mobileTab === 'explore' && mobileExploreSubTab === 'story'),
+            mobileTab === 'journey' && mobileJourneySubTab === 'steps',
             activeNav === 'home' || activeNav === 'story' || activeNav === 'pitch'
           )}
         >
@@ -1297,10 +1295,10 @@ export function StorefrontView({
           />
         </div>
 
-        {/* SECTION 8: TUẦN HOÀN BAO BÌ & TÁC ĐỘNG DỰ ÁN (HOME & PITCH/GREEN) */}
+        {/* SECTION 8: TUẦN HOÀN BAO BÌ & TÁC ĐỘNG DỰ ÁN (HOME, NHÓM/HÀNH TRÌNH & PITCH/GREEN) */}
         <div
           className={vis(
-            mobileTab === 'explore' && mobileExploreSubTab === 'story',
+            mobileTab === 'journey' && mobileJourneySubTab === 'steps',
             activeNav === 'home' || activeNav === 'pitch'
           )}
         >
@@ -1377,7 +1375,7 @@ export function StorefrontView({
               key: 'qr',
               label: 'Quét QR',
               IconComp: QrCode,
-              active: mobileTab === 'explore' && mobileExploreSubTab === 'passport',
+              active: mobileTab === 'explore' && mobileExploreSubTab !== 'map',
               onClick: () => {
                 onChangeMobileExploreSubTab?.('passport');
                 handleSwitchMobileTab('explore');

@@ -296,149 +296,148 @@ export function ImpactCircularSection({
       id="tuan-hoan-tac-dong"
       className="w-full rounded-3xl overflow-hidden border border-emerald-900/15 shadow-sm scroll-mt-24"
     >
-      {/* PHẦN 1: THU HỒI - TÁI SỬ DỤNG - TẬN DỤNG PHỤ PHẨM */}
-      <section
-        aria-label="Mô hình tuần hoàn bao bì và phụ phẩm Hạt Lành Tràng Xá"
-        className="bg-[#23382B] px-5 py-9 sm:px-8 lg:px-10"
-      >
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-base font-semibold text-white/95 sm:text-lg">
-            Trả 01 chai → Nhận 01 điểm Hạt Lành
-          </p>
+      <div className="grid grid-cols-2 items-stretch">
+        {/* CỘT 1: TRẢ 01 CHAI -> NHẬN 01 ĐIỂM HẠT LÀNH */}
+        <section
+          aria-label="Mô hình tuần hoàn bao bì và phụ phẩm Hạt Lành Tràng Xá"
+          className="bg-[#23382B] p-3 sm:p-6 lg:p-7 flex flex-col"
+        >
+          <div className="mb-3 sm:mb-4 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="mb-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                TUẦN HOÀN BAO BÌ
+              </p>
+              <h2 className="font-sans lining-nums text-xs sm:text-base lg:text-lg font-extrabold text-white leading-snug">
+                Trả 01 chai → Nhận 01 điểm Hạt Lành
+              </h2>
+            </div>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => openAddModal('circular')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-600 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Thêm thẻ nội dung</span>
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {circularItems.map((item) => (
-            <article
-              key={item.id}
-              className="group relative flex flex-col justify-between rounded-2xl bg-[#E6E8E7] p-6 text-[#1E2E24] shadow-sm transition-shadow hover:shadow-md"
-            >
-              <div>
-                <h3 className="font-display mb-2.5 text-lg font-bold text-[#1B2B21]">
-                  {item.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-[#38493F] sm:text-[15px]">
-                  {item.description}
-                </p>
-              </div>
-
-              {isAdmin && (
-                <div className="mt-4 flex items-center justify-end gap-2 border-t border-black/10 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => openEditModal('circular', item)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 shadow-2xs hover:bg-emerald-50 cursor-pointer"
-                  >
-                    <Edit3 className="w-3 h-3" />
-                    <span>Sửa</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPendingDelete({ section: 'circular', item })
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    <span>Xóa</span>
-                  </button>
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* PHẦN 2: TÁC ĐỘNG DỰ ÁN */}
-      <section
-        aria-labelledby="project-impact-heading"
-        className="bg-[#F7F6F0] px-5 py-10 sm:px-8 lg:px-10"
-      >
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#2E5A40]">
-              TÁC ĐỘNG DỰ ÁN
-            </p>
-            <h2
-              id="project-impact-heading"
-              className="font-display text-2xl font-extrabold tracking-tight text-[#1A2E22] sm:text-3xl lg:text-4xl"
-            >
-              Đo giá trị, không tự tạo thành tích.
-            </h2>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openAddModal('circular')}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-600 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm thẻ</span>
+              </button>
+            )}
           </div>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => openAddModal('impact')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#23382B] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#19291F] cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Thêm nội dung tác động</span>
-            </button>
-          )}
-        </div>
-
-        <div
-          className={`grid grid-cols-1 divide-y divide-stone-200/80 overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-sm md:divide-x md:divide-y-0 ${
-            impactItems.length <= 4
-              ? 'md:grid-cols-4'
-              : impactItems.length === 5
-              ? 'md:grid-cols-5'
-              : 'md:grid-cols-3 lg:grid-cols-6'
-          }`}
-        >
-          {impactItems.map((item) => (
-            <article
-              key={item.id}
-              className="flex flex-col justify-between p-6 transition-colors hover:bg-emerald-50/35"
-            >
-              <div>
-                <h3 className="mb-2 text-base font-bold text-[#1E5636]">
-                  {item.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-[#4A5550]">
-                  {item.description}
-                </p>
-              </div>
-
-              {isAdmin && (
-                <div className="mt-4 flex items-center gap-2 border-t border-stone-100 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => openEditModal('impact', item)}
-                    className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-                  >
-                    <Edit3 className="w-3 h-3" />
-                    <span>Sửa</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPendingDelete({ section: 'impact', item })
-                    }
-                    className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    <span>Xóa</span>
-                  </button>
+          <div className="space-y-2 sm:space-y-3 flex-1">
+            {circularItems.map((item) => (
+              <article
+                key={item.id}
+                className="group relative flex flex-col justify-between rounded-xl sm:rounded-2xl bg-[#E6E8E7] p-2.5 sm:p-4 text-[#1E2E24] shadow-2xs transition-shadow hover:shadow-md"
+              >
+                <div>
+                  <h3 className="font-display mb-1 text-xs sm:text-base font-bold text-[#1B2B21] leading-snug">
+                    {item.title}
+                  </h3>
+                  <p className="text-[11px] sm:text-xs lg:text-sm leading-relaxed text-[#38493F]">
+                    {item.description}
+                  </p>
                 </div>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
+
+                {isAdmin && (
+                  <div className="mt-2.5 flex items-center justify-end gap-1.5 border-t border-black/10 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal('circular', item)}
+                      className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[10px] sm:text-xs font-semibold text-emerald-800 shadow-2xs hover:bg-emerald-50 cursor-pointer"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>Sửa</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingDelete({ section: 'circular', item })
+                      }
+                      className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[10px] sm:text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Xóa</span>
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* CỘT 2: TÁC ĐỘNG DỰ ÁN */}
+        <section
+          aria-labelledby="project-impact-heading"
+          className="bg-[#F7F6F0] p-3 sm:p-6 lg:p-7 flex flex-col border-l border-emerald-900/10"
+        >
+          <div className="mb-3 sm:mb-4 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="mb-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#2E5A40]">
+                TÁC ĐỘNG DỰ ÁN
+              </p>
+              <h2
+                id="project-impact-heading"
+                className="font-display text-xs sm:text-lg lg:text-2xl font-extrabold tracking-tight text-[#1A2E22] leading-snug"
+              >
+                Đo giá trị, không tự tạo thành tích.
+              </h2>
+            </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openAddModal('impact')}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#23382B] px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#19291F] cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm mục</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-2.5 flex-1 content-start">
+            {impactItems.map((item) => (
+              <article
+                key={item.id}
+                className="flex flex-col justify-between rounded-xl border border-stone-200/80 bg-white p-2.5 sm:p-3.5 shadow-2xs transition-colors hover:bg-emerald-50/35"
+              >
+                <div>
+                  <h3 className="mb-0.5 sm:mb-1 text-xs sm:text-sm font-bold text-[#1E5636] leading-snug">
+                    {item.title}
+                  </h3>
+                  <p className="text-[11px] sm:text-xs leading-relaxed text-[#4A5550]">
+                    {item.description}
+                  </p>
+                </div>
+
+                {isAdmin && (
+                  <div className="mt-2.5 flex items-center gap-1.5 border-t border-stone-100 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal('impact', item)}
+                      className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] sm:text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>Sửa</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingDelete({ section: 'impact', item })
+                      }
+                      className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[10px] sm:text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Xóa</span>
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      </div>
 
       {/* MODAL THÊM / SỬA NỘI DUNG (CHỈ HIỂN THỊ KHI ADMIN THAO TÁC) */}
       {isAdmin && modalConfig.isOpen && (

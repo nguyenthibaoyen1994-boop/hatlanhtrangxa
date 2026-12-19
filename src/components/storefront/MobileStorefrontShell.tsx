@@ -787,43 +787,60 @@ export function MobileStorefrontShell({
               })}
             </div>
 
-            {/* Sub-tab 1: 8 Bước khởi nghiệp (Compact expandable list) */}
+            {/* Sub-tab 1: 8 Bước khởi nghiệp (Thanh trượt ngang) */}
             {journeySubTab === 'steps' && (
               <div className="space-y-2">
-                {journeySteps.map((step) => {
-                  const isOpen = expandedStepNum === step.step;
-                  return (
-                    <div
-                      key={`${step.step}-${step.title}`}
-                      className="bg-white/95 rounded-2xl border border-emerald-100 overflow-hidden shadow-2xs"
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedStepNum(isOpen ? null : step.step)
-                        }
-                        className="w-full p-3 flex items-center gap-3 text-left cursor-pointer"
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-xs font-extrabold text-[#14532D]">
+                    Hành trình {journeySteps.length} bước
+                  </span>
+                  <span className="text-[11px] font-semibold text-emerald-600">
+                    Vuốt sang ngang ({journeySteps.length}) →
+                  </span>
+                </div>
+                <div className="flex gap-3 overflow-x-auto pb-3 snap-x snap-mandatory [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-emerald-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-emerald-500/70">
+                  {journeySteps.map((step) => {
+                    const isOpen = expandedStepNum === step.step;
+                    return (
+                      <div
+                        key={`${step.step}-${step.title}`}
+                        className="snap-center shrink-0 w-[260px] bg-white/95 rounded-2xl border border-emerald-100 p-3.5 shadow-2xs flex flex-col justify-between gap-2.5"
                       >
-                        <span className="w-8 h-8 rounded-xl bg-[#D4A853] text-[#1A3321] font-mono tabular-nums font-extrabold text-xs flex items-center justify-center shrink-0">
-                          {String(step.step).padStart(2, '0')}
-                        </span>
-                        <span className="flex-1 min-w-0 font-display text-[13.5px] font-bold text-[#14532D] leading-snug">
-                          {step.title}
-                        </span>
-                        {isOpen ? (
-                          <ChevronUp className="w-4 h-4 text-[#16A34A] shrink-0" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4 text-[#526355] shrink-0" />
-                        )}
-                      </button>
-                      {isOpen && (
-                        <div className="px-3.5 pb-3.5 pt-0.5 text-xs text-[#4A5550] leading-relaxed border-t border-emerald-50">
-                          <p className="pt-2">{step.description}</p>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-mono tabular-nums font-extrabold text-[11px]">
+                              Bước {String(step.step).padStart(2, '0')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedStepNum(isOpen ? null : step.step)
+                              }
+                              className="text-[11px] font-semibold text-emerald-700 flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <span>{isOpen ? 'Thu gọn' : 'Chi tiết'}</span>
+                              {isOpen ? (
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                          <h4 className="font-display text-[13.5px] font-bold text-[#14532D] leading-snug">
+                            {step.title}
+                          </h4>
+                          <p
+                            className={`text-xs text-[#4A5550] leading-relaxed ${
+                              isOpen ? '' : 'line-clamp-3'
+                            }`}
+                          >
+                            {step.description}
+                          </p>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
