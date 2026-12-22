@@ -1455,6 +1455,24 @@ const SAMPLE_TRACE_PRODUCTS = [
     storage: 'Đậy kín nắp sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
     hotline: '0817822301',
   },
+  {
+    id: 'sp-5',
+    code: 'HL-SH330',
+    name: 'Sữa Hạt Mắc Ca & Hạt Quê Tràng Xá',
+    batchCode: 'TX-SH-051226',
+    mfgDate: '08/12/2026',
+    expiryDate: '2 - 3 ngày trong ngăn mát tủ lạnh',
+    price: 45000,
+    weight: 'Chai thủy tinh 330ml',
+    origin: 'Vườn mắc ca xóm Là Bo & hộ trồng hạt sạch xã Tràng Xá, tỉnh Thái Nguyên.',
+    productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
+    ingredients:
+      'Nhân hạt mắc ca sạch xóm Là Bo – Tràng Xá, lạc đỏ, hạt sen, đậu quê tuyển chọn, nước tinh khiết và đường phèn tự nhiên — không chất bảo quản.',
+    usage:
+      'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
+    storage: 'Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.',
+    hotline: '0817822301',
+  },
 ];
 
 const QR_PUBLIC_URL_STORAGE_KEY_STANDALONE = 'hltx_qr_public_base_url_v1';
@@ -3329,17 +3347,32 @@ function App() {
 
   const ensureDefaultSuaHatProductStandalone = (list) => {
     const base = Array.isArray(list) ? list : [];
+    const upgradeUsage = (arr) =>
+      arr.map((p) => {
+        if (
+          p &&
+          (p.id === 'sp-5' || p.category === 'sua-hat') &&
+          typeof p.usageGuide === 'string' &&
+          /3\s*[–-]\s*4\s*ngày/i.test(p.usageGuide)
+        ) {
+          return Object.assign({}, p, {
+            usageGuide:
+              'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
+          });
+        }
+        return p;
+      });
     const dismissed = getDismissedDefaultProductsStandalone();
-    if (dismissed.includes('sp-5')) return base;
+    if (dismissed.includes('sp-5')) return upgradeUsage(base);
     const hasSuaHat = base.some((p) => {
       if (!p) return false;
       const nm = normalizeVietnameseSeedKey(p.name || '');
       return p.id === 'sp-5' || p.category === 'sua-hat' || nm.includes('sua hat');
     });
-    if (hasSuaHat) return base;
+    if (hasSuaHat) return upgradeUsage(base);
     const bakedList = Array.isArray(BAKED.products) ? BAKED.products : [];
     const bakedSuaHat = bakedList.find((x) => x && (x.id === 'sp-5' || x.category === 'sua-hat'));
-    return bakedSuaHat ? [...base, bakedSuaHat] : base;
+    return upgradeUsage(bakedSuaHat ? [...base, bakedSuaHat] : base);
   };
 
   const [products, setProducts] = useState(() => ensureDefaultSuaHatProductStandalone(readLocalOrBaked(LS_KEYS.PRODUCTS, BAKED.products || [])));
@@ -3370,14 +3403,20 @@ function App() {
           String(b.batchCode || '').toUpperCase() === String(code).toUpperCase() ||
           b.productId === p.id
       );
+      const isSuaHat =
+        p.category === 'sua-hat' ||
+        p.id === 'sp-5' ||
+        /^TX-SH-/i.test(String(code || '')) ||
+        /sữa\s*hạt|sua\s*hat/i.test(p.name || '');
       return {
         id: p.id,
         code: p.sku || code,
         name: p.name,
         batchCode: (matchedBatch && matchedBatch.batchCode) || code,
         mfgDate: formatDateVN((matchedBatch && matchedBatch.roastedDate) || p.latestRoastDate),
-        expiryDate:
-          matchedBatch && matchedBatch.expiryDate
+        expiryDate: isSuaHat
+          ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+          : matchedBatch && matchedBatch.expiryDate
             ? formatDateVN(matchedBatch.expiryDate)
             : '6 tháng kể từ ngày sản xuất',
         price: Number(p.price) || 0,
@@ -3394,7 +3433,9 @@ function App() {
           p.usageGuide ||
           p.description ||
           'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
-        storage: 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
+        storage: isSuaHat
+          ? 'Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.'
+          : 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
         hotline: hotline || (BAKED && BAKED.contactPhone) || '0817822301',
         image: p.imageUrl || (Array.isArray(p.images) && p.images[0]) || p.image || '',
       };
@@ -3474,15 +3515,22 @@ function App() {
         const prodMatch = (products || []).find((p) => p.id === batchMatch.productId);
         const resolvedName = (prodMatch && prodMatch.name) || batchMatch.productName || 'Sản phẩm Hạt Lành Tràng Xá';
         const resolvedBatch = scannedBatch || batchMatch.batchCode || scannedCode;
+        const isSuaHatBatch =
+          (prodMatch && prodMatch.category === 'sua-hat') ||
+          batchMatch.productId === 'sp-5' ||
+          /^TX-SH-/i.test(String(resolvedBatch || '')) ||
+          /sữa\s*hạt|sua\s*hat/i.test(resolvedName || '');
         setSelectedTraceProduct({
           id: (prodMatch && prodMatch.id) || batchMatch.id || resolvedBatch,
           code: (prodMatch && prodMatch.sku) || resolvedBatch,
           name: resolvedName,
           batchCode: resolvedBatch,
           mfgDate: formatDateVN(batchMatch.roastedDate || (prodMatch && prodMatch.latestRoastDate)),
-          expiryDate: batchMatch.expiryDate
-            ? formatDateVN(batchMatch.expiryDate)
-            : '6 tháng kể từ ngày rang',
+          expiryDate: isSuaHatBatch
+            ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+            : batchMatch.expiryDate
+              ? formatDateVN(batchMatch.expiryDate)
+              : '6 tháng kể từ ngày rang',
           price: (prodMatch && Number(prodMatch.price)) || 0,
           weight: (prodMatch && prodMatch.packaging) || batchMatch.packaging || '',
           origin:
@@ -3496,7 +3544,9 @@ function App() {
           usage:
             (prodMatch && (prodMatch.usageGuide || prodMatch.description)) ||
             'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
-          storage: 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
+          storage: isSuaHatBatch
+            ? 'Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.'
+            : 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
           hotline: hotline || (BAKED && BAKED.contactPhone) || '0817822301',
         });
         setQrTraceModalOpen(true);
@@ -6936,6 +6986,7 @@ function App() {
                       packaging: 'Chai 500ml',
                       ingredients: 'Lạc đỏ Tràng Xá, đậu nành, hạt sen, vừng vàng, đường phèn tự nhiên.',
                       description: 'Sữa hạt nấu thủ công từ hạt quê sạch Tràng Xá, thơm béo tự nhiên, không chất bảo quản.',
+                      usageGuide: 'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
                       price: 45000,
                       costPrice: 22000,
                       stock: 20,
@@ -8044,7 +8095,14 @@ function App() {
                 </div>
                 <div>
                   <p className="text-xs text-[#526355]">Hạn dùng tốt nhất</p>
-                  <p className="font-mono font-semibold text-[#2E7D32] mt-0.5">{activePassport.expiryDate ? formatDateVN(activePassport.expiryDate) : '6 tháng kể từ ngày rang'}</p>
+                  <p className="font-mono font-semibold text-[#2E7D32] mt-0.5">
+                    {/^TX-SH-/i.test(activePassport.batchCode || '') ||
+                    /sữa\s*hạt|sua\s*hat/i.test(activePassport.productName || '')
+                      ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+                      : activePassport.expiryDate
+                        ? formatDateVN(activePassport.expiryDate)
+                        : '6 tháng kể từ ngày rang'}
+                  </p>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   <p className="text-xs text-[#526355]">Quy mô mẻ sản xuất</p>

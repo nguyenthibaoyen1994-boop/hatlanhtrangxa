@@ -52,15 +52,22 @@ export default function ProductTracePage({
           b.batchCode.toUpperCase() === fallbackCode.toUpperCase() ||
           b.productId === p.id
       );
+      const isSuaHat =
+        p.category === 'sua-hat' ||
+        p.id === 'sp-5' ||
+        /^TX-SH-/i.test(fallbackCode) ||
+        /sữa\s*hạt|sua\s*hat/i.test(p.name || '');
       return {
         id: p.id,
         code: p.sku || fallbackCode,
         name: p.name,
         batchCode: matchedBatch?.batchCode || fallbackCode,
         mfgDate: formatDateVN(matchedBatch?.roastedDate || p.latestRoastDate),
-        expiryDate: matchedBatch?.expiryDate
-          ? formatDateVN(matchedBatch.expiryDate)
-          : "6 tháng kể từ ngày sản xuất",
+        expiryDate: isSuaHat
+          ? "2 - 3 ngày trong ngăn mát tủ lạnh"
+          : matchedBatch?.expiryDate
+            ? formatDateVN(matchedBatch.expiryDate)
+            : "6 tháng kể từ ngày sản xuất",
         price: Number(p.price) || 0,
         weight: p.packaging,
         origin:
@@ -75,8 +82,9 @@ export default function ProductTracePage({
           p.usageGuide ||
           p.description ||
           "Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.",
-        storage:
-          "Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.",
+        storage: isSuaHat
+          ? "Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu."
+          : "Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.",
         hotline: CONTACT_PHONE,
         image: p.imageUrl || "",
       };
@@ -110,15 +118,22 @@ export default function ProductTracePage({
     );
     if (matchedBatch) {
       const prod = products.find((p) => p.id === matchedBatch.productId);
+      const isSuaHat =
+        prod?.category === 'sua-hat' ||
+        matchedBatch.productId === 'sp-5' ||
+        /^TX-SH-/i.test(matchedBatch.batchCode || '') ||
+        /sữa\s*hạt|sua\s*hat/i.test(prod?.name || matchedBatch.productName || '');
       return {
         id: prod?.id || matchedBatch.id,
         code: prod?.sku || matchedBatch.batchCode,
         name: prod?.name || matchedBatch.productName,
         batchCode: lotParam || matchedBatch.batchCode,
         mfgDate: formatDateVN(matchedBatch.roastedDate),
-        expiryDate: matchedBatch.expiryDate
-          ? formatDateVN(matchedBatch.expiryDate)
-          : "6 tháng kể từ ngày rang",
+        expiryDate: isSuaHat
+          ? "2 - 3 ngày trong ngăn mát tủ lạnh"
+          : matchedBatch.expiryDate
+            ? formatDateVN(matchedBatch.expiryDate)
+            : "6 tháng kể từ ngày rang",
         price: Number(prod?.price) || 0,
         weight: prod?.packaging || matchedBatch.packaging,
         origin:
@@ -133,8 +148,9 @@ export default function ProductTracePage({
           prod?.usageGuide ||
           prod?.description ||
           "Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì.",
-        storage:
-          "Đậy kín nắp sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.",
+        storage: isSuaHat
+          ? "Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu."
+          : "Đậy kín nắp sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.",
         hotline: CONTACT_PHONE,
         image: prod?.imageUrl || "",
       };

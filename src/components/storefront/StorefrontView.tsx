@@ -216,15 +216,22 @@ export function StorefrontView({
         (b) =>
           b.batchCode.toUpperCase() === code.toUpperCase() || b.productId === p.id
       );
+      const isSuaHat =
+        p.category === 'sua-hat' ||
+        p.id === 'sp-5' ||
+        /^TX-SH-/i.test(code) ||
+        /sữa\s*hạt|sua\s*hat/i.test(p.name || '');
       return {
         id: p.id,
         code: p.sku || code,
         name: p.name,
         batchCode: matchedBatch?.batchCode || code,
         mfgDate: formatDateVN(matchedBatch?.roastedDate || p.latestRoastDate),
-        expiryDate: matchedBatch?.expiryDate
-          ? formatDateVN(matchedBatch.expiryDate)
-          : '6 tháng kể từ ngày sản xuất',
+        expiryDate: isSuaHat
+          ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+          : matchedBatch?.expiryDate
+            ? formatDateVN(matchedBatch.expiryDate)
+            : '6 tháng kể từ ngày sản xuất',
         price: Number(p.price) || 0,
         weight: p.packaging,
         origin:
@@ -239,8 +246,9 @@ export function StorefrontView({
           p.usageGuide ||
           p.description ||
           'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
-        storage:
-          'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
+        storage: isSuaHat
+          ? 'Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.'
+          : 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
         hotline: hotline || CONTACT_PHONE,
         image: p.imageUrl || '',
       };
@@ -256,15 +264,22 @@ export function StorefrontView({
       const key = b.batchCode.toUpperCase();
       if (existingBatchCodes.has(key)) return;
       const prod = products.find((p) => p.id === b.productId);
+      const isSuaHat =
+        prod?.category === 'sua-hat' ||
+        b.productId === 'sp-5' ||
+        /^TX-SH-/i.test(b.batchCode || '') ||
+        /sữa\s*hạt|sua\s*hat/i.test(prod?.name || b.productName || '');
       extras.push({
         id: b.id,
         code: prod?.sku || b.batchCode,
         name: prod?.name || b.productName,
         batchCode: b.batchCode,
         mfgDate: formatDateVN(b.roastedDate),
-        expiryDate: b.expiryDate
-          ? formatDateVN(b.expiryDate)
-          : '6 tháng kể từ ngày rang',
+        expiryDate: isSuaHat
+          ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+          : b.expiryDate
+            ? formatDateVN(b.expiryDate)
+            : '6 tháng kể từ ngày rang',
         price: Number(prod?.price) || 0,
         weight: prod?.packaging || b.packaging,
         origin:
@@ -278,7 +293,9 @@ export function StorefrontView({
           prod?.usageGuide ||
           prod?.description ||
           'Sử dụng trực tiếp hoặc pha chế theo hướng dẫn trên bao bì Hạt Lành Tràng Xá.',
-        storage: 'Bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
+        storage: isSuaHat
+          ? 'Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.'
+          : 'Bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
         hotline: hotline || CONTACT_PHONE,
       });
     });
@@ -1196,9 +1213,12 @@ export function StorefrontView({
                     <div>
                       <p className="text-xs text-[#526355]">Hạn dùng tốt nhất</p>
                       <p className="font-mono tabular-nums font-semibold text-[#2E7D32] mt-0.5">
-                        {activePassport.expiryDate
-                          ? formatDateVN(activePassport.expiryDate)
-                          : '6 tháng kể từ ngày rang'}
+                        {/^TX-SH-/i.test(activePassport.batchCode || '') ||
+                        /sữa\s*hạt|sua\s*hat/i.test(activePassport.productName || '')
+                          ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+                          : activePassport.expiryDate
+                            ? formatDateVN(activePassport.expiryDate)
+                            : '6 tháng kể từ ngày rang'}
                       </p>
                     </div>
                     <div className="col-span-2 sm:col-span-1">

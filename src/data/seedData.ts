@@ -116,6 +116,12 @@ function addMonthsDate(dateStr: string, months: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function addDaysDate(dateStr: string, days: number): string {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function createSeedMaterials(): RawMaterial[] {
   const now = new Date().toISOString();
   return [
@@ -337,7 +343,7 @@ export function createSeedProducts(): Product[] {
       description:
         'Xay nấu thủ công tươi mới mỗi ngày từ nhân mắc ca đồi Tràng Xá béo ngậy hòa quyện lạc đỏ, hạt sen và đậu quê. Vị sánh mịn, thơm bùi tự nhiên, ít ngọt thanh mát, giàu Omega và dưỡng chất cho bữa sáng năng lượng.',
       usageGuide:
-        'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Bảo quản ngăn mát 2–5°C và dùng ngon nhất trong 3–4 ngày.',
+        'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
       price: 45000,
       costPrice: 22000,
       stock: 24,
@@ -457,7 +463,7 @@ export function createSeedBatches(): ProductionBatch[] {
       packaging: 'Chai thủy tinh 330ml',
       quantityProduced: 24,
       roastedDate: d0,
-      expiryDate: addMonthsDate(d0, 1),
+      expiryDate: addDaysDate(d0, 3),
       originNote:
         `${SCHOOL_ORIGIN} · Nhân mắc ca sạch xóm Là Bo kết hợp lạc đỏ, hạt sen và đậu quê nấu thủ công trong ngày.`,
       roasterName: 'Bếp sữa hạt thủ công Hạt Lành — Xã Tràng Xá',

@@ -426,6 +426,20 @@ export const productService = {
         finalRows = [...finalRows, defaultSuaHat];
       }
     }
+    finalRows = finalRows.map((p) => {
+      if (
+        (p.id === 'sp-5' || p.category === 'sua-hat') &&
+        typeof p.usageGuide === 'string' &&
+        /3\s*[–-]\s*4\s*ngày/i.test(p.usageGuide)
+      ) {
+        return {
+          ...p,
+          usageGuide:
+            'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
+        };
+      }
+      return p;
+    });
     writeTable(STORAGE_KEYS.products, finalRows);
     if (needsKeoLacOneTimeUpgrade) {
       safeSetLocalStorage(KEO_LAC_PRICE_MIGRATION_KEY, '1');
@@ -542,6 +556,20 @@ export const productService = {
         merged = [...remoteProducts, defaultSuaHat];
       }
     }
+    merged = merged.map((p) => {
+      if (
+        (p.id === 'sp-5' || p.category === 'sua-hat') &&
+        typeof p.usageGuide === 'string' &&
+        /3\s*[–-]\s*4\s*ngày/i.test(p.usageGuide)
+      ) {
+        return {
+          ...p,
+          usageGuide:
+            'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
+        };
+      }
+      return p;
+    });
     writeTable(STORAGE_KEYS.products, merged);
     return merged;
   },
@@ -800,6 +828,22 @@ export const batchService = {
             { materialId: 'nl-7', materialName: 'Hũ PET 500g nắp đỏ + Tem QR', unit: 'bộ', quantityUsed: 18, unitCost: 5500, lineCost: 99000 },
           ],
         };
+      }
+      if (
+        (updated.productId === 'sp-5' || /^TX-SH-/i.test(updated.batchCode || '')) &&
+        updated.roastedDate &&
+        updated.expiryDate
+      ) {
+        const startMs = Date.parse(updated.roastedDate + 'T00:00:00');
+        const endMs = Date.parse(updated.expiryDate + 'T00:00:00');
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && (endMs - startMs) / 86400000 > 3) {
+          const d = new Date(startMs);
+          d.setDate(d.getDate() + 3);
+          updated = {
+            ...updated,
+            expiryDate: d.toISOString().slice(0, 10),
+          };
+        }
       }
       return updated;
     });
