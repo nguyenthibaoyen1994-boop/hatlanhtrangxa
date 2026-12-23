@@ -98,7 +98,7 @@ export const SAMPLE_TRACE_PRODUCTS: ProductTraceInfo[] = [
     name: "Sữa Hạt Mắc Ca & Hạt Quê Tràng Xá",
     batchCode: "TX-SH-051226",
     mfgDate: "08/12/2026",
-    expiryDate: "2 - 3 ngày trong ngăn mát tủ lạnh",
+    expiryDate: "2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh)",
     price: 45000,
     weight: "Chai thủy tinh 330ml",
     origin: "Vườn mắc ca xóm Là Bo & hộ trồng hạt sạch xã Tràng Xá, tỉnh Thái Nguyên.",
@@ -106,8 +106,8 @@ export const SAMPLE_TRACE_PRODUCTS: ProductTraceInfo[] = [
     ingredients:
       "Nhân hạt mắc ca sạch xóm Là Bo – Tràng Xá, lạc đỏ, hạt sen, đậu quê tuyển chọn, nước tinh khiết và đường phèn tự nhiên — không chất bảo quản.",
     usage:
-      "Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).",
-    storage: "Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.",
+      "Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: 2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh).",
+    storage: "Bảo quản trong ngăn mát tủ lạnh (2–5°C), sử dụng tốt nhất trong 2 - 3 ngày, không để nhiệt độ phòng quá lâu.",
     hotline: "0817822301",
   },
 ];

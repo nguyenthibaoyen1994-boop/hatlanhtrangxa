@@ -6,6 +6,12 @@ import {
   SAMPLE_TRACE_PRODUCTS,
 } from "../data/qrProducts";
 import { CONTACT_PHONE } from "../data/seedData";
+import {
+  cleanNutMilkText,
+  isSuaHatTarget,
+  SUA_HAT_HSD_TEXT,
+  SUA_HAT_STORAGE_TEXT,
+} from "../utils/nutMilkHelpers";
 
 function formatDateVN(raw?: string): string {
   if (!raw) return "Đang cập nhật";
@@ -52,11 +58,14 @@ export default function ProductTracePage({
           b.batchCode.toUpperCase() === fallbackCode.toUpperCase() ||
           b.productId === p.id
       );
-      const isSuaHat =
-        p.category === 'sua-hat' ||
-        p.id === 'sp-5' ||
-        /^TX-SH-/i.test(fallbackCode) ||
-        /sữa\s*hạt|sua\s*hat/i.test(p.name || '');
+      const isSuaHat = isSuaHatTarget({
+        id: p.id,
+        sku: p.sku,
+        category: p.category,
+        name: p.name,
+        latestBatchCode: fallbackCode,
+        batchCode: matchedBatch?.batchCode,
+      });
       return {
         id: p.id,
         code: p.sku || fallbackCode,
@@ -64,7 +73,7 @@ export default function ProductTracePage({
         batchCode: matchedBatch?.batchCode || fallbackCode,
         mfgDate: formatDateVN(matchedBatch?.roastedDate || p.latestRoastDate),
         expiryDate: isSuaHat
-          ? "2 - 3 ngày trong ngăn mát tủ lạnh"
+          ? SUA_HAT_HSD_TEXT
           : matchedBatch?.expiryDate
             ? formatDateVN(matchedBatch.expiryDate)
             : "6 tháng kể từ ngày sản xuất",
@@ -75,15 +84,17 @@ export default function ProductTracePage({
           matchedBatch?.originNote ||
           "Tràng Xá, Võ Nhai, Thái Nguyên",
         productionAddress: DEFAULT_PRODUCTION_ADDRESS,
-        ingredients:
-          p.ingredients ||
-          "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.",
+        ingredients: isSuaHat
+          ? cleanNutMilkText(p.ingredients) ||
+            "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản."
+          : p.ingredients ||
+            "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.",
         usage:
           p.usageGuide ||
           p.description ||
           "Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.",
         storage: isSuaHat
-          ? "Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu."
+          ? SUA_HAT_STORAGE_TEXT
           : "Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.",
         hotline: CONTACT_PHONE,
         image: p.imageUrl || "",
@@ -118,11 +129,15 @@ export default function ProductTracePage({
     );
     if (matchedBatch) {
       const prod = products.find((p) => p.id === matchedBatch.productId);
-      const isSuaHat =
-        prod?.category === 'sua-hat' ||
-        matchedBatch.productId === 'sp-5' ||
-        /^TX-SH-/i.test(matchedBatch.batchCode || '') ||
-        /sữa\s*hạt|sua\s*hat/i.test(prod?.name || matchedBatch.productName || '');
+      const isSuaHat = isSuaHatTarget({
+        id: prod?.id,
+        productId: matchedBatch.productId,
+        sku: prod?.sku,
+        category: prod?.category,
+        name: prod?.name,
+        productName: matchedBatch.productName,
+        batchCode: matchedBatch.batchCode,
+      });
       return {
         id: prod?.id || matchedBatch.id,
         code: prod?.sku || matchedBatch.batchCode,
@@ -130,7 +145,7 @@ export default function ProductTracePage({
         batchCode: lotParam || matchedBatch.batchCode,
         mfgDate: formatDateVN(matchedBatch.roastedDate),
         expiryDate: isSuaHat
-          ? "2 - 3 ngày trong ngăn mát tủ lạnh"
+          ? SUA_HAT_HSD_TEXT
           : matchedBatch.expiryDate
             ? formatDateVN(matchedBatch.expiryDate)
             : "6 tháng kể từ ngày rang",
@@ -141,15 +156,17 @@ export default function ProductTracePage({
           matchedBatch.originNote ||
           "Tràng Xá, Võ Nhai, Thái Nguyên",
         productionAddress: DEFAULT_PRODUCTION_ADDRESS,
-        ingredients:
-          prod?.ingredients ||
-          "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.",
+        ingredients: isSuaHat
+          ? cleanNutMilkText(prod?.ingredients) ||
+            "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản."
+          : prod?.ingredients ||
+            "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.",
         usage:
           prod?.usageGuide ||
           prod?.description ||
           "Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì.",
         storage: isSuaHat
-          ? "Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu."
+          ? SUA_HAT_STORAGE_TEXT
           : "Đậy kín nắp sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.",
         hotline: CONTACT_PHONE,
         image: prod?.imageUrl || "",
@@ -158,10 +175,19 @@ export default function ProductTracePage({
 
     const matchedSample = findMatch(SAMPLE_TRACE_PRODUCTS);
     const fallbackItem = matchedSample || liveTraces[0] || SAMPLE_TRACE_PRODUCTS[0];
-    return {
+    const resolvedFallback: ProductTraceInfo = {
       ...fallbackItem,
       batchCode: lotParam || fallbackItem.batchCode,
     };
+    if (isSuaHatTarget(resolvedFallback)) {
+      return {
+        ...resolvedFallback,
+        expiryDate: SUA_HAT_HSD_TEXT,
+        storage: SUA_HAT_STORAGE_TEXT,
+        ingredients: cleanNutMilkText(resolvedFallback.ingredients),
+      };
+    }
+    return resolvedFallback;
   }, [products, batches, codeParam, lotParam]);
 
   const priceLabel =

@@ -16,6 +16,11 @@ import { formatVND } from '../../services/dataService';
 import { Product } from '../../types';
 import { getProductSoldCount, getProductUnitLabel } from '../../utils/productMetrics';
 import {
+  cleanNutMilkText,
+  isSuaHatTarget,
+  SUA_HAT_HSD_TEXT,
+} from '../../utils/nutMilkHelpers';
+import {
   computeProductReviewSummary,
   findVerifiedOrderForProduct,
   formatReviewDate,
@@ -278,8 +283,16 @@ export function ProductDetailModal({
                 <div className="space-y-2.5 pt-3 border-t border-[#2E7D32]/12 text-xs leading-relaxed">
                   <div>
                     <span className="font-semibold text-[#1C2A1E]">Thành phần: </span>
-                    <span className="text-[#526355]">{product.ingredients}</span>
+                    <span className="text-[#526355]">
+                      {isSuaHatTarget(product) ? cleanNutMilkText(product.ingredients) : product.ingredients}
+                    </span>
                   </div>
+                  {isSuaHatTarget(product) && (
+                    <div>
+                      <span className="font-semibold text-[#1C2A1E]">Hạn sử dụng: </span>
+                      <span className="font-semibold text-rose-700">{SUA_HAT_HSD_TEXT}</span>
+                    </div>
+                  )}
                   <div>
                     <span className="font-semibold text-[#1C2A1E]">Cách dùng & Bảo quản: </span>
                     <span className="text-[#526355]">{product.usageGuide}</span>

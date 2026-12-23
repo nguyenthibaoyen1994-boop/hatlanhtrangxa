@@ -285,13 +285,13 @@ export default function App() {
       if (!mounted) return;
       let latestProducts = data.products;
       if (Array.isArray(synced.products) && synced.products.length > 0) {
-        productService.syncFromCloud(synced.products);
-        latestProducts = synced.products;
-        setProducts(synced.products);
+        const normalizedProducts = productService.syncFromCloud(synced.products);
+        latestProducts = normalizedProducts;
+        setProducts(normalizedProducts);
       }
       if (Array.isArray(synced.batches) && synced.batches.length > 0) {
-        batchService.syncFromCloud(synced.batches);
-        setBatches(synced.batches);
+        const normalizedBatches = batchService.syncFromCloud(synced.batches);
+        setBatches(normalizedBatches);
       }
       if (synced.hotline) {
         setHotline(synced.hotline);
@@ -328,8 +328,8 @@ export default function App() {
       setFinanceSettings(finRes.settings);
       if (pricingRes.rows.length > 0) {
         const mergedWithPricing = mergePricingIntoProducts(latestProducts, pricingRes.rows);
-        productService.syncFromCloud(mergedWithPricing);
-        setProducts(mergedWithPricing);
+        const normalizedPricing = productService.syncFromCloud(mergedWithPricing);
+        setProducts(normalizedPricing);
       } else if (pricingRes.fromCloud && latestProducts.length > 0) {
         // Bảng product_pricing đã sẵn sàng nhưng còn trống -> tự động đồng bộ danh mục hiện tại lên
         void upsertProductPricingRows(latestProducts);
@@ -347,12 +347,12 @@ export default function App() {
         });
       }
       if (Array.isArray(remote.products) && remote.products.length > 0) {
-        productService.syncFromCloud(remote.products);
-        setProducts(remote.products);
+        const normalizedProducts = productService.syncFromCloud(remote.products);
+        setProducts(normalizedProducts);
       }
       if (Array.isArray(remote.batches) && remote.batches.length > 0) {
-        batchService.syncFromCloud(remote.batches);
-        setBatches(remote.batches);
+        const normalizedBatches = batchService.syncFromCloud(remote.batches);
+        setBatches(normalizedBatches);
       }
       if (remote.hotline) {
         setHotline(remote.hotline);
@@ -382,8 +382,7 @@ export default function App() {
         if (!mounted || pricingRes.rows.length === 0) return;
         setProducts((prev) => {
           const merged = mergePricingIntoProducts(prev, pricingRes.rows);
-          productService.syncFromCloud(merged);
-          return merged;
+          return productService.syncFromCloud(merged);
         });
       }
     );
@@ -1281,12 +1280,12 @@ export default function App() {
       batches,
     }));
     if (Array.isArray(synced.products) && synced.products.length > 0) {
-      productService.syncFromCloud(synced.products);
-      setProducts(synced.products);
+      const normalizedProducts = productService.syncFromCloud(synced.products);
+      setProducts(normalizedProducts);
     }
     if (Array.isArray(synced.batches) && synced.batches.length > 0) {
-      batchService.syncFromCloud(synced.batches);
-      setBatches(synced.batches);
+      const normalizedBatches = batchService.syncFromCloud(synced.batches);
+      setBatches(normalizedBatches);
     }
     if (synced.hotline) {
       setHotline(synced.hotline);

@@ -11,6 +11,7 @@ import {
 import { SCHOOL_ORIGIN } from '../../data/seedData';
 import { formatDateVN, formatVND, RecordBatchInput } from '../../services/dataService';
 import { Product, ProductionBatch, RawMaterial } from '../../types';
+import { isSuaHatTarget, SUA_HAT_HSD_TEXT } from '../../utils/nutMilkHelpers';
 import { QrVisual } from '../common/QrVisual';
 
 interface InventoryBatchesTabProps {
@@ -304,7 +305,8 @@ export function InventoryBatchesTab({
                     <p className="text-xs text-[#526355] line-clamp-1">{b.originNote}</p>
                   </td>
                   <td className="py-3 px-4 font-mono tabular-nums text-xs text-[#526355] whitespace-nowrap">
-                    {formatDateVN(b.roastedDate)} → {formatDateVN(b.expiryDate)}
+                    {formatDateVN(b.roastedDate)} →{' '}
+                    {isSuaHatTarget(b) ? SUA_HAT_HSD_TEXT : formatDateVN(b.expiryDate)}
                   </td>
                   <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#1C2A1E] whitespace-nowrap">
                     +{b.quantityProduced}
@@ -667,7 +669,7 @@ export function InventoryBatchesTab({
               </p>
               <p className="text-xs text-[#526355]">
                 Ngày rang: {formatDateVN(previewBatch.roastedDate)} · HSD:{' '}
-                {formatDateVN(previewBatch.expiryDate)}
+                {isSuaHatTarget(previewBatch) ? SUA_HAT_HSD_TEXT : formatDateVN(previewBatch.expiryDate)}
               </p>
               <p className="text-xs text-[#526355] pt-2 border-t border-[#2E7D32]/10">
                 {previewBatch.originNote}

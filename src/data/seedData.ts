@@ -343,7 +343,7 @@ export function createSeedProducts(): Product[] {
       description:
         'Xay nấu thủ công tươi mới mỗi ngày từ nhân mắc ca đồi Tràng Xá béo ngậy hòa quyện lạc đỏ, hạt sen và đậu quê. Vị sánh mịn, thơm bùi tự nhiên, ít ngọt thanh mát, giàu Omega và dưỡng chất cho bữa sáng năng lượng.',
       usageGuide:
-        'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
+        'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: 2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh).',
       price: 45000,
       costPrice: 22000,
       stock: 24,

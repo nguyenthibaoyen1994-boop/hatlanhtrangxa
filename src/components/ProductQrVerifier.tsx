@@ -6,6 +6,12 @@ import {
   getConfiguredQrBaseUrl,
   QrEncodeMode,
 } from "./common/QrVisual";
+import {
+  cleanNutMilkText,
+  isSuaHatTarget,
+  SUA_HAT_HSD_TEXT,
+  SUA_HAT_STORAGE_TEXT,
+} from "../utils/nutMilkHelpers";
 
 interface ProductQrVerifierProps {
   product: ProductTraceInfo;
@@ -101,7 +107,10 @@ export const ProductQrBadgeCard: React.FC<{
             <strong className="text-emerald-700 text-sm">
               {product.price.toLocaleString("vi-VN")}đ
             </strong>{" "}
-            • HSD: <strong className="text-slate-800">{product.expiryDate}</strong>
+            • HSD:{" "}
+            <strong className="text-slate-800">
+              {isSuaHatTarget(product) ? SUA_HAT_HSD_TEXT : product.expiryDate}
+            </strong>
           </p>
           <p className="text-xs leading-relaxed text-slate-500">
             Quét mã QR để xem đầy đủ nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất.
@@ -216,7 +225,7 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
             <div>
               <span className="block text-xs text-slate-500">Hạn sử dụng</span>
               <span className="font-bold text-rose-700 text-sm">
-                {product.expiryDate}{" "}
+                {isSuaHatTarget(product) ? SUA_HAT_HSD_TEXT : product.expiryDate}{" "}
                 <span className="font-normal text-xs text-slate-600">(NSX: {product.mfgDate})</span>
               </span>
             </div>
@@ -234,7 +243,9 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
             <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
               Thành phần đầy đủ
             </div>
-            <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">{product.ingredients}</p>
+            <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
+              {isSuaHatTarget(product) ? cleanNutMilkText(product.ingredients) : product.ingredients}
+            </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 p-3.5 space-y-1">
@@ -244,9 +255,10 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
             <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
               <strong>Cách dùng:</strong> {product.usage}
             </p>
-            {product.storage && (
+            {(isSuaHatTarget(product) ? SUA_HAT_STORAGE_TEXT : product.storage) && (
               <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-1">
-                <strong>Bảo quản:</strong> {product.storage}
+                <strong>Bảo quản:</strong>{" "}
+                {isSuaHatTarget(product) ? SUA_HAT_STORAGE_TEXT : product.storage}
               </p>
             )}
           </div>

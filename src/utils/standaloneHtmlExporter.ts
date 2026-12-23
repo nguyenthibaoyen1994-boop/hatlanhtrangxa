@@ -1461,7 +1461,7 @@ const SAMPLE_TRACE_PRODUCTS = [
     name: 'Sữa Hạt Mắc Ca & Hạt Quê Tràng Xá',
     batchCode: 'TX-SH-051226',
     mfgDate: '08/12/2026',
-    expiryDate: '2 - 3 ngày trong ngăn mát tủ lạnh',
+    expiryDate: '2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh)',
     price: 45000,
     weight: 'Chai thủy tinh 330ml',
     origin: 'Vườn mắc ca xóm Là Bo & hộ trồng hạt sạch xã Tràng Xá, tỉnh Thái Nguyên.',
@@ -1469,8 +1469,8 @@ const SAMPLE_TRACE_PRODUCTS = [
     ingredients:
       'Nhân hạt mắc ca sạch xóm Là Bo – Tràng Xá, lạc đỏ, hạt sen, đậu quê tuyển chọn, nước tinh khiết và đường phèn tự nhiên — không chất bảo quản.',
     usage:
-      'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
-    storage: 'Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.',
+      'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: 2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh).',
+    storage: 'Bảo quản trong ngăn mát tủ lạnh (2–5°C), sử dụng tốt nhất trong 2 - 3 ngày, không để nhiệt độ phòng quá lâu.',
     hotline: '0817822301',
   },
 ];
@@ -3345,23 +3345,69 @@ function App() {
     }
   };
 
+  const SUA_HAT_HSD_TEXT_STANDALONE = '2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh)';
+  const SUA_HAT_STORAGE_TEXT_STANDALONE = 'Bảo quản trong ngăn mát tủ lạnh (2–5°C), sử dụng tốt nhất trong 2 - 3 ngày, không để nhiệt độ phòng quá lâu.';
+  const SUA_HAT_USAGE_TEXT_STANDALONE = 'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: 2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh).';
+
+  const isSuaHatTargetStandalone = (item) => {
+    if (!item) return false;
+    const sku = String(item.sku || item.code || '').trim().toUpperCase();
+    const batch = String(item.latestBatchCode || item.batchCode || '').trim().toUpperCase();
+    const name = String(item.name || item.productName || '');
+    return (
+      sku === 'HL-3221' ||
+      batch === 'TX-SH-051226' ||
+      /^TX-SH-/i.test(batch) ||
+      item.category === 'sua-hat' ||
+      item.id === 'sp-5' ||
+      item.productId === 'sp-5' ||
+      /sữa\s*hạt|sua\s*hat/i.test(name)
+    );
+  };
+
+  const cleanNutMilkTextStandalone = (text) => {
+    if (!text) return '';
+    return String(text)
+      .replace(/,\s*,+/g, ', ')
+      .replace(/\s+,/g, ',')
+      .replace(/,\s{2,}/g, ', ')
+      .trim();
+  };
+
+  const normalizeSuaHatProductStandalone = (p) => {
+    if (!p || !isSuaHatTargetStandalone(p)) return p;
+    const cleanedIngredients = cleanNutMilkTextStandalone(p.ingredients);
+    const cleanedDescription = cleanNutMilkTextStandalone(p.description);
+    let nextUsage = cleanNutMilkTextStandalone(p.usageGuide);
+    if (
+      !nextUsage ||
+      /6\s*tháng/i.test(nextUsage) ||
+      /3\s*[–-]\s*4\s*ngày/i.test(nextUsage) ||
+      /2\s*[–-]\s*3\s*ngày\s+trong\s+ngăn\s+mát/i.test(nextUsage)
+    ) {
+      if (/6\s*tháng/i.test(nextUsage) && !/lắc đều/i.test(nextUsage)) {
+        nextUsage = nextUsage.replace(/6\s*tháng[^.;,]*/gi, SUA_HAT_HSD_TEXT_STANDALONE);
+      } else {
+        nextUsage = SUA_HAT_USAGE_TEXT_STANDALONE;
+      }
+    }
+    const next = Object.assign({}, p, {
+      ingredients: cleanedIngredients,
+      description: cleanedDescription,
+      usageGuide: nextUsage,
+    });
+    if (typeof next.expiryDate === 'string' && next.expiryDate !== SUA_HAT_HSD_TEXT_STANDALONE) {
+      next.expiryDate = SUA_HAT_HSD_TEXT_STANDALONE;
+    }
+    if (typeof next.hsd === 'string' && next.hsd !== SUA_HAT_HSD_TEXT_STANDALONE) {
+      next.hsd = SUA_HAT_HSD_TEXT_STANDALONE;
+    }
+    return next;
+  };
+
   const ensureDefaultSuaHatProductStandalone = (list) => {
     const base = Array.isArray(list) ? list : [];
-    const upgradeUsage = (arr) =>
-      arr.map((p) => {
-        if (
-          p &&
-          (p.id === 'sp-5' || p.category === 'sua-hat') &&
-          typeof p.usageGuide === 'string' &&
-          /3\s*[–-]\s*4\s*ngày/i.test(p.usageGuide)
-        ) {
-          return Object.assign({}, p, {
-            usageGuide:
-              'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
-          });
-        }
-        return p;
-      });
+    const upgradeUsage = (arr) => arr.map((p) => normalizeSuaHatProductStandalone(p));
     const dismissed = getDismissedDefaultProductsStandalone();
     if (dismissed.includes('sp-5')) return upgradeUsage(base);
     const hasSuaHat = base.some((p) => {
@@ -3403,11 +3449,14 @@ function App() {
           String(b.batchCode || '').toUpperCase() === String(code).toUpperCase() ||
           b.productId === p.id
       );
-      const isSuaHat =
-        p.category === 'sua-hat' ||
-        p.id === 'sp-5' ||
-        /^TX-SH-/i.test(String(code || '')) ||
-        /sữa\s*hạt|sua\s*hat/i.test(p.name || '');
+      const isSuaHat = isSuaHatTargetStandalone({
+        id: p.id,
+        sku: p.sku,
+        category: p.category,
+        name: p.name,
+        latestBatchCode: code,
+        batchCode: matchedBatch && matchedBatch.batchCode,
+      });
       return {
         id: p.id,
         code: p.sku || code,
@@ -3415,7 +3464,7 @@ function App() {
         batchCode: (matchedBatch && matchedBatch.batchCode) || code,
         mfgDate: formatDateVN((matchedBatch && matchedBatch.roastedDate) || p.latestRoastDate),
         expiryDate: isSuaHat
-          ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+          ? SUA_HAT_HSD_TEXT_STANDALONE
           : matchedBatch && matchedBatch.expiryDate
             ? formatDateVN(matchedBatch.expiryDate)
             : '6 tháng kể từ ngày sản xuất',
@@ -3426,15 +3475,17 @@ function App() {
           (matchedBatch && matchedBatch.originNote) ||
           'Vùng nguyên liệu nông sản sạch xã Tràng Xá, tỉnh Thái Nguyên.',
         productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
-        ingredients:
-          p.ingredients ||
-          'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
+        ingredients: isSuaHat
+          ? cleanNutMilkTextStandalone(p.ingredients) ||
+            'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.'
+          : p.ingredients ||
+            'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
         usage:
           p.usageGuide ||
           p.description ||
           'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
         storage: isSuaHat
-          ? 'Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.'
+          ? SUA_HAT_STORAGE_TEXT_STANDALONE
           : 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
         hotline: hotline || (BAKED && BAKED.contactPhone) || '0817822301',
         image: p.imageUrl || (Array.isArray(p.images) && p.images[0]) || p.image || '',
@@ -3515,11 +3566,14 @@ function App() {
         const prodMatch = (products || []).find((p) => p.id === batchMatch.productId);
         const resolvedName = (prodMatch && prodMatch.name) || batchMatch.productName || 'Sản phẩm Hạt Lành Tràng Xá';
         const resolvedBatch = scannedBatch || batchMatch.batchCode || scannedCode;
-        const isSuaHatBatch =
-          (prodMatch && prodMatch.category === 'sua-hat') ||
-          batchMatch.productId === 'sp-5' ||
-          /^TX-SH-/i.test(String(resolvedBatch || '')) ||
-          /sữa\s*hạt|sua\s*hat/i.test(resolvedName || '');
+        const isSuaHatBatch = isSuaHatTargetStandalone({
+          id: prodMatch && prodMatch.id,
+          productId: batchMatch.productId,
+          sku: prodMatch && prodMatch.sku,
+          category: prodMatch && prodMatch.category,
+          name: resolvedName,
+          batchCode: resolvedBatch,
+        });
         setSelectedTraceProduct({
           id: (prodMatch && prodMatch.id) || batchMatch.id || resolvedBatch,
           code: (prodMatch && prodMatch.sku) || resolvedBatch,
@@ -3527,7 +3581,7 @@ function App() {
           batchCode: resolvedBatch,
           mfgDate: formatDateVN(batchMatch.roastedDate || (prodMatch && prodMatch.latestRoastDate)),
           expiryDate: isSuaHatBatch
-            ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+            ? SUA_HAT_HSD_TEXT_STANDALONE
             : batchMatch.expiryDate
               ? formatDateVN(batchMatch.expiryDate)
               : '6 tháng kể từ ngày rang',
@@ -3538,14 +3592,16 @@ function App() {
             batchMatch.originNote ||
             'Hộ sản xuất & vùng hạt sạch Tràng Xá, tỉnh Thái Nguyên.',
           productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
-          ingredients:
-            (prodMatch && prodMatch.ingredients) ||
-            'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
+          ingredients: isSuaHatBatch
+            ? cleanNutMilkTextStandalone(prodMatch && prodMatch.ingredients) ||
+              'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.'
+            : (prodMatch && prodMatch.ingredients) ||
+              'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
           usage:
             (prodMatch && (prodMatch.usageGuide || prodMatch.description)) ||
             'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
           storage: isSuaHatBatch
-            ? 'Bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C), không để nhiệt độ phòng quá lâu.'
+            ? SUA_HAT_STORAGE_TEXT_STANDALONE
             : 'Đậy kín sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
           hotline: hotline || (BAKED && BAKED.contactPhone) || '0817822301',
         });
@@ -6280,7 +6336,8 @@ function App() {
               <p>
                 <strong className="text-white">Giá bán:</strong>{' '}
                 <span className="text-amber-400 font-semibold">{displayPrice}</span> •{' '}
-                <strong className="text-white">HSD:</strong> {traceProd.expiryDate}
+                <strong className="text-white">HSD:</strong>{' '}
+                {isSuaHatTargetStandalone(traceProd) ? SUA_HAT_HSD_TEXT_STANDALONE : traceProd.expiryDate}
               </p>
               {traceProd.mfgDate && (
                 <p className="text-xs text-stone-400">Ngày sản xuất / rang: {traceProd.mfgDate}</p>
@@ -6291,7 +6348,10 @@ function App() {
 
             <div className="text-sm text-stone-200 space-y-2 leading-relaxed">
               <p><strong className="text-white">Nguồn gốc:</strong> {traceProd.origin}</p>
-              <p><strong className="text-white">Thành phần:</strong> {traceProd.ingredients}</p>
+              <p>
+                <strong className="text-white">Thành phần:</strong>{' '}
+                {isSuaHatTargetStandalone(traceProd) ? cleanNutMilkTextStandalone(traceProd.ingredients) : traceProd.ingredients}
+              </p>
               <p><strong className="text-white">Cách dùng:</strong> {traceProd.usage}</p>
               <p>
                 <strong className="text-white">Đơn vị sản xuất:</strong> Hạt Lành Tràng Xá – Gieo Giá Trị Vàng ({traceProd.productionAddress || DEFAULT_PRODUCTION_ADDRESS_TRACE})
@@ -6986,7 +7046,7 @@ function App() {
                       packaging: 'Chai 500ml',
                       ingredients: 'Lạc đỏ Tràng Xá, đậu nành, hạt sen, vừng vàng, đường phèn tự nhiên.',
                       description: 'Sữa hạt nấu thủ công từ hạt quê sạch Tràng Xá, thơm béo tự nhiên, không chất bảo quản.',
-                      usageGuide: 'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: bảo quản chỉ 2 - 3 ngày trong ngăn mát tủ lạnh (2–5°C).',
+                      usageGuide: SUA_HAT_USAGE_TEXT_STANDALONE,
                       price: 45000,
                       costPrice: 22000,
                       stock: 20,
@@ -8096,9 +8156,11 @@ function App() {
                 <div>
                   <p className="text-xs text-[#526355]">Hạn dùng tốt nhất</p>
                   <p className="font-mono font-semibold text-[#2E7D32] mt-0.5">
-                    {/^TX-SH-/i.test(activePassport.batchCode || '') ||
-                    /sữa\s*hạt|sua\s*hat/i.test(activePassport.productName || '')
-                      ? '2 - 3 ngày trong ngăn mát tủ lạnh'
+                    {isSuaHatTargetStandalone({
+                      batchCode: activePassport.batchCode,
+                      productName: activePassport.productName,
+                    })
+                      ? SUA_HAT_HSD_TEXT_STANDALONE
                       : activePassport.expiryDate
                         ? formatDateVN(activePassport.expiryDate)
                         : '6 tháng kể từ ngày rang'}
@@ -8168,7 +8230,10 @@ function App() {
                         <p className="text-xs sm:text-[13px] text-slate-600">
                           Giá bán:{' '}
                           <strong className="text-emerald-700 text-sm">{tp.price.toLocaleString('vi-VN')}đ</strong>{' '}
-                          • HSD: <strong className="text-slate-800">{tp.expiryDate}</strong>
+                          • HSD:{' '}
+                          <strong className="text-slate-800">
+                            {isSuaHatTargetStandalone(tp) ? SUA_HAT_HSD_TEXT_STANDALONE : tp.expiryDate}
+                          </strong>
                         </p>
                         <p className="text-xs leading-relaxed text-slate-500">
                           Quét mã QR để xem đầy đủ nguồn gốc, thành phần, cách dùng và địa chỉ sản xuất.
@@ -9130,7 +9195,15 @@ function App() {
                   </div>
                   <p className="font-mono text-xl font-extrabold text-[#16A34A]">{formatVND(activeProduct.price)} · {activeProduct.packaging}</p>
                   <p className="text-sm text-[#374151] leading-relaxed">{activeProduct.description}</p>
-                  <p className="text-xs bg-[#F0FDF4] p-3 rounded-xl text-[#14532D]"><strong>Thành phần:</strong> {activeProduct.ingredients}</p>
+                  <p className="text-xs bg-[#F0FDF4] p-3 rounded-xl text-[#14532D]">
+                    <strong>Thành phần:</strong>{' '}
+                    {isSuaHatTargetStandalone(activeProduct) ? cleanNutMilkTextStandalone(activeProduct.ingredients) : activeProduct.ingredients}
+                  </p>
+                  {isSuaHatTargetStandalone(activeProduct) && (
+                    <p className="text-xs bg-rose-50 border border-rose-200/70 p-2.5 rounded-xl text-rose-800">
+                      <strong>Hạn sử dụng:</strong> {SUA_HAT_HSD_TEXT_STANDALONE}
+                    </p>
+                  )}
                   <div className="flex gap-2 pt-2">
                     <button type="button" onClick={() => { handleQuickOrder(activeProduct); setActiveProduct(null); }} className="flex-1 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm cursor-pointer">
                       Đặt mua ngay
@@ -9732,7 +9805,9 @@ function App() {
                 <div>
                   <span className="block text-xs text-slate-500">Hạn sử dụng</span>
                   <span className="font-bold text-rose-700 text-sm">
-                    {selectedTraceProduct.expiryDate}{' '}
+                    {isSuaHatTargetStandalone(selectedTraceProduct)
+                      ? SUA_HAT_HSD_TEXT_STANDALONE
+                      : selectedTraceProduct.expiryDate}{' '}
                     <span className="font-normal text-xs text-slate-600">(NSX: {selectedTraceProduct.mfgDate})</span>
                   </span>
                 </div>
@@ -9750,7 +9825,11 @@ function App() {
                 <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
                   Thành phần đầy đủ
                 </div>
-                <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">{selectedTraceProduct.ingredients}</p>
+                <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
+                  {isSuaHatTargetStandalone(selectedTraceProduct)
+                    ? cleanNutMilkTextStandalone(selectedTraceProduct.ingredients)
+                    : selectedTraceProduct.ingredients}
+                </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 p-3.5 space-y-1">
@@ -9760,9 +9839,14 @@ function App() {
                 <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
                   <strong>Cách dùng:</strong> {selectedTraceProduct.usage}
                 </p>
-                {selectedTraceProduct.storage && (
+                {(isSuaHatTargetStandalone(selectedTraceProduct)
+                  ? SUA_HAT_STORAGE_TEXT_STANDALONE
+                  : selectedTraceProduct.storage) && (
                   <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed mt-1">
-                    <strong>Bảo quản:</strong> {selectedTraceProduct.storage}
+                    <strong>Bảo quản:</strong>{' '}
+                    {isSuaHatTargetStandalone(selectedTraceProduct)
+                      ? SUA_HAT_STORAGE_TEXT_STANDALONE
+                      : selectedTraceProduct.storage}
                   </p>
                 )}
               </div>
