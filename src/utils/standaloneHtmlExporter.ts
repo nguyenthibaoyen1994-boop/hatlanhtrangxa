@@ -4580,7 +4580,9 @@ function App() {
       } else if (id === 'nguoi-gieo-hat') {
         setMobileJourneySubTab('members');
         setMobileTab('journey');
-      } else if (id === 'theo-doi-don-hang' || id === 'loi-nhan-du-an') {
+      } else if (id === 'loi-nhan-du-an') {
+        setMobileTab('products');
+      } else if (id === 'theo-doi-don-hang') {
         setMobileTab('account');
       }
       if (id === 'dau-trang') {
@@ -8820,7 +8822,7 @@ function App() {
         </div>
 
         {/* SECTION 16: GÓC LỜI NHẮN KHÁCH HÀNG */}
-        <section id="loi-nhan-du-an" className={(mobileTab === 'account' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-24'}>
+        <section id="loi-nhan-du-an" className={(mobileTab === 'products' ? 'block ' : 'hidden ') + 'md:block bg-white rounded-3xl p-5 sm:p-8 border border-[#EAE5D9] space-y-6 scroll-mt-24'}>
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-[#16A34A]">KẾT NỐI CỘNG ĐỒNG · GÓC LỜI NHẮN</p>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#14532D] mt-1">

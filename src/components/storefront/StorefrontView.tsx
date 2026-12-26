@@ -1393,7 +1393,7 @@ export function StorefrontView({
         {/* SECTION 9: GÓC LỜI NHẮN GỬI DỰ ÁN (PROJECT_MESSAGES) */}
         <div
           className={vis(
-            mobileTab === 'account',
+            mobileTab === 'products',
             activeNav === 'home' || activeNav === 'story' || activeNav === 'evidence'
           )}
         >
