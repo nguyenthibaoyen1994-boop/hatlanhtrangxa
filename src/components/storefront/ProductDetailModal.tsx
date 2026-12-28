@@ -17,7 +17,15 @@ import { Product } from '../../types';
 import { getProductSoldCount, getProductUnitLabel } from '../../utils/productMetrics';
 import {
   cleanNutMilkText,
+  isKeoLacTarget,
+  isMuoiVungTarget,
   isSuaHatTarget,
+  KEO_LAC_HSD_TEXT,
+  KEO_LAC_INGREDIENTS_TEXT,
+  KEO_LAC_MFG_VN,
+  MUOI_VUNG_HSD_TEXT,
+  MUOI_VUNG_INGREDIENTS_TEXT,
+  MUOI_VUNG_MFG_VN,
   SUA_HAT_HSD_TEXT,
 } from '../../utils/nutMilkHelpers';
 import {
@@ -284,13 +292,35 @@ export function ProductDetailModal({
                   <div>
                     <span className="font-semibold text-[#1C2A1E]">Thành phần: </span>
                     <span className="text-[#526355]">
-                      {isSuaHatTarget(product) ? cleanNutMilkText(product.ingredients) : product.ingredients}
+                      {isMuoiVungTarget(product)
+                        ? MUOI_VUNG_INGREDIENTS_TEXT
+                        : isKeoLacTarget(product)
+                          ? KEO_LAC_INGREDIENTS_TEXT
+                          : isSuaHatTarget(product)
+                            ? cleanNutMilkText(product.ingredients)
+                            : product.ingredients}
                     </span>
                   </div>
                   {isSuaHatTarget(product) && (
                     <div>
                       <span className="font-semibold text-[#1C2A1E]">Hạn sử dụng: </span>
                       <span className="font-semibold text-rose-700">{SUA_HAT_HSD_TEXT}</span>
+                    </div>
+                  )}
+                  {isKeoLacTarget(product) && (
+                    <div>
+                      <span className="font-semibold text-[#1C2A1E]">NSX &amp; Hạn sử dụng: </span>
+                      <span className="font-semibold text-[#2E7D32]">
+                        NSX {KEO_LAC_MFG_VN} · HSD: {KEO_LAC_HSD_TEXT}
+                      </span>
+                    </div>
+                  )}
+                  {isMuoiVungTarget(product) && (
+                    <div>
+                      <span className="font-semibold text-[#1C2A1E]">NSX &amp; Hạn sử dụng: </span>
+                      <span className="font-semibold text-[#2E7D32]">
+                        NSX {MUOI_VUNG_MFG_VN} · HSD: {MUOI_VUNG_HSD_TEXT}
+                      </span>
                     </div>
                   )}
                   <div>

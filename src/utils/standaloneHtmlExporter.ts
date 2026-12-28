@@ -1388,16 +1388,16 @@ const SAMPLE_TRACE_PRODUCTS = [
     code: 'HL-MV500',
     name: 'Muối vừng truyền thống Tràng Xá',
     batchCode: 'TX-MV-021226',
-    mfgDate: '08/12/2026',
-    expiryDate: '08/04/2027',
-    price: 95000,
+    mfgDate: '24/12/2026',
+    expiryDate: '24/06/2027 (6 tháng kể từ ngày sản xuất)',
+    price: 50000,
     weight: 'Hũ 500g',
     origin: 'Hộ trồng lạc & vừng sạch xóm Đông Bo – Tràng Xá, tỉnh Thái Nguyên.',
     productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
     ingredients:
-      'Lạc đỏ Tràng Xá tuyển chọn, vừng vàng & vừng đen rang thơm thủ công, muối hạt tinh khiết rang giòn – giữ trọn vị bùi béo tự nhiên, không chất bảo quản.',
+      'Lạc đỏ Tràng Xá, vừng đen, muối hạt, không chất bảo quản.',
     usage:
-      'Dùng trực tiếp với cơm nóng, xôi, cháo hoặc trộn rau củ. Đậy kín nắp sau khi dùng, bảo quản nơi khô ráo thoáng mát.',
+      'Dùng trực tiếp với cơm nóng, xôi, cháo hoặc trộn rau củ. Đậy kín nắp sau khi dùng, bảo quản nơi khô ráo thoáng mát. Hạn sử dụng: 6 tháng kể từ ngày sản xuất.',
     storage: 'Đậy kín nắp sau khi mở, bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.',
     hotline: '0817822301',
   },
@@ -1406,16 +1406,16 @@ const SAMPLE_TRACE_PRODUCTS = [
     code: 'HL-KL500',
     name: 'Kẹo Lạc Giòn Tan Truyền Thống',
     batchCode: 'TX-KL-011226',
-    mfgDate: '07/12/2026',
-    expiryDate: '07/03/2027',
+    mfgDate: '25/12/2026',
+    expiryDate: '25/06/2027 (6 tháng kể từ ngày sản xuất)',
     price: 60000,
     weight: 'Hũ nhựa nắp đỏ 500g',
-    origin: 'Vùng lạc đồi Tràng Xá & cơ sở nấu mạch nha thủ công tại xã Tràng Xá, tỉnh Thái Nguyên.',
+    origin: 'Vùng lạc đỏ Tràng Xá, tỉnh Thái Nguyên.',
     productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
     ingredients:
-      'Lạc nhân đỏ chọn lọc rang chín tới, vừng trắng thơm, mạch nha nếp cái, đường mía thô.',
+      'Lạc đỏ Tràng Xá, đường mía tự nhiên, không chất bảo quản.',
     usage:
-      'Ngon nhất khi thưởng thức cùng trà xanh Thái Nguyên ấm nóng. Đậy kín nắp hũ sau mỗi lần mở để giữ trọn độ giòn.',
+      'Ngon nhất khi thưởng thức cùng trà xanh Thái Nguyên ấm nóng. Đậy kín nắp hũ sau mỗi lần mở để giữ trọn độ giòn. Hạn sử dụng: 6 tháng kể từ ngày sản xuất.',
     storage: 'Bảo quản nơi khô ráo, thoáng mát, tránh nơi ẩm ướt hoặc nắng chiếu trực tiếp để giữ độ giòn.',
     hotline: '0817822301',
   },
@@ -3348,6 +3348,19 @@ function App() {
   const SUA_HAT_HSD_TEXT_STANDALONE = '2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh)';
   const SUA_HAT_STORAGE_TEXT_STANDALONE = 'Bảo quản trong ngăn mát tủ lạnh (2–5°C), sử dụng tốt nhất trong 2 - 3 ngày, không để nhiệt độ phòng quá lâu.';
   const SUA_HAT_USAGE_TEXT_STANDALONE = 'Lắc đều trước khi uống, ngon hơn khi dùng lạnh hoặc hâm ấm nhẹ. Hạn sử dụng: 2 - 3 ngày (bảo quản trong ngăn mát tủ lạnh).';
+  const KEO_LAC_INGREDIENTS_STANDALONE = 'Lạc đỏ Tràng Xá, đường mía tự nhiên, không chất bảo quản.';
+  const KEO_LAC_DESC_STANDALONE = 'Giòn rụm không dính răng, vị ngọt thanh tự nhiên từ đường mía hòa quyện cùng lạc đỏ Tràng Xá rang chín tới. Hũ 500g đầy ắp hạt lạc đỏ chắc mẩy, thơm bùi chuẩn vị thưởng trà Thái Nguyên, không chất bảo quản.';
+  const KEO_LAC_MFG_ISO_STANDALONE = '2026-12-25';
+  const KEO_LAC_MFG_VN_STANDALONE = '25/12/2026';
+  const KEO_LAC_HSD_TEXT_STANDALONE = '25/06/2027 (6 tháng kể từ ngày sản xuất)';
+
+  const MUOI_VUNG_PRICE_STANDALONE = 50000;
+  const MUOI_VUNG_INGREDIENTS_STANDALONE = 'Lạc đỏ Tràng Xá, vừng đen, muối hạt, không chất bảo quản.';
+  const MUOI_VUNG_DESC_STANDALONE = 'Rang thủ công từng mẻ nhỏ trên chảo gang lửa liu riu từ lạc đỏ Tràng Xá, vừng đen và muối hạt tinh khiết rang giòn. Giữ trọn vị bùi béo tự nhiên, không chất bảo quản — hũ 500g tiện lợi cho cả gia đình ăn cùng cơm nóng, xôi sáng hay rau củ luộc.';
+  const MUOI_VUNG_USAGE_STANDALONE = 'Dùng trực tiếp với cơm nóng, xôi, cháo hoặc trộn rau củ. Đậy kín nắp sau khi dùng, bảo quản nơi khô ráo thoáng mát. Hạn sử dụng: 6 tháng kể từ ngày sản xuất.';
+  const MUOI_VUNG_MFG_ISO_STANDALONE = '2026-12-24';
+  const MUOI_VUNG_MFG_VN_STANDALONE = '24/12/2026';
+  const MUOI_VUNG_HSD_TEXT_STANDALONE = '24/06/2027 (6 tháng kể từ ngày sản xuất)';
 
   const isSuaHatTargetStandalone = (item) => {
     if (!item) return false;
@@ -3365,6 +3378,56 @@ function App() {
     );
   };
 
+  const isKeoLacTargetStandalone = (item) => {
+    if (!item) return false;
+    const sku = String(item.sku || item.code || '').trim().toUpperCase();
+    const batch = String(item.latestBatchCode || item.batchCode || '').trim().toUpperCase();
+    const name = String(item.name || item.productName || '');
+    if (
+      item.category === 'combo' ||
+      item.id === 'sp-4' ||
+      item.productId === 'sp-4' ||
+      /^TX-CB-/i.test(batch) ||
+      /combo/i.test(name)
+    ) {
+      return false;
+    }
+    return (
+      sku === 'HL-KL500' ||
+      batch === 'TX-KL-011226' ||
+      /^TX-KL-/i.test(batch) ||
+      item.category === 'keo-lac' ||
+      item.id === 'sp-2' ||
+      item.productId === 'sp-2' ||
+      /kẹo\s*lạc|keo\s*lac/i.test(name)
+    );
+  };
+
+  const isMuoiVungTargetStandalone = (item) => {
+    if (!item) return false;
+    const sku = String(item.sku || item.code || '').trim().toUpperCase();
+    const batch = String(item.latestBatchCode || item.batchCode || '').trim().toUpperCase();
+    const name = String(item.name || item.productName || '');
+    if (
+      item.category === 'combo' ||
+      item.id === 'sp-4' ||
+      item.productId === 'sp-4' ||
+      /^TX-CB-/i.test(batch) ||
+      /combo/i.test(name)
+    ) {
+      return false;
+    }
+    return (
+      sku === 'HL-MV500' ||
+      batch === 'TX-MV-021226' ||
+      /^TX-MV-/i.test(batch) ||
+      item.category === 'muoi-vung' ||
+      item.id === 'sp-1' ||
+      item.productId === 'sp-1' ||
+      /muối\s*vừng|muoi\s*vung/i.test(name)
+    );
+  };
+
   const cleanNutMilkTextStandalone = (text) => {
     if (!text) return '';
     return String(text)
@@ -3375,7 +3438,39 @@ function App() {
   };
 
   const normalizeSuaHatProductStandalone = (p) => {
-    if (!p || !isSuaHatTargetStandalone(p)) return p;
+    if (!p) return p;
+    if (isMuoiVungTargetStandalone(p)) {
+      const hasOldDesc = /vừng\s*vàng|hạt\s*điều|óc\s*chó/i.test(p.description || '');
+      const curPrice = Number(p.price) || 0;
+      const nextPrice = (curPrice === 95000 || curPrice <= 0) ? MUOI_VUNG_PRICE_STANDALONE : curPrice;
+      const nextMV = Object.assign({}, p, {
+        price: nextPrice,
+        ingredients: MUOI_VUNG_INGREDIENTS_STANDALONE,
+        description: hasOldDesc ? MUOI_VUNG_DESC_STANDALONE : p.description,
+        usageGuide: /6\s*tháng/i.test(p.usageGuide || '') ? p.usageGuide : MUOI_VUNG_USAGE_STANDALONE,
+        latestRoastDate: MUOI_VUNG_MFG_ISO_STANDALONE,
+      });
+      if (typeof nextMV.expiryDate === 'string') nextMV.expiryDate = MUOI_VUNG_HSD_TEXT_STANDALONE;
+      if (typeof nextMV.hsd === 'string') nextMV.hsd = MUOI_VUNG_HSD_TEXT_STANDALONE;
+      return nextMV;
+    }
+    if (isKeoLacTargetStandalone(p)) {
+      const hasOldDesc = /mạch\s*nha|vừng/i.test(p.description || '');
+      const hasOldFarmer = /mạch\s*nha/i.test(p.farmerHousehold || '');
+      const nextRoast = (!p.latestRoastDate || p.latestRoastDate < KEO_LAC_MFG_ISO_STANDALONE)
+        ? KEO_LAC_MFG_ISO_STANDALONE
+        : p.latestRoastDate;
+      const nextKL = Object.assign({}, p, {
+        ingredients: KEO_LAC_INGREDIENTS_STANDALONE,
+        description: hasOldDesc ? KEO_LAC_DESC_STANDALONE : p.description,
+        farmerHousehold: (hasOldFarmer || !p.farmerHousehold) ? 'Vùng lạc đỏ Tràng Xá, tỉnh Thái Nguyên' : p.farmerHousehold,
+        latestRoastDate: nextRoast,
+      });
+      if (typeof nextKL.expiryDate === 'string') nextKL.expiryDate = KEO_LAC_HSD_TEXT_STANDALONE;
+      if (typeof nextKL.hsd === 'string') nextKL.hsd = KEO_LAC_HSD_TEXT_STANDALONE;
+      return nextKL;
+    }
+    if (!isSuaHatTargetStandalone(p)) return p;
     const cleanedIngredients = cleanNutMilkTextStandalone(p.ingredients);
     const cleanedDescription = cleanNutMilkTextStandalone(p.description);
     let nextUsage = cleanNutMilkTextStandalone(p.usageGuide);
@@ -3449,37 +3544,55 @@ function App() {
           String(b.batchCode || '').toUpperCase() === String(code).toUpperCase() ||
           b.productId === p.id
       );
-      const isSuaHat = isSuaHatTargetStandalone({
+      const targetInfo = {
         id: p.id,
         sku: p.sku,
         category: p.category,
         name: p.name,
         latestBatchCode: code,
         batchCode: matchedBatch && matchedBatch.batchCode,
-      });
+      };
+      const isSuaHat = isSuaHatTargetStandalone(targetInfo);
+      const isKeoLac = isKeoLacTargetStandalone(targetInfo);
+      const isMuoiVung = isMuoiVungTargetStandalone(targetInfo);
+      const rawRoastDate = (matchedBatch && matchedBatch.roastedDate) || p.latestRoastDate;
+      const rawPrice = Number(p.price) || 0;
+      const effectivePrice = (isMuoiVung && (rawPrice === 95000 || rawPrice <= 0)) ? MUOI_VUNG_PRICE_STANDALONE : rawPrice;
       return {
         id: p.id,
         code: p.sku || code,
         name: p.name,
         batchCode: (matchedBatch && matchedBatch.batchCode) || code,
-        mfgDate: formatDateVN((matchedBatch && matchedBatch.roastedDate) || p.latestRoastDate),
+        mfgDate: isMuoiVung
+          ? MUOI_VUNG_MFG_VN_STANDALONE
+          : (isKeoLac && (!rawRoastDate || rawRoastDate < KEO_LAC_MFG_ISO_STANDALONE))
+            ? KEO_LAC_MFG_VN_STANDALONE
+            : formatDateVN(rawRoastDate),
         expiryDate: isSuaHat
           ? SUA_HAT_HSD_TEXT_STANDALONE
-          : matchedBatch && matchedBatch.expiryDate
-            ? formatDateVN(matchedBatch.expiryDate)
-            : '6 tháng kể từ ngày sản xuất',
-        price: Number(p.price) || 0,
+          : isKeoLac
+            ? KEO_LAC_HSD_TEXT_STANDALONE
+            : isMuoiVung
+              ? MUOI_VUNG_HSD_TEXT_STANDALONE
+              : matchedBatch && matchedBatch.expiryDate
+                ? formatDateVN(matchedBatch.expiryDate)
+                : '6 tháng kể từ ngày sản xuất',
+        price: effectivePrice,
         weight: p.packaging || (matchedBatch && matchedBatch.packaging) || '',
         origin:
           p.farmerHousehold ||
           (matchedBatch && matchedBatch.originNote) ||
           'Vùng nguyên liệu nông sản sạch xã Tràng Xá, tỉnh Thái Nguyên.',
         productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
-        ingredients: isSuaHat
-          ? cleanNutMilkTextStandalone(p.ingredients) ||
-            'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.'
-          : p.ingredients ||
-            'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
+        ingredients: isMuoiVung
+          ? MUOI_VUNG_INGREDIENTS_STANDALONE
+          : isKeoLac
+            ? KEO_LAC_INGREDIENTS_STANDALONE
+            : isSuaHat
+              ? cleanNutMilkTextStandalone(p.ingredients) ||
+                'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.'
+              : p.ingredients ||
+                'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
         usage:
           p.usageGuide ||
           p.description ||
@@ -3566,37 +3679,55 @@ function App() {
         const prodMatch = (products || []).find((p) => p.id === batchMatch.productId);
         const resolvedName = (prodMatch && prodMatch.name) || batchMatch.productName || 'Sản phẩm Hạt Lành Tràng Xá';
         const resolvedBatch = scannedBatch || batchMatch.batchCode || scannedCode;
-        const isSuaHatBatch = isSuaHatTargetStandalone({
+        const batchTarget = {
           id: prodMatch && prodMatch.id,
           productId: batchMatch.productId,
           sku: prodMatch && prodMatch.sku,
           category: prodMatch && prodMatch.category,
           name: resolvedName,
           batchCode: resolvedBatch,
-        });
+        };
+        const isSuaHatBatch = isSuaHatTargetStandalone(batchTarget);
+        const isKeoLacBatch = isKeoLacTargetStandalone(batchTarget);
+        const isMuoiVungBatch = isMuoiVungTargetStandalone(batchTarget);
+        const rawBatchRoast = batchMatch.roastedDate || (prodMatch && prodMatch.latestRoastDate);
+        const rawBatchPrice = (prodMatch && Number(prodMatch.price)) || 0;
+        const effectiveBatchPrice = (isMuoiVungBatch && (rawBatchPrice === 95000 || rawBatchPrice <= 0)) ? MUOI_VUNG_PRICE_STANDALONE : rawBatchPrice;
         setSelectedTraceProduct({
           id: (prodMatch && prodMatch.id) || batchMatch.id || resolvedBatch,
           code: (prodMatch && prodMatch.sku) || resolvedBatch,
           name: resolvedName,
           batchCode: resolvedBatch,
-          mfgDate: formatDateVN(batchMatch.roastedDate || (prodMatch && prodMatch.latestRoastDate)),
+          mfgDate: isMuoiVungBatch
+            ? MUOI_VUNG_MFG_VN_STANDALONE
+            : (isKeoLacBatch && (!rawBatchRoast || rawBatchRoast < KEO_LAC_MFG_ISO_STANDALONE))
+              ? KEO_LAC_MFG_VN_STANDALONE
+              : formatDateVN(rawBatchRoast),
           expiryDate: isSuaHatBatch
             ? SUA_HAT_HSD_TEXT_STANDALONE
-            : batchMatch.expiryDate
-              ? formatDateVN(batchMatch.expiryDate)
-              : '6 tháng kể từ ngày rang',
-          price: (prodMatch && Number(prodMatch.price)) || 0,
+            : isKeoLacBatch
+              ? KEO_LAC_HSD_TEXT_STANDALONE
+              : isMuoiVungBatch
+                ? MUOI_VUNG_HSD_TEXT_STANDALONE
+                : batchMatch.expiryDate
+                  ? formatDateVN(batchMatch.expiryDate)
+                  : '6 tháng kể từ ngày rang',
+          price: effectiveBatchPrice,
           weight: (prodMatch && prodMatch.packaging) || batchMatch.packaging || '',
           origin:
             (prodMatch && prodMatch.farmerHousehold) ||
             batchMatch.originNote ||
             'Hộ sản xuất & vùng hạt sạch Tràng Xá, tỉnh Thái Nguyên.',
           productionAddress: DEFAULT_PRODUCTION_ADDRESS_TRACE,
-          ingredients: isSuaHatBatch
-            ? cleanNutMilkTextStandalone(prodMatch && prodMatch.ingredients) ||
-              'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.'
-            : (prodMatch && prodMatch.ingredients) ||
-              'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
+          ingredients: isMuoiVungBatch
+            ? MUOI_VUNG_INGREDIENTS_STANDALONE
+            : isKeoLacBatch
+              ? KEO_LAC_INGREDIENTS_STANDALONE
+              : isSuaHatBatch
+                ? cleanNutMilkTextStandalone(prodMatch && prodMatch.ingredients) ||
+                  'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.'
+                : (prodMatch && prodMatch.ingredients) ||
+                  'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
           usage:
             (prodMatch && (prodMatch.usageGuide || prodMatch.description)) ||
             'Dùng trực tiếp hoặc chế biến theo hướng dẫn trên bao bì sản phẩm Hạt Lành Tràng Xá.',
@@ -6302,9 +6433,13 @@ function App() {
       liveTraceProducts[0] ||
       SAMPLE_TRACE_PRODUCTS[0];
     const displayLot = traceLotParam || traceProd.batchCode || '';
+    const resolvedTracePrice =
+      isMuoiVungTargetStandalone(traceProd) && (Number(traceProd.price) === 95000 || Number(traceProd.price) <= 0)
+        ? MUOI_VUNG_PRICE_STANDALONE
+        : Number(traceProd.price);
     const displayPrice =
-      Number(traceProd.price) > 0
-        ? Number(traceProd.price).toLocaleString('vi-VN') + 'đ' + (traceProd.weight ? ' / ' + traceProd.weight : '')
+      resolvedTracePrice > 0
+        ? resolvedTracePrice.toLocaleString('vi-VN') + 'đ' + (traceProd.weight ? ' / ' + traceProd.weight : '')
         : traceProd.weight || 'Liên hệ';
 
     return (
@@ -6339,10 +6474,23 @@ function App() {
                 <strong className="text-white">Giá bán:</strong>{' '}
                 <span className="text-amber-400 font-semibold">{displayPrice}</span> •{' '}
                 <strong className="text-white">HSD:</strong>{' '}
-                {isSuaHatTargetStandalone(traceProd) ? SUA_HAT_HSD_TEXT_STANDALONE : traceProd.expiryDate}
+                {isSuaHatTargetStandalone(traceProd)
+                  ? SUA_HAT_HSD_TEXT_STANDALONE
+                  : isKeoLacTargetStandalone(traceProd)
+                    ? KEO_LAC_HSD_TEXT_STANDALONE
+                    : isMuoiVungTargetStandalone(traceProd)
+                      ? MUOI_VUNG_HSD_TEXT_STANDALONE
+                      : traceProd.expiryDate}
               </p>
-              {traceProd.mfgDate && (
-                <p className="text-xs text-stone-400">Ngày sản xuất / rang: {traceProd.mfgDate}</p>
+              {(traceProd.mfgDate || isKeoLacTargetStandalone(traceProd) || isMuoiVungTargetStandalone(traceProd)) && (
+                <p className="text-xs text-stone-400">
+                  Ngày sản xuất / rang:{' '}
+                  {isMuoiVungTargetStandalone(traceProd)
+                    ? MUOI_VUNG_MFG_VN_STANDALONE
+                    : isKeoLacTargetStandalone(traceProd)
+                      ? KEO_LAC_MFG_VN_STANDALONE
+                      : traceProd.mfgDate}
+                </p>
               )}
             </div>
 
@@ -6352,7 +6500,13 @@ function App() {
               <p><strong className="text-white">Nguồn gốc:</strong> {traceProd.origin}</p>
               <p>
                 <strong className="text-white">Thành phần:</strong>{' '}
-                {isSuaHatTargetStandalone(traceProd) ? cleanNutMilkTextStandalone(traceProd.ingredients) : traceProd.ingredients}
+                {isMuoiVungTargetStandalone(traceProd)
+                  ? MUOI_VUNG_INGREDIENTS_STANDALONE
+                  : isKeoLacTargetStandalone(traceProd)
+                    ? KEO_LAC_INGREDIENTS_STANDALONE
+                    : isSuaHatTargetStandalone(traceProd)
+                      ? cleanNutMilkTextStandalone(traceProd.ingredients)
+                      : traceProd.ingredients}
               </p>
               <p><strong className="text-white">Cách dùng:</strong> {traceProd.usage}</p>
               <p>
@@ -8153,7 +8307,19 @@ function App() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
                 <div>
                   <p className="text-xs text-[#526355]">Ngày rang &amp; đóng hũ</p>
-                  <p className="font-mono font-semibold text-[#1E3A24] mt-0.5">{formatDateVN(activePassport.roastedDate)}</p>
+                  <p className="font-mono font-semibold text-[#1E3A24] mt-0.5">
+                    {isMuoiVungTargetStandalone({
+                      batchCode: activePassport.batchCode,
+                      productName: activePassport.productName,
+                    })
+                      ? MUOI_VUNG_MFG_VN_STANDALONE
+                      : isKeoLacTargetStandalone({
+                            batchCode: activePassport.batchCode,
+                            productName: activePassport.productName,
+                          }) && (!activePassport.roastedDate || activePassport.roastedDate < KEO_LAC_MFG_ISO_STANDALONE)
+                        ? KEO_LAC_MFG_VN_STANDALONE
+                        : formatDateVN(activePassport.roastedDate)}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs text-[#526355]">Hạn dùng tốt nhất</p>
@@ -8163,9 +8329,19 @@ function App() {
                       productName: activePassport.productName,
                     })
                       ? SUA_HAT_HSD_TEXT_STANDALONE
-                      : activePassport.expiryDate
-                        ? formatDateVN(activePassport.expiryDate)
-                        : '6 tháng kể từ ngày rang'}
+                      : isKeoLacTargetStandalone({
+                            batchCode: activePassport.batchCode,
+                            productName: activePassport.productName,
+                          })
+                        ? KEO_LAC_HSD_TEXT_STANDALONE
+                        : isMuoiVungTargetStandalone({
+                              batchCode: activePassport.batchCode,
+                              productName: activePassport.productName,
+                            })
+                          ? MUOI_VUNG_HSD_TEXT_STANDALONE
+                          : activePassport.expiryDate
+                            ? formatDateVN(activePassport.expiryDate)
+                            : '6 tháng kể từ ngày rang'}
                   </p>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -8231,10 +8407,21 @@ function App() {
                         </p>
                         <p className="text-xs sm:text-[13px] text-slate-600">
                           Giá bán:{' '}
-                          <strong className="text-emerald-700 text-sm">{tp.price.toLocaleString('vi-VN')}đ</strong>{' '}
+                          <strong className="text-emerald-700 text-sm">
+                            {(isMuoiVungTargetStandalone(tp) && (tp.price === 95000 || tp.price <= 0)
+                              ? MUOI_VUNG_PRICE_STANDALONE
+                              : tp.price
+                            ).toLocaleString('vi-VN')}đ
+                          </strong>{' '}
                           • HSD:{' '}
                           <strong className="text-slate-800">
-                            {isSuaHatTargetStandalone(tp) ? SUA_HAT_HSD_TEXT_STANDALONE : tp.expiryDate}
+                            {isSuaHatTargetStandalone(tp)
+                              ? SUA_HAT_HSD_TEXT_STANDALONE
+                              : isKeoLacTargetStandalone(tp)
+                                ? KEO_LAC_HSD_TEXT_STANDALONE
+                                : isMuoiVungTargetStandalone(tp)
+                                  ? MUOI_VUNG_HSD_TEXT_STANDALONE
+                                  : tp.expiryDate}
                           </strong>
                         </p>
                         <p className="text-xs leading-relaxed text-slate-500">
@@ -9199,11 +9386,27 @@ function App() {
                   <p className="text-sm text-[#374151] leading-relaxed">{activeProduct.description}</p>
                   <p className="text-xs bg-[#F0FDF4] p-3 rounded-xl text-[#14532D]">
                     <strong>Thành phần:</strong>{' '}
-                    {isSuaHatTargetStandalone(activeProduct) ? cleanNutMilkTextStandalone(activeProduct.ingredients) : activeProduct.ingredients}
+                    {isMuoiVungTargetStandalone(activeProduct)
+                      ? MUOI_VUNG_INGREDIENTS_STANDALONE
+                      : isKeoLacTargetStandalone(activeProduct)
+                        ? KEO_LAC_INGREDIENTS_STANDALONE
+                        : isSuaHatTargetStandalone(activeProduct)
+                          ? cleanNutMilkTextStandalone(activeProduct.ingredients)
+                          : activeProduct.ingredients}
                   </p>
                   {isSuaHatTargetStandalone(activeProduct) && (
                     <p className="text-xs bg-rose-50 border border-rose-200/70 p-2.5 rounded-xl text-rose-800">
                       <strong>Hạn sử dụng:</strong> {SUA_HAT_HSD_TEXT_STANDALONE}
+                    </p>
+                  )}
+                  {isKeoLacTargetStandalone(activeProduct) && (
+                    <p className="text-xs bg-emerald-50 border border-emerald-200/70 p-2.5 rounded-xl text-emerald-900">
+                      <strong>NSX &amp; Hạn sử dụng:</strong> NSX {KEO_LAC_MFG_VN_STANDALONE} · HSD: {KEO_LAC_HSD_TEXT_STANDALONE}
+                    </p>
+                  )}
+                  {isMuoiVungTargetStandalone(activeProduct) && (
+                    <p className="text-xs bg-emerald-50 border border-emerald-200/70 p-2.5 rounded-xl text-emerald-900">
+                      <strong>NSX &amp; Hạn sử dụng:</strong> NSX {MUOI_VUNG_MFG_VN_STANDALONE} · HSD: {MUOI_VUNG_HSD_TEXT_STANDALONE}
                     </p>
                   )}
                   <div className="flex gap-2 pt-2">
@@ -9800,7 +10003,10 @@ function App() {
                 <div>
                   <span className="block text-xs text-slate-500">Giá niêm yết</span>
                   <span className="font-bold text-emerald-700 text-sm">
-                    {selectedTraceProduct.price.toLocaleString('vi-VN')}đ
+                    {(isMuoiVungTargetStandalone(selectedTraceProduct) && (selectedTraceProduct.price === 95000 || selectedTraceProduct.price <= 0)
+                      ? MUOI_VUNG_PRICE_STANDALONE
+                      : selectedTraceProduct.price
+                    ).toLocaleString('vi-VN')}đ
                     {selectedTraceProduct.weight ? ' / ' + selectedTraceProduct.weight : ''}
                   </span>
                 </div>
@@ -9809,8 +10015,20 @@ function App() {
                   <span className="font-bold text-rose-700 text-sm">
                     {isSuaHatTargetStandalone(selectedTraceProduct)
                       ? SUA_HAT_HSD_TEXT_STANDALONE
-                      : selectedTraceProduct.expiryDate}{' '}
-                    <span className="font-normal text-xs text-slate-600">(NSX: {selectedTraceProduct.mfgDate})</span>
+                      : isKeoLacTargetStandalone(selectedTraceProduct)
+                        ? KEO_LAC_HSD_TEXT_STANDALONE
+                        : isMuoiVungTargetStandalone(selectedTraceProduct)
+                          ? MUOI_VUNG_HSD_TEXT_STANDALONE
+                          : selectedTraceProduct.expiryDate}{' '}
+                    <span className="font-normal text-xs text-slate-600">
+                      (NSX:{' '}
+                      {isMuoiVungTargetStandalone(selectedTraceProduct)
+                        ? MUOI_VUNG_MFG_VN_STANDALONE
+                        : isKeoLacTargetStandalone(selectedTraceProduct)
+                          ? KEO_LAC_MFG_VN_STANDALONE
+                          : selectedTraceProduct.mfgDate}
+                      )
+                    </span>
                   </span>
                 </div>
               </div>
@@ -9828,9 +10046,13 @@ function App() {
                   Thành phần đầy đủ
                 </div>
                 <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
-                  {isSuaHatTargetStandalone(selectedTraceProduct)
-                    ? cleanNutMilkTextStandalone(selectedTraceProduct.ingredients)
-                    : selectedTraceProduct.ingredients}
+                  {isMuoiVungTargetStandalone(selectedTraceProduct)
+                    ? MUOI_VUNG_INGREDIENTS_STANDALONE
+                    : isKeoLacTargetStandalone(selectedTraceProduct)
+                      ? KEO_LAC_INGREDIENTS_STANDALONE
+                      : isSuaHatTargetStandalone(selectedTraceProduct)
+                        ? cleanNutMilkTextStandalone(selectedTraceProduct.ingredients)
+                        : selectedTraceProduct.ingredients}
                 </p>
               </div>
 

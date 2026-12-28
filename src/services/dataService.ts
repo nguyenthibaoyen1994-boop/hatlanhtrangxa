@@ -254,10 +254,11 @@ export const productService = {
     const oldKeoLacImg = '/src/assets/images/product_keo_lac_1796195399045.jpg';
     const oldBotNguCocImg = '/src/assets/images/product_bot_ngu_coc_1796195398282.jpg';
     const OFFICIAL_MUOI_VUNG_NAME = 'Muối vừng truyền thống Tràng Xá';
+    const OFFICIAL_MUOI_VUNG_PRICE = 50000;
     const OFFICIAL_MUOI_VUNG_INGREDIENTS =
-      'Lạc đỏ Tràng Xá tuyển chọn, vừng vàng & vừng đen rang thơm thủ công, muối hạt tinh khiết rang giòn – giữ trọn vị bùi béo tự nhiên, không chất bảo quản.';
+      'Lạc đỏ Tràng Xá, vừng đen, muối hạt, không chất bảo quản.';
     const OFFICIAL_MUOI_VUNG_DESCRIPTION =
-      'Rang thủ công từng mẻ nhỏ trên chảo gang lửa liu riu từ lạc đỏ Tràng Xá tuyển chọn, vừng vàng & vừng đen rang thơm cùng muối hạt tinh khiết rang giòn. Giữ trọn vị bùi béo tự nhiên, không chất bảo quản — hũ 500g tiện lợi cho cả gia đình ăn cùng cơm nóng, xôi sáng hay rau củ luộc.';
+      'Rang thủ công từng mẻ nhỏ trên chảo gang lửa liu riu từ lạc đỏ Tràng Xá, vừng đen và muối hạt tinh khiết rang giòn. Giữ trọn vị bùi béo tự nhiên, không chất bảo quản — hũ 500g tiện lợi cho cả gia đình ăn cùng cơm nóng, xôi sáng hay rau củ luộc.';
 
     const OFFICIAL_BOT_NGU_COC_NAME = 'Bột ngũ cốc dinh dưỡng Tràng Xá';
     const OFFICIAL_BOT_NGU_COC_INGREDIENTS =
@@ -269,28 +270,36 @@ export const productService = {
     const OFFICIAL_KEO_LAC_PACKAGING = 'Hũ nhựa nắp đỏ 500g';
     const OFFICIAL_KEO_LAC_PRICE = 60000;
     const KEO_LAC_PRICE_MIGRATION_KEY = 'hltx_keo_lac_60k_migrated_v1';
+    const MUOI_VUNG_PRICE_MIGRATION_KEY = 'hltx_muoi_vung_50k_migrated_v1';
 
     let needsKeoLacOneTimeUpgrade = false;
+    let needsMuoiVungOneTimeUpgrade = false;
     try {
       needsKeoLacOneTimeUpgrade =
         typeof window !== 'undefined' && !window.localStorage.getItem(KEO_LAC_PRICE_MIGRATION_KEY);
+      needsMuoiVungOneTimeUpgrade =
+        typeof window !== 'undefined' && !window.localStorage.getItem(MUOI_VUNG_PRICE_MIGRATION_KEY);
     } catch {
       needsKeoLacOneTimeUpgrade = false;
+      needsMuoiVungOneTimeUpgrade = false;
     }
 
     // Cập nhật khóa bảo lưu nếu trước đây đang lưu tên/giá cũ
     const lockedMap = readLockedCatalog();
     let lockedChanged = false;
-    if (
-      lockedMap['sp-1'] &&
-      /muối\s*vừng\s*ngũ\s*cốc/i.test(lockedMap['sp-1'].name || '')
-    ) {
-      lockedMap['sp-1'] = {
-        ...lockedMap['sp-1'],
-        name: OFFICIAL_MUOI_VUNG_NAME,
-        updatedAt: new Date().toISOString(),
-      };
-      lockedChanged = true;
+    if (lockedMap['sp-1']) {
+      const hasOldMuoiVungName = /muối\s*vừng\s*ngũ\s*cốc/i.test(lockedMap['sp-1'].name || '');
+      const hasOldMuoiVungPrice =
+        needsMuoiVungOneTimeUpgrade || Number(lockedMap['sp-1'].price) === 95000;
+      if (hasOldMuoiVungName || hasOldMuoiVungPrice) {
+        lockedMap['sp-1'] = {
+          ...lockedMap['sp-1'],
+          name: hasOldMuoiVungName ? OFFICIAL_MUOI_VUNG_NAME : lockedMap['sp-1'].name,
+          price: hasOldMuoiVungPrice ? OFFICIAL_MUOI_VUNG_PRICE : lockedMap['sp-1'].price,
+          updatedAt: new Date().toISOString(),
+        };
+        lockedChanged = true;
+      }
     }
     if (lockedMap['sp-2']) {
       const hasOldKeoLacSuffix = /\((túi|hũ)\s*500g\)/i.test(lockedMap['sp-2'].name || '');
@@ -333,19 +342,20 @@ export const productService = {
       }
       if (updated.id === 'sp-1' || updated.category === 'muoi-vung') {
         const hasOldName = /muối\s*vừng\s*ngũ\s*cốc/i.test(updated.name || '');
-        const hasWrongIngredients = /hạt\s*điều|óc\s*chó|hạnh\s*nhân|muối\s*hầm/i.test(
+        const hasWrongIngredients = /hạt\s*điều|óc\s*chó|hạnh\s*nhân|muối\s*hầm|vừng\s*vàng/i.test(
           updated.ingredients || ''
         );
-        if (hasOldName || hasWrongIngredients) {
+        const hasOldPrice = needsMuoiVungOneTimeUpgrade || Number(updated.price) === 95000;
+        if (hasOldName || hasWrongIngredients || hasOldPrice) {
           updated = {
             ...updated,
             name: hasOldName ? OFFICIAL_MUOI_VUNG_NAME : updated.name,
+            price: hasOldPrice ? OFFICIAL_MUOI_VUNG_PRICE : updated.price,
             ingredients: OFFICIAL_MUOI_VUNG_INGREDIENTS,
             description: hasWrongIngredients ? OFFICIAL_MUOI_VUNG_DESCRIPTION : updated.description,
             recipe: [
               { materialId: 'nl-1', amountPerUnit: 0.28 },
-              { materialId: 'nl-2', amountPerUnit: 0.14 },
-              { materialId: 'nl-3', amountPerUnit: 0.06 },
+              { materialId: 'nl-3', amountPerUnit: 0.16 },
               { materialId: 'nl-7', amountPerUnit: 1 },
             ],
           };
@@ -431,6 +441,9 @@ export const productService = {
     writeTable(STORAGE_KEYS.products, finalRows);
     if (needsKeoLacOneTimeUpgrade) {
       safeSetLocalStorage(KEO_LAC_PRICE_MIGRATION_KEY, '1');
+    }
+    if (needsMuoiVungOneTimeUpgrade) {
+      safeSetLocalStorage(MUOI_VUNG_PRICE_MIGRATION_KEY, '1');
     }
     return finalRows;
   },
@@ -763,7 +776,7 @@ export const batchService = {
           ...updated,
           productName: 'Muối vừng truyền thống Tràng Xá',
           originNote:
-            'Trường THCS Tràng Xá - Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên · Lạc đỏ Tràng Xá tuyển chọn, vừng vàng & vừng đen rang thơm thủ công, muối hạt tinh khiết rang giòn.',
+            'Trường THCS Tràng Xá - Phân hiệu Đông Bo, xã Tràng Xá, tỉnh Thái Nguyên · Lạc đỏ Tràng Xá, vừng đen, muối hạt, không chất bảo quản.',
           materialsUsed: updated.materialsUsed.map((m) =>
             m.materialId === 'nl-5'
               ? {

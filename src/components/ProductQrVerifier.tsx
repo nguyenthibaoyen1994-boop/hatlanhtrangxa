@@ -8,7 +8,16 @@ import {
 } from "./common/QrVisual";
 import {
   cleanNutMilkText,
+  isKeoLacTarget,
+  isMuoiVungTarget,
   isSuaHatTarget,
+  KEO_LAC_HSD_TEXT,
+  KEO_LAC_INGREDIENTS_TEXT,
+  KEO_LAC_MFG_VN,
+  MUOI_VUNG_HSD_TEXT,
+  MUOI_VUNG_INGREDIENTS_TEXT,
+  MUOI_VUNG_MFG_VN,
+  MUOI_VUNG_PRICE,
   SUA_HAT_HSD_TEXT,
   SUA_HAT_STORAGE_TEXT,
 } from "../utils/nutMilkHelpers";
@@ -105,11 +114,20 @@ export const ProductQrBadgeCard: React.FC<{
           <p className="text-xs sm:text-[13px] text-slate-600">
             Giá bán:{" "}
             <strong className="text-emerald-700 text-sm">
-              {product.price.toLocaleString("vi-VN")}đ
+              {(isMuoiVungTarget(product) && (product.price === 95000 || product.price <= 0)
+                ? MUOI_VUNG_PRICE
+                : product.price
+              ).toLocaleString("vi-VN")}đ
             </strong>{" "}
             • HSD:{" "}
             <strong className="text-slate-800">
-              {isSuaHatTarget(product) ? SUA_HAT_HSD_TEXT : product.expiryDate}
+              {isSuaHatTarget(product)
+                ? SUA_HAT_HSD_TEXT
+                : isKeoLacTarget(product)
+                  ? KEO_LAC_HSD_TEXT
+                  : isMuoiVungTarget(product)
+                    ? MUOI_VUNG_HSD_TEXT
+                    : product.expiryDate}
             </strong>
           </p>
           <p className="text-xs leading-relaxed text-slate-500">
@@ -217,16 +235,36 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
             <div>
               <span className="block text-xs text-slate-500">Giá niêm yết</span>
               <span className="font-bold text-emerald-700 text-sm">
-                {product.price > 0
-                  ? `${product.price.toLocaleString("vi-VN")}đ${product.weight ? ` / ${product.weight}` : ""}`
-                  : product.weight || "Liên hệ"}
+                {(() => {
+                  const displayPrice =
+                    isMuoiVungTarget(product) && (product.price === 95000 || product.price <= 0)
+                      ? MUOI_VUNG_PRICE
+                      : product.price;
+                  return displayPrice > 0
+                    ? `${displayPrice.toLocaleString("vi-VN")}đ${product.weight ? ` / ${product.weight}` : ""}`
+                    : product.weight || "Liên hệ";
+                })()}
               </span>
             </div>
             <div>
               <span className="block text-xs text-slate-500">Hạn sử dụng</span>
               <span className="font-bold text-rose-700 text-sm">
-                {isSuaHatTarget(product) ? SUA_HAT_HSD_TEXT : product.expiryDate}{" "}
-                <span className="font-normal text-xs text-slate-600">(NSX: {product.mfgDate})</span>
+                {isSuaHatTarget(product)
+                  ? SUA_HAT_HSD_TEXT
+                  : isKeoLacTarget(product)
+                    ? KEO_LAC_HSD_TEXT
+                    : isMuoiVungTarget(product)
+                      ? MUOI_VUNG_HSD_TEXT
+                      : product.expiryDate}{" "}
+                <span className="font-normal text-xs text-slate-600">
+                  (NSX:{" "}
+                  {isMuoiVungTarget(product)
+                    ? MUOI_VUNG_MFG_VN
+                    : isKeoLacTarget(product)
+                      ? KEO_LAC_MFG_VN
+                      : product.mfgDate}
+                  )
+                </span>
               </span>
             </div>
           </div>
@@ -244,7 +282,13 @@ export const ProductQrTraceModal: React.FC<ProductQrVerifierProps> = ({
               Thành phần đầy đủ
             </div>
             <p className="text-[13px] sm:text-sm text-slate-700 leading-relaxed">
-              {isSuaHatTarget(product) ? cleanNutMilkText(product.ingredients) : product.ingredients}
+              {isMuoiVungTarget(product)
+                ? MUOI_VUNG_INGREDIENTS_TEXT
+                : isKeoLacTarget(product)
+                  ? KEO_LAC_INGREDIENTS_TEXT
+                  : isSuaHatTarget(product)
+                    ? cleanNutMilkText(product.ingredients)
+                    : product.ingredients}
             </p>
           </div>
 

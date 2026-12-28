@@ -11,7 +11,17 @@ import {
 import { SCHOOL_ORIGIN } from '../../data/seedData';
 import { formatDateVN, formatVND, RecordBatchInput } from '../../services/dataService';
 import { Product, ProductionBatch, RawMaterial } from '../../types';
-import { isSuaHatTarget, SUA_HAT_HSD_TEXT } from '../../utils/nutMilkHelpers';
+import {
+  isKeoLacTarget,
+  isMuoiVungTarget,
+  isSuaHatTarget,
+  KEO_LAC_HSD_TEXT,
+  KEO_LAC_MFG_ISO,
+  KEO_LAC_MFG_VN,
+  MUOI_VUNG_HSD_TEXT,
+  MUOI_VUNG_MFG_VN,
+  SUA_HAT_HSD_TEXT,
+} from '../../utils/nutMilkHelpers';
 import { QrVisual } from '../common/QrVisual';
 
 interface InventoryBatchesTabProps {
@@ -305,8 +315,19 @@ export function InventoryBatchesTab({
                     <p className="text-xs text-[#526355] line-clamp-1">{b.originNote}</p>
                   </td>
                   <td className="py-3 px-4 font-mono tabular-nums text-xs text-[#526355] whitespace-nowrap">
-                    {formatDateVN(b.roastedDate)} →{' '}
-                    {isSuaHatTarget(b) ? SUA_HAT_HSD_TEXT : formatDateVN(b.expiryDate)}
+                    {isMuoiVungTarget(b)
+                      ? MUOI_VUNG_MFG_VN
+                      : isKeoLacTarget(b) && (!b.roastedDate || b.roastedDate < KEO_LAC_MFG_ISO)
+                        ? KEO_LAC_MFG_VN
+                        : formatDateVN(b.roastedDate)}{' '}
+                    →{' '}
+                    {isSuaHatTarget(b)
+                      ? SUA_HAT_HSD_TEXT
+                      : isKeoLacTarget(b)
+                        ? KEO_LAC_HSD_TEXT
+                        : isMuoiVungTarget(b)
+                          ? MUOI_VUNG_HSD_TEXT
+                          : formatDateVN(b.expiryDate)}
                   </td>
                   <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#1C2A1E] whitespace-nowrap">
                     +{b.quantityProduced}
@@ -668,8 +689,20 @@ export function InventoryBatchesTab({
                 {previewBatch.productName}
               </p>
               <p className="text-xs text-[#526355]">
-                Ngày rang: {formatDateVN(previewBatch.roastedDate)} · HSD:{' '}
-                {isSuaHatTarget(previewBatch) ? SUA_HAT_HSD_TEXT : formatDateVN(previewBatch.expiryDate)}
+                Ngày rang:{' '}
+                {isMuoiVungTarget(previewBatch)
+                  ? MUOI_VUNG_MFG_VN
+                  : isKeoLacTarget(previewBatch) && (!previewBatch.roastedDate || previewBatch.roastedDate < KEO_LAC_MFG_ISO)
+                    ? KEO_LAC_MFG_VN
+                    : formatDateVN(previewBatch.roastedDate)}{' '}
+                · HSD:{' '}
+                {isSuaHatTarget(previewBatch)
+                  ? SUA_HAT_HSD_TEXT
+                  : isKeoLacTarget(previewBatch)
+                    ? KEO_LAC_HSD_TEXT
+                    : isMuoiVungTarget(previewBatch)
+                      ? MUOI_VUNG_HSD_TEXT
+                      : formatDateVN(previewBatch.expiryDate)}
               </p>
               <p className="text-xs text-[#526355] pt-2 border-t border-[#2E7D32]/10">
                 {previewBatch.originNote}

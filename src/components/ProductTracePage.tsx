@@ -8,7 +8,17 @@ import {
 import { CONTACT_PHONE } from "../data/seedData";
 import {
   cleanNutMilkText,
+  isKeoLacTarget,
+  isMuoiVungTarget,
   isSuaHatTarget,
+  KEO_LAC_HSD_TEXT,
+  KEO_LAC_INGREDIENTS_TEXT,
+  KEO_LAC_MFG_ISO,
+  KEO_LAC_MFG_VN,
+  MUOI_VUNG_HSD_TEXT,
+  MUOI_VUNG_INGREDIENTS_TEXT,
+  MUOI_VUNG_MFG_VN,
+  MUOI_VUNG_PRICE,
   SUA_HAT_HSD_TEXT,
   SUA_HAT_STORAGE_TEXT,
 } from "../utils/nutMilkHelpers";
@@ -58,37 +68,54 @@ export default function ProductTracePage({
           b.batchCode.toUpperCase() === fallbackCode.toUpperCase() ||
           b.productId === p.id
       );
-      const isSuaHat = isSuaHatTarget({
+      const targetInfo = {
         id: p.id,
         sku: p.sku,
         category: p.category,
         name: p.name,
         latestBatchCode: fallbackCode,
         batchCode: matchedBatch?.batchCode,
-      });
+      };
+      const isSuaHat = isSuaHatTarget(targetInfo);
+      const isKeoLac = isKeoLacTarget(targetInfo);
+      const isMuoiVung = isMuoiVungTarget(targetInfo);
+      const rawRoastDate = matchedBatch?.roastedDate || p.latestRoastDate;
+      const rawPrice = Number(p.price) || 0;
       return {
         id: p.id,
         code: p.sku || fallbackCode,
         name: p.name,
         batchCode: matchedBatch?.batchCode || fallbackCode,
-        mfgDate: formatDateVN(matchedBatch?.roastedDate || p.latestRoastDate),
+        mfgDate: isMuoiVung
+          ? MUOI_VUNG_MFG_VN
+          : isKeoLac && (!rawRoastDate || rawRoastDate < KEO_LAC_MFG_ISO)
+            ? KEO_LAC_MFG_VN
+            : formatDateVN(rawRoastDate),
         expiryDate: isSuaHat
           ? SUA_HAT_HSD_TEXT
-          : matchedBatch?.expiryDate
-            ? formatDateVN(matchedBatch.expiryDate)
-            : "6 tháng kể từ ngày sản xuất",
-        price: Number(p.price) || 0,
+          : isKeoLac
+            ? KEO_LAC_HSD_TEXT
+            : isMuoiVung
+              ? MUOI_VUNG_HSD_TEXT
+              : matchedBatch?.expiryDate
+                ? formatDateVN(matchedBatch.expiryDate)
+                : "6 tháng kể từ ngày sản xuất",
+        price: isMuoiVung && (rawPrice === 95000 || rawPrice <= 0) ? MUOI_VUNG_PRICE : rawPrice,
         weight: p.packaging,
         origin:
           p.farmerHousehold ||
           matchedBatch?.originNote ||
           "Tràng Xá, Võ Nhai, Thái Nguyên",
         productionAddress: DEFAULT_PRODUCTION_ADDRESS,
-        ingredients: isSuaHat
-          ? cleanNutMilkText(p.ingredients) ||
-            "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản."
-          : p.ingredients ||
-            "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.",
+        ingredients: isMuoiVung
+          ? MUOI_VUNG_INGREDIENTS_TEXT
+          : isKeoLac
+            ? KEO_LAC_INGREDIENTS_TEXT
+            : isSuaHat
+              ? cleanNutMilkText(p.ingredients) ||
+                "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản."
+              : p.ingredients ||
+                "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.",
         usage:
           p.usageGuide ||
           p.description ||
@@ -129,7 +156,7 @@ export default function ProductTracePage({
     );
     if (matchedBatch) {
       const prod = products.find((p) => p.id === matchedBatch.productId);
-      const isSuaHat = isSuaHatTarget({
+      const batchTarget = {
         id: prod?.id,
         productId: matchedBatch.productId,
         sku: prod?.sku,
@@ -137,30 +164,46 @@ export default function ProductTracePage({
         name: prod?.name,
         productName: matchedBatch.productName,
         batchCode: matchedBatch.batchCode,
-      });
+      };
+      const isSuaHat = isSuaHatTarget(batchTarget);
+      const isKeoLac = isKeoLacTarget(batchTarget);
+      const isMuoiVung = isMuoiVungTarget(batchTarget);
+      const rawBatchPrice = Number(prod?.price) || 0;
       return {
         id: prod?.id || matchedBatch.id,
         code: prod?.sku || matchedBatch.batchCode,
         name: prod?.name || matchedBatch.productName,
         batchCode: lotParam || matchedBatch.batchCode,
-        mfgDate: formatDateVN(matchedBatch.roastedDate),
+        mfgDate: isMuoiVung
+          ? MUOI_VUNG_MFG_VN
+          : isKeoLac && (!matchedBatch.roastedDate || matchedBatch.roastedDate < KEO_LAC_MFG_ISO)
+            ? KEO_LAC_MFG_VN
+            : formatDateVN(matchedBatch.roastedDate),
         expiryDate: isSuaHat
           ? SUA_HAT_HSD_TEXT
-          : matchedBatch.expiryDate
-            ? formatDateVN(matchedBatch.expiryDate)
-            : "6 tháng kể từ ngày rang",
-        price: Number(prod?.price) || 0,
+          : isKeoLac
+            ? KEO_LAC_HSD_TEXT
+            : isMuoiVung
+              ? MUOI_VUNG_HSD_TEXT
+              : matchedBatch.expiryDate
+                ? formatDateVN(matchedBatch.expiryDate)
+                : "6 tháng kể từ ngày rang",
+        price: isMuoiVung && (rawBatchPrice === 95000 || rawBatchPrice <= 0) ? MUOI_VUNG_PRICE : rawBatchPrice,
         weight: prod?.packaging || matchedBatch.packaging,
         origin:
           prod?.farmerHousehold ||
           matchedBatch.originNote ||
           "Tràng Xá, Võ Nhai, Thái Nguyên",
         productionAddress: DEFAULT_PRODUCTION_ADDRESS,
-        ingredients: isSuaHat
-          ? cleanNutMilkText(prod?.ingredients) ||
-            "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản."
-          : prod?.ingredients ||
-            "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.",
+        ingredients: isMuoiVung
+          ? MUOI_VUNG_INGREDIENTS_TEXT
+          : isKeoLac
+            ? KEO_LAC_INGREDIENTS_TEXT
+            : isSuaHat
+              ? cleanNutMilkText(prod?.ingredients) ||
+                "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản."
+              : prod?.ingredients ||
+                "Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.",
         usage:
           prod?.usageGuide ||
           prod?.description ||
@@ -185,6 +228,26 @@ export default function ProductTracePage({
         expiryDate: SUA_HAT_HSD_TEXT,
         storage: SUA_HAT_STORAGE_TEXT,
         ingredients: cleanNutMilkText(resolvedFallback.ingredients),
+      };
+    }
+    if (isKeoLacTarget(resolvedFallback)) {
+      return {
+        ...resolvedFallback,
+        mfgDate: KEO_LAC_MFG_VN,
+        expiryDate: KEO_LAC_HSD_TEXT,
+        ingredients: KEO_LAC_INGREDIENTS_TEXT,
+      };
+    }
+    if (isMuoiVungTarget(resolvedFallback)) {
+      return {
+        ...resolvedFallback,
+        price:
+          resolvedFallback.price === 95000 || resolvedFallback.price <= 0
+            ? MUOI_VUNG_PRICE
+            : resolvedFallback.price,
+        mfgDate: MUOI_VUNG_MFG_VN,
+        expiryDate: MUOI_VUNG_HSD_TEXT,
+        ingredients: MUOI_VUNG_INGREDIENTS_TEXT,
       };
     }
     return resolvedFallback;

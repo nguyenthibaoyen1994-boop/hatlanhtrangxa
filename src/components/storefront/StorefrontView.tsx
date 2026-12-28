@@ -27,7 +27,17 @@ import {
 } from '../../utils/productMetrics';
 import {
   cleanNutMilkText,
+  isKeoLacTarget,
+  isMuoiVungTarget,
   isSuaHatTarget,
+  KEO_LAC_HSD_TEXT,
+  KEO_LAC_INGREDIENTS_TEXT,
+  KEO_LAC_MFG_ISO,
+  KEO_LAC_MFG_VN,
+  MUOI_VUNG_HSD_TEXT,
+  MUOI_VUNG_INGREDIENTS_TEXT,
+  MUOI_VUNG_MFG_VN,
+  MUOI_VUNG_PRICE,
   SUA_HAT_HSD_TEXT,
   SUA_HAT_STORAGE_TEXT,
 } from '../../utils/nutMilkHelpers';
@@ -222,37 +232,60 @@ export function StorefrontView({
         (b) =>
           b.batchCode.toUpperCase() === code.toUpperCase() || b.productId === p.id
       );
-      const isSuaHat = isSuaHatTarget({
+      const targetInfo = {
         id: p.id,
         sku: p.sku,
         category: p.category,
         name: p.name,
         latestBatchCode: code,
         batchCode: matchedBatch?.batchCode,
-      });
+      };
+      const isSuaHat = isSuaHatTarget(targetInfo);
+      const isKeoLac = isKeoLacTarget(targetInfo);
+      const isMuoiVung = isMuoiVungTarget(targetInfo);
+      const rawRoastDate = matchedBatch?.roastedDate || p.latestRoastDate;
+      const effectiveRoastDate =
+        isKeoLac && (!rawRoastDate || rawRoastDate < KEO_LAC_MFG_ISO)
+          ? KEO_LAC_MFG_ISO
+          : rawRoastDate;
+      const rawPrice = Number(p.price) || 0;
+      const effectivePrice =
+        isMuoiVung && (rawPrice === 95000 || rawPrice <= 0) ? MUOI_VUNG_PRICE : rawPrice;
       return {
         id: p.id,
         code: p.sku || code,
         name: p.name,
         batchCode: matchedBatch?.batchCode || code,
-        mfgDate: formatDateVN(matchedBatch?.roastedDate || p.latestRoastDate),
+        mfgDate: isMuoiVung
+          ? MUOI_VUNG_MFG_VN
+          : isKeoLac && (!rawRoastDate || rawRoastDate < KEO_LAC_MFG_ISO)
+            ? KEO_LAC_MFG_VN
+            : formatDateVN(effectiveRoastDate),
         expiryDate: isSuaHat
           ? SUA_HAT_HSD_TEXT
-          : matchedBatch?.expiryDate
-            ? formatDateVN(matchedBatch.expiryDate)
-            : '6 tháng kể từ ngày sản xuất',
-        price: Number(p.price) || 0,
+          : isKeoLac
+            ? KEO_LAC_HSD_TEXT
+            : isMuoiVung
+              ? MUOI_VUNG_HSD_TEXT
+              : matchedBatch?.expiryDate
+                ? formatDateVN(matchedBatch.expiryDate)
+                : '6 tháng kể từ ngày sản xuất',
+        price: effectivePrice,
         weight: p.packaging,
         origin:
           p.farmerHousehold ||
           matchedBatch?.originNote ||
           'Vùng nguyên liệu nông sản sạch xã Tràng Xá, tỉnh Thái Nguyên.',
         productionAddress: DEFAULT_PRODUCTION_ADDRESS,
-        ingredients: isSuaHat
-          ? cleanNutMilkText(p.ingredients) ||
-            'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.'
-          : p.ingredients ||
-            'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
+        ingredients: isMuoiVung
+          ? MUOI_VUNG_INGREDIENTS_TEXT
+          : isKeoLac
+            ? KEO_LAC_INGREDIENTS_TEXT
+            : isSuaHat
+              ? cleanNutMilkText(p.ingredients) ||
+                'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.'
+              : p.ingredients ||
+                'Hạt nông sản sạch bản địa Tràng Xá tuyển chọn, chế biến thủ công không chất bảo quản.',
         usage:
           p.usageGuide ||
           p.description ||
@@ -275,7 +308,7 @@ export function StorefrontView({
       const key = b.batchCode.toUpperCase();
       if (existingBatchCodes.has(key)) return;
       const prod = products.find((p) => p.id === b.productId);
-      const isSuaHat = isSuaHatTarget({
+      const batchTarget = {
         id: prod?.id,
         productId: b.productId,
         sku: prod?.sku,
@@ -283,28 +316,48 @@ export function StorefrontView({
         name: prod?.name,
         productName: b.productName,
         batchCode: b.batchCode,
-      });
+      };
+      const isSuaHat = isSuaHatTarget(batchTarget);
+      const isKeoLac = isKeoLacTarget(batchTarget);
+      const isMuoiVung = isMuoiVungTarget(batchTarget);
+      const rawBatchPrice = Number(prod?.price) || 0;
+      const effectiveBatchPrice =
+        isMuoiVung && (rawBatchPrice === 95000 || rawBatchPrice <= 0)
+          ? MUOI_VUNG_PRICE
+          : rawBatchPrice;
       extras.push({
         id: b.id,
         code: prod?.sku || b.batchCode,
         name: prod?.name || b.productName,
         batchCode: b.batchCode,
-        mfgDate: formatDateVN(b.roastedDate),
+        mfgDate: isMuoiVung
+          ? MUOI_VUNG_MFG_VN
+          : isKeoLac && (!b.roastedDate || b.roastedDate < KEO_LAC_MFG_ISO)
+            ? KEO_LAC_MFG_VN
+            : formatDateVN(b.roastedDate),
         expiryDate: isSuaHat
           ? SUA_HAT_HSD_TEXT
-          : b.expiryDate
-            ? formatDateVN(b.expiryDate)
-            : '6 tháng kể từ ngày rang',
-        price: Number(prod?.price) || 0,
+          : isKeoLac
+            ? KEO_LAC_HSD_TEXT
+            : isMuoiVung
+              ? MUOI_VUNG_HSD_TEXT
+              : b.expiryDate
+                ? formatDateVN(b.expiryDate)
+                : '6 tháng kể từ ngày rang',
+        price: effectiveBatchPrice,
         weight: prod?.packaging || b.packaging,
         origin:
           prod?.farmerHousehold ||
           b.originNote ||
           'Hộ nông dân vùng nguyên liệu Tràng Xá, Thái Nguyên.',
         productionAddress: DEFAULT_PRODUCTION_ADDRESS,
-        ingredients: isSuaHat
-          ? cleanNutMilkText(prod?.ingredients) || 'Nông sản bản địa Tràng Xá tuyển chọn, rang chế biến thủ công.'
-          : prod?.ingredients || 'Nông sản bản địa Tràng Xá tuyển chọn, rang chế biến thủ công.',
+        ingredients: isMuoiVung
+          ? MUOI_VUNG_INGREDIENTS_TEXT
+          : isKeoLac
+            ? KEO_LAC_INGREDIENTS_TEXT
+            : isSuaHat
+              ? cleanNutMilkText(prod?.ingredients) || 'Nông sản bản địa Tràng Xá tuyển chọn, rang chế biến thủ công.'
+              : prod?.ingredients || 'Nông sản bản địa Tràng Xá tuyển chọn, rang chế biến thủ công.',
         usage:
           prod?.usageGuide ||
           prod?.description ||
@@ -1223,7 +1276,17 @@ export function StorefrontView({
                     <div>
                       <p className="text-xs text-[#526355]">Ngày rang & đóng hũ</p>
                       <p className="font-mono tabular-nums font-semibold text-[#1E3A24] mt-0.5">
-                        {formatDateVN(activePassport.roastedDate)}
+                        {isMuoiVungTarget({
+                          batchCode: activePassport.batchCode,
+                          productName: activePassport.productName,
+                        })
+                          ? MUOI_VUNG_MFG_VN
+                          : isKeoLacTarget({
+                                batchCode: activePassport.batchCode,
+                                productName: activePassport.productName,
+                              }) && (!activePassport.roastedDate || activePassport.roastedDate < KEO_LAC_MFG_ISO)
+                            ? KEO_LAC_MFG_VN
+                            : formatDateVN(activePassport.roastedDate)}
                       </p>
                     </div>
                     <div>
@@ -1234,9 +1297,19 @@ export function StorefrontView({
                           productName: activePassport.productName,
                         })
                           ? SUA_HAT_HSD_TEXT
-                          : activePassport.expiryDate
-                            ? formatDateVN(activePassport.expiryDate)
-                            : '6 tháng kể từ ngày rang'}
+                          : isKeoLacTarget({
+                                batchCode: activePassport.batchCode,
+                                productName: activePassport.productName,
+                              })
+                            ? KEO_LAC_HSD_TEXT
+                            : isMuoiVungTarget({
+                                  batchCode: activePassport.batchCode,
+                                  productName: activePassport.productName,
+                                })
+                              ? MUOI_VUNG_HSD_TEXT
+                              : activePassport.expiryDate
+                                ? formatDateVN(activePassport.expiryDate)
+                                : '6 tháng kể từ ngày rang'}
                       </p>
                     </div>
                     <div className="col-span-2 sm:col-span-1">
